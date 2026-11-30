@@ -14,4 +14,6 @@ Measured on the Mac: about 12% CPU at idle, because `SensorHub` ran `Collector.c
 
 ## Not done
 Other review items (async `trashItem`, IOReport release, volumes every N ticks, licenses) are untouched.
-- Power: a null CPU or system power (M4, 0939d91) shows "Unknown" in the dashboard, never 0 W; the menu bar text carries no power.
+- Power: a null CPU or system power (M4, 0939d91) shows "n/a" in the dashboard, never 0 W; the menu bar text carries no power.
+- SensorHub now uses a DispatchSourceTimer with leeway (1 s leeway while hidden) instead of Timer.
+- First-run alert (once, UserDefaults `menuBarHintShown`) tells the person to allow PC Manager under System Settings > Menu Bar (macOS 26 can hide new menu-bar items). Mac: check the alert text/wording and that `MainActor.assumeIsolated` compiles in the timer handler.

@@ -32,7 +32,7 @@ final class SensorHub: ObservableObject {
 
     private var popoverVisible = false
     private var windowVisible = false
-    private var timer: Timer? = nil
+    private var timer: DispatchSourceTimer? = nil
     private var inFlight = false
     private var counter = 0
     private var asleep = false
@@ -65,7 +65,7 @@ final class SensorHub: ObservableObject {
 
     @objc private func willSleep() {
         asleep = true
-        timer?.invalidate()
+        timer?.cancel()
         timer = nil
     }
 
@@ -74,16 +74,18 @@ final class SensorHub: ObservableObject {
         reschedule(sampleNow: true)
     }
 
+    /// A DispatchSourceTimer with generous leeway lets the system coalesce wake-ups (the hidden menu-bar tick is not time critical).
     private func reschedule(sampleNow: Bool) {
-        timer?.invalidate()
+        timer?.cancel()
         timer = nil
         if asleep { return }
         let interval = currentInterval
-        let t = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
-            Task { @MainActor in self?.tick() }
+        let t = DispatchSource.makeTimerSource(queue: .main)
+        t.schedule(deadline: .now() + interval, repeating: interval, leeway: .milliseconds(Int(interval * (isVisible ? 200 : 1000))))
+        t.setEventHandler { [weak self] in
+            MainActor.assumeIsolated { self?.tick() }
         }
-        t.tolerance = interval * 0.2
-        RunLoop.main.add(t, forMode: .common)
+        t.resume()
         timer = t
         if sampleNow { tick() }
     }

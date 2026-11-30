@@ -23,7 +23,7 @@ struct DashboardView: View {
     var body: some View {
         let s = hub.latest
         let chip: String = s?.chip ?? ""
-        let cpuPower: String? = (s == nil) ? nil : "CPU power: " + Fmt.watts(s?.cpuPowerW)   // null stays "Unknown", never 0 W
+        let cpuPower: String? = (s == nil) ? nil : "CPU power: " + Fmt.watts(s?.cpuPowerW)   // null stays "n/a", never 0 W
         let gpuTemp: String? = s?.gpuTemp.map { Fmt.degrees($0) }
         let ramDetail: String? = (s?.ramUsedGB != nil) ? "\(Fmt.gigabytes(s?.ramUsedGB)) of \(Fmt.gigabytes(s?.ramTotalGB))" : nil
         let tempDetail: String? = (s?.cpuTemp == nil) ? "Not exposed on this Mac" : nil

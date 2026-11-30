@@ -44,6 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
         }
         statusItem = item
+        showMenuBarHintOnce()
 
         popover.behavior = .transient
         popover.delegate = self
@@ -62,6 +63,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
             .store(in: &cancellables)
 
         hub.start()
+    }
+
+    // MARK: First-run hint
+
+    /// macOS 26 and later can hide menu-bar items of newly installed apps (System Settings > Menu Bar). Tell the person once where to allow it.
+    private func showMenuBarHintOnce() {
+        let key = "menuBarHintShown"
+        guard !UserDefaults.standard.bool(forKey: key) else { return }
+        UserDefaults.standard.set(true, forKey: key)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+            let alert = NSAlert()
+            alert.messageText = "Look for PC Manager in the menu bar"
+            alert.informativeText = "If you do not see its icon, open System Settings, choose Menu Bar, and turn on PC Manager under \"Allow in the Menu Bar\"."
+            alert.addButton(withTitle: "OK")
+            NSApp.activate(ignoringOtherApps: true)
+            alert.runModal()
+        }
     }
 
     // MARK: Theme
