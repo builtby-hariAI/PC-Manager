@@ -75,7 +75,8 @@ function browserPath(id, env = process.env) {
   }[id] || [];
   return c.find((p) => fs.existsSync(p)) || null;
 }
-function realLaunch(file) { const c = spawn(file, [], { detached: true, stdio: 'ignore' }); c.on('error', () => {}); c.unref(); }
+const CHROMIUM = new Set(['chrome', 'edge', 'brave']);   // keep a process alive in the background after the last window closes
+function realLaunch(file, args = []) { const c = spawn(file, args, { detached: true, stdio: 'ignore' }); c.on('error', () => {}); c.unref(); }
 
 function realExtras(scriptDir) {
   const ps1 = path.join(scriptDir, 'GameModeExtras.ps1');
@@ -171,8 +172,10 @@ function create(deps = {}) {
             }
             await d.sleep(opts.settleMs == null ? 2500 : opts.settleMs);
             const still = new Set((await runningBrowsers()).map((b) => b.id));
-            res.browsers.closed = res.browsers.closed.filter((id) => !still.has(id));
-            res.browsers.kept = [...still];   // a browser that did not close (unsaved prompt) is left alone, never forced
+            // Chrome/Edge/Brave stay alive in the background after their windows close, so "still running" does not mean "not closed": they count as closed
+            // (and are reopened by Restore). Any other browser that is still up (e.g. an unsaved prompt) is left alone, never forced.
+            res.browsers.closed = res.browsers.closed.filter((id) => CHROMIUM.has(id) || !still.has(id));
+            res.browsers.kept = [...still].filter((id) => !CHROMIUM.has(id));
           }
         } else if (pick === 'keep') res.browsers.kept = open.map((b) => b.id);
         else res.browsers.needsChoice = open.map(({ id, label, count }) => ({ id, label, count }));   // nobody to ask (e.g. a phone request): browsers stay open
@@ -212,7 +215,7 @@ function create(deps = {}) {
           for (const id of (s.browsers && s.browsers.closed) || []) {
             const p = d.browserPath(id);
             if (!p) { left.browsers.push(id); continue; }
-            try { if (!opts.dryRun) d.launch(p); res.restored.browsers.push(id); } catch { left.browsers.push(id); }
+            try { if (!opts.dryRun) d.launch(p, CHROMIUM.has(id) ? ['--restore-last-session'] : []); res.restored.browsers.push(id); } catch { left.browsers.push(id); }
           }
         }
         const incomplete = left.models.length || left.voice || left.browsers.length;

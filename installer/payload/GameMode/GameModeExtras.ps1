@@ -28,7 +28,7 @@ function Get-State { if (Test-Path -LiteralPath $StateFile) { try { return (Get-
 function Save-State($s) { $d = Split-Path -Parent $StateFile; if (-not (Test-Path -LiteralPath $d)) { [void](New-Item -ItemType Directory -Path $d -Force) }; $s | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $StateFile -Encoding UTF8 }
 function Get-ActivePlan { $o = (& powercfg.exe /getactivescheme) 2>$null | Out-String; if ($o -match '([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})') { return $Matches[1].ToLower() }; return $null }
 function Get-ToastsOn { try { $v = (Get-ItemProperty -LiteralPath $ToastKey -Name ToastEnabled -ErrorAction Stop).ToastEnabled; return ($v -ne 0) } catch { return $true } }
-function Get-Paused { try { $v = (Get-ItemProperty -LiteralPath $WuKey -Name PauseUpdatesExpiryTime -ErrorAction Stop).PauseUpdatesExpiryTime; return [bool]$v } catch { return $false } }
+function Get-Paused { try { $v = (Get-ItemProperty -LiteralPath $WuKey -Name PauseUpdatesExpiryTime -ErrorAction Stop).PauseUpdatesExpiryTime; if (-not $v) { return $false }; return ([datetime]::Parse([string]$v).ToUniversalTime() -gt (Get-Date).ToUniversalTime()) } catch { return $false } }   # an EXPIRED pause is not a pause
 
 $res = [ordered]@{ ok = $true; action = $Action; dryRun = [bool]$DryRun; steps = [ordered]@{} }
 function Step($name, $status, $detail) { $res.steps[$name] = [ordered]@{ status = $status; detail = $detail } }
@@ -74,12 +74,16 @@ try {
             $now = (Get-Date).ToUniversalTime(); $end = $now.AddHours(12).ToString("yyyy-MM-ddTHH:mm:ssZ"); $start = $now.ToString("yyyy-MM-ddTHH:mm:ssZ")
             Set-ItemProperty -LiteralPath $WuKey -Name PauseUpdatesStartTime -Value $start
             foreach ($n in 'PauseUpdatesExpiryTime', 'PauseFeatureUpdatesEndTime', 'PauseQualityUpdatesEndTime') { Set-ItemProperty -LiteralPath $WuKey -Name $n -Value $end }
-            $state['updates'] = [ordered]@{ previous = $prev }
+            if (-not $state.Contains('updates')) { $state['updates'] = [ordered]@{ previous = $prev } }   # keep the user's ORIGINAL values: a second pause (or the elevated child) must not overwrite them with our own
             Step 'windowsUpdate' 'done' 'Windows Update paused for up to 12 hours (undone when Game Mode ends).'
         }
         elseif ($AllowElevate) {
             $a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-Action', 'Engage', '-OnlyUpdates', '-StateFile', "`"$StateFile`"")
-            try { Start-Process -FilePath powershell.exe -ArgumentList $a -Verb RunAs -WindowStyle Hidden -Wait; Step 'windowsUpdate' $(if (Get-Paused) { 'done' } else { 'declined' }) 'Asked Windows for permission.' }
+            try {
+                Start-Process -FilePath powershell.exe -ArgumentList $a -Verb RunAs -WindowStyle Hidden -Wait
+                $after = Get-State; if ($after -and $after.updates) { $state['updates'] = $after.updates }   # the elevated child saved the previous values: merge them, do not overwrite them below
+                Step 'windowsUpdate' $(if (Get-Paused) { 'done' } else { 'declined' }) 'Asked Windows for permission.'
+            }
             catch { Step 'windowsUpdate' 'declined' 'Permission was not given.' }
         }
         else { Step 'windowsUpdate' 'needs-admin' 'Pausing Windows Update needs admin, so it was skipped.' }

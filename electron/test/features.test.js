@@ -108,7 +108,12 @@ test('game mode: "leave them open" keeps browsers; no one to ask (remote) keeps 
 test('game mode: a browser that does not close is left alone (never forced); dry run changes nothing', async () => {
   const s = fakeWorld({ ui: { 'ui.gm.browsers': 'close' }, stubborn: new Set(['chrome.exe']) });
   const r = await s.engine.engage();
-  assert.deepStrictEqual(r.browsers.kept, ['chrome']); assert.deepStrictEqual(r.browsers.closed, ['brave']);
+  // Chrome/Edge/Brave keep a background process after their windows close, so 'still running' still counts as closed (Restore reopens it)
+  assert.deepStrictEqual(r.browsers.kept, []); assert.deepStrictEqual(r.browsers.closed.sort(), ['brave', 'chrome']);
+  // a non-Chromium browser that stays up (unsaved prompt) is left alone, never forced
+  const f2 = fakeWorld({ ui: { 'ui.gm.browsers': 'close' }, stubborn: new Set(['firefox.exe']), procs: [{ name: 'firefox.exe', pid: 9 }, { name: 'steam.exe', pid: 4 }] });
+  const r2 = await f2.engine.engage();
+  assert.deepStrictEqual(r2.browsers.kept, ['firefox']); assert.deepStrictEqual(r2.browsers.closed, []);
   const d = fakeWorld({ ui: { 'ui.gm.browsers': 'close' } });
   const dr = await d.engine.engage({ dryRun: true });
   assert.strictEqual(dr.dryRun, true);

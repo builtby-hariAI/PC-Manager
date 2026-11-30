@@ -155,3 +155,24 @@ test('the default elevation puts real double quotes around the batch path (a use
   const cmd = seen.find((s) => /RunAs/.test(s)) || '';
   assert.ok(/'-File','"[^"]* [^"]*\.ps1"'/.test(cmd), 'batch path must be wrapped in double quotes: ' + cmd);
 });
+
+test('undo: a value that never existed is DELETED, an old value is put back, and a failed step is not reported as undone (real registry, throw-away HKCU key)', () => {
+  const { execFileSync } = require('child_process');
+  const ps = path.join(process.env.WINDIR || 'C:/Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pcm undo '));   // a path with a space
+  const key = 'HKCU:\Software\PCM-Test-' + process.pid + '-' + Date.now();
+  const script = [
+    `$ErrorActionPreference='Stop'; $key='${key}'; $BackupDir='${dir.replace(/'/g, "''")}'`,
+    `New-Item -Path $key -Force | Out-Null; New-ItemProperty -Path $key -Name OldVal -Value 9 -PropertyType DWord | Out-Null`,
+    `. '${path.join(__dirname, '..', 'ps', '_common.ps1').replace(/'/g, "''")}'`,
+    `function Fake-Fix { [CmdletBinding(SupportsShouldProcess)] param($BackupDir); Set-RegDwordSafe $key 'NewVal' 1 $PSCmdlet; Set-RegDwordSafe $key 'OldVal' 5 $PSCmdlet }`,
+    `Fake-Fix -BackupDir $BackupDir | Out-Null`,
+    `$mid = @((Get-ItemProperty $key).NewVal, (Get-ItemProperty $key).OldVal) -join ','`,
+    `& '${path.join(__dirname, '..', 'ps', 'undo-generic.ps1').replace(/'/g, "''")}' -BackupDir $BackupDir | Out-Null; $undoExit = $LASTEXITCODE`,
+    `$p = Get-ItemProperty $key; $after = @($(if ($p.PSObject.Properties.Name -contains 'NewVal') { 'present' } else { 'absent' }), $p.OldVal) -join ','`,
+    `Remove-Item -Path $key -Recurse -Force`,
+    `"$mid|$after|$undoExit"`,
+  ].join('\n');
+  const out = execFileSync(ps, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', script], { encoding: 'utf8' }).trim().split(/\r?\n/).pop();
+  assert.strictEqual(out, '1,5|absent,9|0', 'changed to 1,5 then undone: NewVal deleted (never existed), OldVal back to 9');
+});

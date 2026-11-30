@@ -16,6 +16,7 @@ Backup-RegKey 'HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupAp
 $off = [byte[]](3,0,0,0,0,0,0,0,0,0,0,0)
 foreach ($v in $vals) {
     if ($PSCmdlet.ShouldProcess($v.Name, 'Turn startup off')) {
+        Save-RegValue $appr $v.Name $BackupDir
         if (-not (Test-Path $appr)) { New-Item -Path $appr -Force | Out-Null }
         New-ItemProperty -Path $appr -Name $v.Name -Value $off -PropertyType Binary -Force | Out-Null
         Write-Host "OFF: $($v.Name)"
