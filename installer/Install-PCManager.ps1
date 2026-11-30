@@ -10,8 +10,10 @@
        %USERPROFILE%\Developer\Developer - Hari\Changelog\Backups\<date_time>\
     4. Builds index.html with any Python it finds; falls back to the prebuilt page if there is none.
     5. ONE elevation (UAC) for the admin steps: telemetry code to C:\Program Files\PCManager\telemetry
-       (Administrators/SYSTEM write, Users read+execute), scheduled tasks PCManager-Sensors (elevated,
-       code from Program Files, data in the user folder) and PCManager-Helper (user, at logon, restart on failure).
+       (Administrators/SYSTEM write, Users read+execute) and the scheduled task PCManager-Sensors (elevated,
+       code from Program Files, data in the user folder). The task has NO logon trigger: nothing starts at
+       sign-in. PC Manager starts it on demand (schtasks /run) while its window is open and stops it again.
+       There is no helper task any more: the app serves its own page.
     6. Desktop shortcuts for the app and Game Mode, centered with recenter-gift.ps1.
     7. Runs the selftest and prints the results.
     8. Optional Mole cleaner (off unless "mole": true; asks first).
@@ -63,7 +65,7 @@ function Plan([string]$m) { Write-Host "   WHATIF: $m" -ForegroundColor DarkYell
 # LEGACY NAMES: PC Manager was called "Hari's Gift" before 0.1.0. Existing installs have these scheduled tasks,
 # this Program Files folder, this launcher and this desktop shortcut name. They are only used to stop/replace
 # the old install on upgrade (and by Uninstall-PCManager.ps1 to remove it). Never create anything with them.
-$LegacyTaskNames    = @('HarisGift-Sensors', 'HarisGift-Helper')   # replaced by PCManager-Sensors / PCManager-Helper
+$LegacyTaskNames    = @('HarisGift-Sensors', 'HarisGift-Helper', 'PCManager-Helper')   # HarisGift-* replaced by PCManager-*; PCManager-Helper (logon task of 0.1.x) is retired: the app starts what it needs while open
 $LegacyMemoryTask   = 'HarisGift-Memory'                            # replaced by PCManager-Memory (only when HariAI is present)
 $LegacyProgramFiles = 'C:\Program Files\HarisGift'
 $LegacyLauncher     = 'Start-HarisGift.vbs'
@@ -118,32 +120,22 @@ if ($ElevatedPlan) {
         Get-ChildItem -LiteralPath $code -Recurse -File | Unblock-File
         L "code installed to $code (Administrators/SYSTEM full, Users read+execute)"
 
-        # PCManager-Sensors: elevated, at logon of the user, code from Program Files, data in the user folder
+        # PCManager-Sensors: elevated, ON DEMAND ONLY (no trigger, nothing at sign-in). The app runs it with
+        # `schtasks /run /tn PCManager-Sensors` while its window is open and ends it when the window is hidden or closed.
         Unregister-ScheduledTask -TaskName 'PCManager-Sensors' -Confirm:$false -ErrorAction SilentlyContinue
         if ($p.Pwsh) {
             $arg = "--headless $env:WINDIR\System32\cmd.exe /d /c `"set DOTNET_GCgen0size=0x400000&& `"$($p.Pwsh)`" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$code\collector.ps1`" -DataDir `"$($p.DataDir)`"`""
             $action    = New-ScheduledTaskAction -Execute "$env:WINDIR\System32\conhost.exe" -Argument $arg -WorkingDirectory $code
-            $trigger   = New-ScheduledTaskTrigger -AtLogOn -User $p.User
             $principal = New-ScheduledTaskPrincipal -UserId $p.User -LogonType Interactive -RunLevel Highest
-            $settings  = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -Hidden -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -StartWhenAvailable -Priority 7
-            Register-ScheduledTask -TaskName 'PCManager-Sensors' -Description "$($p.AppName) hardware telemetry collector (read-only sensors). Code: $code. Data: $($p.DataDir)" -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
-            L 'task PCManager-Sensors registered'
+            $settings  = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -Hidden -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -Priority 7
+            Register-ScheduledTask -TaskName 'PCManager-Sensors' -Description "$($p.AppName) hardware telemetry collector (read-only sensors), on demand: started by the app while it is open. Code: $code. Data: $($p.DataDir)" -Action $action -Principal $principal -Settings $settings -Force | Out-Null
+            L 'task PCManager-Sensors registered (on demand, no logon trigger; not started)'
             New-Item -ItemType Directory -Force -Path $p.DataDir | Out-Null
             try { & $p.Pwsh -NoProfile -ExecutionPolicy Bypass -File (Join-Path $code 'collector.ps1') -Probe -DataDir $p.DataDir | Out-Null; L 'sensor probe done (probe.txt)' } catch { L "probe failed: $($_.Exception.Message)" }
-            Start-ScheduledTask -TaskName 'PCManager-Sensors'
-            L 'task PCManager-Sensors started'
         } else {
             L 'PowerShell 7 not found: PCManager-Sensors NOT registered (install PowerShell 7 and run the installer again)'
         }
-
-        # PCManager-Helper: the user, at logon, not elevated, restart on failure
-        Unregister-ScheduledTask -TaskName 'PCManager-Helper' -Confirm:$false -ErrorAction SilentlyContinue
-        $ha = New-ScheduledTaskAction -Execute "$env:WINDIR\System32\wscript.exe" -Argument "`"$($p.AppDir)\Start-PCManager.vbs`" /helper" -WorkingDirectory $p.AppDir
-        $ht = New-ScheduledTaskTrigger -AtLogOn -User $p.User
-        $hp = New-ScheduledTaskPrincipal -UserId $p.User -LogonType Interactive -RunLevel Limited
-        $hs = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -Hidden -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -StartWhenAvailable
-        Register-ScheduledTask -TaskName 'PCManager-Helper' -Description "$($p.AppName) local helper (127.0.0.1 only)" -Action $ha -Trigger $ht -Principal $hp -Settings $hs -Force | Out-Null
-        L 'task PCManager-Helper registered'
+        # no PCManager-Helper task: the legacy ones are removed above ($LegacyTaskNames)
         L '=== elevated part done'
         exit 0
     } catch {
@@ -305,7 +297,7 @@ Say "   Python: $(if ($Python) { $Python -join ' ' } else { 'none found (the pre
 $Pwsh = $null
 foreach ($cand in "$env:ProgramFiles\PowerShell\7\pwsh.exe", "$env:ProgramFiles\PCManager\pwsh\pwsh.exe") { if (Test-Path -LiteralPath $cand) { $Pwsh = $cand; break } }
 if (-not $Pwsh) { $x = Get-Command pwsh.exe -ErrorAction SilentlyContinue; if ($x) { $Pwsh = $x[0].Source } }
-Say "   PowerShell 7: $(if ($Pwsh) { $Pwsh } else { 'not found: live sensors (PCManager-Sensors) will be skipped' })"
+Say "   PowerShell 7: $(if ($Pwsh) { $Pwsh } else { 'not found: live sensors (the on-demand PCManager-Sensors task) will be skipped' })"
 
 # =====================================================================================================
 # 4. COPY FILES (with backups, install-time tokens)
@@ -455,10 +447,10 @@ if ($NoElevation) { Say '   skipped (-NoElevation)' 'Yellow' }
 elseif ($DryRun) {
     Plan "one elevated PowerShell (UAC) that will:"
     Plan "  copy telemetry code + lib (and licenses) to C:\Program Files\PCManager\telemetry; ACL Administrators/SYSTEM full, Users read+execute"
-    if ($plan.Pwsh) { Plan "  register PCManager-Sensors: at logon of $User, highest privileges, $($plan.Pwsh) -File C:\Program Files\PCManager\telemetry\collector.ps1 -DataDir $($plan.DataDir)" }
+    if ($plan.Pwsh) { Plan "  register PCManager-Sensors: ON DEMAND (no logon trigger, not started), user $User, highest privileges; the app starts it with schtasks /run while it is open" }
     else { Plan '  skip PCManager-Sensors (no PowerShell 7)' }
-    Plan "  register PCManager-Helper: at logon of $User, not elevated, restart every 1 min on failure, wscript `"$AppDir\Start-PCManager.vbs`" /helper"
-    foreach ($t in 'PCManager-Sensors', 'PCManager-Helper') { if (Get-ScheduledTask -TaskName $t -ErrorAction SilentlyContinue) { Say "   (task $t exists now: it would be replaced)" } }
+    Plan '  no helper task and nothing else at sign-in; a leftover PCManager-Helper (or HarisGift-*) task is removed'
+    foreach ($t in 'PCManager-Sensors', 'PCManager-Helper') { if (Get-ScheduledTask -TaskName $t -ErrorAction SilentlyContinue) { Say "   (task $t exists now: it would be $(if ($t -eq 'PCManager-Helper') { 'removed' } else { 'replaced' }))" } }
 } else {
     New-Item -ItemType Directory -Force -Path $AppDir | Out-Null   # the backup folder is created only when something is backed up
     $planFile = Join-Path $env:TEMP "PCManager-plan-$Stamp.json"

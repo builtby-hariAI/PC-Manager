@@ -1,11 +1,11 @@
 ﻿# PC Manager - local backend (Windows PowerShell 5.1)
 # Desktop listener: http://127.0.0.1:48777/ only (no admin / urlacl needed). Started hidden by Start-PCManager.vbs.
 # The phone companion is a separate program (app\phone\). This server never binds port 48778.
-# Window mode (only if the helper task is missing): exits after 90 s with no request/heartbeat.
-# Helper mode (-Helper, PCManager-Helper logon task): runs silently in the background all session.
+# On demand only: started by Start-PCManager.vbs, exits after 90 s with no request/heartbeat. No logon task starts it any more
+# (the PCManager-Helper task was retired in 0.2; -Helper stays only for manual use and keeps it running without the idle exit).
 # Errors -> app\server.log (kept < 1 MB). Nothing from a request body is ever executed: ids are looked up in fixed whitelists.
 param(
-    [switch]$Helper                  # started by the PCManager-Helper logon task: stays running (no idle exit)
+    [switch]$Helper                  # manual use only (the logon task is retired): stays running, no idle exit
 )
 $ErrorActionPreference = 'Stop'
 

@@ -140,10 +140,26 @@ async function readSensors() {
   };
 }
 
-// optional collector child (existing collector.ps1, needs PowerShell 7). Opt-in; main starts/stops it with window visibility.
-let collector = null;
+// Sensor collector, on demand only: nothing starts at sign-in. While the window is visible the app starts it and
+// stops it again when the window is hidden or closed.
+//  1. The installed elevated task PCManager-Sensors (no logon trigger; the installer registers it for on-demand runs):
+//     `schtasks /run` and `/end`, no UAC prompt because the task already runs with the user's own highest rights.
+//  2. Otherwise (opt-in setting, no installer): the existing collector.ps1 as a child process under PowerShell 7, not elevated.
+const TASK = 'PCManager-Sensors';
+const SCHTASKS = path.join(process.env.WINDIR || 'C:/Windows', 'System32', 'schtasks.exe');
+let collector = null, byTask = false, taskKnown = null;
+function hasTask() {
+  if (taskKnown !== null) return taskKnown;
+  try { require('child_process').execFileSync(SCHTASKS, ['/query', '/tn', TASK], { stdio: 'ignore', windowsHide: true, timeout: 5000 }); taskKnown = true; } catch { taskKnown = false; }
+  return taskKnown;
+}
 function startCollector() {
-  if (collector && collector.exitCode === null) return { ok: true, running: true };
+  if (byTask || (collector && collector.exitCode === null)) return { ok: true, running: true };
+  if (hasTask()) {
+    execFile(SCHTASKS, ['/run', '/tn', TASK], { windowsHide: true, timeout: 10000 }, () => {});
+    byTask = true;
+    return { ok: true, running: true, via: 'task' };
+  }
   const script = path.join(paths.appDir(), 'telemetry', 'collector.ps1');
   if (!fs.existsSync(script)) return { ok: false, message: 'Collector script not found.' };
   const data = paths.ownTelemetryDir();
@@ -152,9 +168,13 @@ function startCollector() {
     collector = spawn('pwsh.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', script, '-DataDir', data], { windowsHide: true, stdio: 'ignore' });
     collector.on('error', () => { collector = null; });
     collector.on('exit', () => { collector = null; });
-    return { ok: true, running: true };
+    return { ok: true, running: true, via: 'child' };
   } catch { return { ok: false, message: 'PowerShell 7 (pwsh) is needed for the sensor collector.' }; }
 }
-function stopCollector() { if (collector) { try { collector.kill(); } catch { /* already gone */ } collector = null; } }
+function stopCollector() {
+  if (byTask) { byTask = false; execFile(SCHTASKS, ['/end', '/tn', TASK], { windowsHide: true, timeout: 10000 }, () => {}); }
+  if (collector) { try { collector.kill(); } catch { /* already gone */ } collector = null; }
+}
+const collectorRunning = () => byTask || !!(collector && collector.exitCode === null);
 
-module.exports = { readSensors, systemStatus, readLive, startCollector, stopCollector, portOpen };
+module.exports = { readSensors, systemStatus, readLive, startCollector, stopCollector, collectorRunning, hasTask, portOpen };

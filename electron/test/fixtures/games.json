@@ -1,0 +1,1 @@
+{"games": [{"name": "Secret Game", "launcher": "steam", "sizeBytes": 1234, "lastPlayed": "2026-11-20T21:00:00", "launch": {"kind": "uri", "uri": "steam://rungameid/1"}}, {"name": "Evil", "launcher": "x", "launch": {"kind": "uri", "uri": "file:///c:/windows/system32/calc.exe"}}]}

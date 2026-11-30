@@ -6,14 +6,23 @@
 const platform = require('../platform');
 const settings = require('../settings');
 const telemetry = require('./telemetry');
+const history = require('./history');
+const journal = require('./journal');
+const projects = require('./projects');
+const updates = require('./updates');
+const cleanup = require('./cleanup');
+const storage = require('./storage');
+const codestats = require('./codestats');
+const energy = require('./energy');
+const games = require('./games');
+const report = require('./report');
+const hariai = require('./hariai');
 
 const VERSION = require('../../package.json').version;
 
-const NOT_PORTED_GET = new Set(['history', 'journal', 'projects', 'updates', 'cleanup', 'icons', 'bench/status', 'storage', 'codestats', 'energy', 'games',
-  'ai/status', 'ai/memory/today', 'life/today', 'life/version', 'life/range', 'life/log', 'life/car', 'life/money', 'life/weekly/latest', 'life/imports', 'life/imports/plan',
-  'brain/version', 'brain/tree', 'brain/recent', 'brain/search', 'brain/note', 'voice/status', 'inbox/list', 'inbox/folder', 'clips', 'ready']);
-const NOT_PORTED_POST = new Set(['report', 'launch-project']);
-const NOT_PORTED_PREFIX = ['ai/', 'life/', 'inbox/', 'brain/', 'voice/', 'vision/', 'ready/'];
+// still only in the legacy PowerShell server (see docs/ENDPOINTS.md); the AI / life / brain / inbox / voice routes are in hariai.js
+const NOT_PORTED_GET = new Set(['icons', 'bench/status', 'clips', 'netstats', 'ready']);
+const NOT_PORTED_POST = new Set(['ready', 'ready/fix']);
 
 // every action id the page may ask about (same list as the old Get-HGActionList); unported ones report available:false
 const ACTION_IDS = ['game-mode', 'game-mode-engage', 'stop-ai', 'start-ai-chat', 'start-ai-studio', 'start-voice-studio', 'recenter-gift', 'fit-wallpaper', 'flush-dns', 'restart-explorer',
@@ -42,7 +51,7 @@ async function handle(method, ep, query, body) {
       case 'status': return { ok: true, version: VERSION, buildDate: null, ...(await platform.systemStatus()) };
       case 'sensors': return platform.readSensors();
       case 'apps': return platform.resolveApps();
-      case 'actions': { const av = platform.actionAvailability(); return ACTION_IDS.map((id) => ({ id, available: !!av[id] })); }
+      case 'actions': { const av = { ...platform.actionAvailability(), 'launch-game': !!games.readList() }; return ACTION_IDS.map((id) => ({ id, available: !!av[id] })); }
       case 'settings': return { ok: true, settings: settings.load() };
       case 'sessions': return telemetry.sessions();
       case 'records': return telemetry.records();
@@ -50,9 +59,20 @@ async function handle(method, ep, query, body) {
       case 'netlog': return { ok: true, nonLocal: 0, counts: {}, recentNonLocal: [] };   // the shell makes no outbound requests of its own yet
       case 'health': return child('health', 60000, 90000);
       case 'components': return child('components', 15000, 30000);
+      case 'history': return history.history(query);
+      case 'journal': return journal.journal();
+      case 'projects': return projects.projects();
+      case 'updates': return updates.updates();
+      case 'cleanup': return cleanup.cleanup();
+      case 'storage': return storage.storage(query);
+      case 'codestats': return codestats.codestats();
+      case 'energy': return energy.energy(query);
+      case 'games': return games.games();
       default: break;
     }
-    if (NOT_PORTED_GET.has(ep) || ep.startsWith('game-art/') || NOT_PORTED_PREFIX.some((p) => ep.startsWith(p))) return notPorted();
+    if (ep.startsWith('game-art/')) return games.gameArt(ep.slice(9));
+    if (hariai.isHariAi(ep)) return hariai.card();
+    if (NOT_PORTED_GET.has(ep)) return notPorted();
   } else if (method === 'POST') {
     switch (ep) {
       case 'heartbeat': return { ok: true };
@@ -65,11 +85,21 @@ async function handle(method, ep, query, body) {
       case 'action': {
         const id = body && body.id;
         if (typeof id !== 'string' || !ID_RE.test(id)) return { ok: false, message: 'Bad id', code: 400 };
+        if (id === 'launch-game') return games.launchGame(body);
         return (await platform.runAction(id, body)) || notPorted();
+      }
+      case 'launch-project': return projects.launchProject(body && body.id);
+      case 'cleanup/empty-recycle': return cleanup.emptyRecycle();
+      case 'report': {
+        const [h, j] = await Promise.all([child('health', 60000, 90000), journal.journal()]);
+        const r = await report.build({ health: h, journal: j });
+        report.reveal(r.zip);
+        return { ok: true, zip: r.zip, message: 'Report saved on your Desktop.' };
       }
       default: break;
     }
-    if (NOT_PORTED_POST.has(ep) || ['ask', 'ai', 'ready'].includes(ep) || ep === 'askai' || NOT_PORTED_PREFIX.some((p) => ep.startsWith(p))) return notPorted();
+    if (hariai.isHariAi(ep)) return hariai.card();
+    if (NOT_PORTED_POST.has(ep)) return notPorted();
   }
   return { ok: false, message: 'Not found', code: 404 };
 }
@@ -86,6 +116,8 @@ async function route({ method, url, token, headerToken, bodyText }) {
   } else if (method !== 'GET') return { status: 405, json: { ok: false, message: 'Method not allowed' } };
   try {
     const r = await handle(method, ep, u.searchParams, body);
+    if (r && r.raw) return { status: r.status, raw: r.raw, type: r.type };
+    if (r && r.status && r.json) return { status: r.status, json: r.json };
     if (r && !Array.isArray(r) && typeof r === 'object' && typeof r.code === 'number') { const { code, ...rest } = r; return { status: code, json: rest }; }
     return { status: 200, json: r };
   } catch {
@@ -93,4 +125,4 @@ async function route({ method, url, token, headerToken, bodyText }) {
   }
 }
 
-module.exports = { route, handle };
+module.exports = { route, handle, ACTION_IDS };

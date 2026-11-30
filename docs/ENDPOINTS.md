@@ -6,7 +6,7 @@ Source: `installer/payload/StartHere/app/server.ps1` (core), `server-ext.ps1` (e
 `X-HG-Token` header, and the page's origin. The page itself (`GET /`) is the only non-API route.
 
 **Admin:** the PowerShell server never runs elevated, so no endpoint needs admin by itself. The only elevated part is the
-sensors collector (`PCManager-Sensors` task), whose output (`live.json`) `/api/sensors` and `/api/status` read. Actions
+sensors collector (`PCManager-Sensors` task, on demand: started by the app while its window is open, never at sign-in), whose output (`live.json`) `/api/sensors` and `/api/status` read. Actions
 marked `UAC?` start a script that may ask for elevation (not verified here).
 
 **Page calls** = the string appears in `index.html` (page or inlined modules). **Node** = served by the Electron main
@@ -27,15 +27,15 @@ process in this PR (`electron/api/router.js`); **child** = Node runs the existin
 | POST | `/api/heartbeat` | keeps the old server alive | yes | Node (no-op) |
 | POST | `/api/launch` `{id}` | start an allow-listed app/folder/settings page | yes | Node |
 | POST | `/api/action` `{id}` | one-click action by id (see below) | yes | Node (subset) |
-| POST | `/api/report` | build the "report a problem" bundle | yes | todo |
+| POST | `/api/report` | build the "report a problem" bundle | yes | Node (zip on the Desktop; the health part uses the child) |
 
 ### Actions (`POST /api/action`)
 
 Ported: `open-reliability`, `open-eventviewer`, `open-devmgr`, `open-diskcleanup`, `open-storage`, `open-update`,
 `open-display`, `open-sound`, `open-background`, `flush-dns`, `test-internet`, `game-mode` (opens Game Mode window),
-`game-mode-engage` (runs `GameMode.ps1 -Engage`). Todo (reported `available:false`): `stop-ai`, `start-ai-chat`,
+`game-mode-engage` (runs `GameMode.ps1 -Engage`), `launch-game`. Todo (reported `available:false`): `stop-ai`, `start-ai-chat`,
 `start-ai-studio`, `start-voice-studio`, `recenter-gift`, `fit-wallpaper`, `restart-explorer`, `benchmark`, `widget-on`,
-`widget-off`, `repair` (UAC?), `rename-app`, `rename-shortcut`, `set-icon`, `fan-profile` (UAC?), `launch-game`,
+`widget-off`, `repair` (UAC?), `rename-app`, `rename-shortcut`, `set-icon`, `fan-profile` (UAC?),
 `open-clip`, `reveal-clip`, `pair-phone`, `forget-phones`.
 
 ## Extensions (server-ext.ps1)
@@ -48,22 +48,22 @@ Ported: `open-reliability`, `open-eventviewer`, `open-devmgr`, `open-diskcleanup
 | GET | `/api/records` | all-time records | yes | Node |
 | GET | `/api/crashes[?id=]` | black-box crash index / one report (+ event log) | yes | Node (index and report; event-log summary todo) |
 | GET | `/api/components` | installed components | yes | child |
-| GET | `/api/history?range=&series=` | sensor history charts from CSV | yes | todo |
-| GET | `/api/journal` | auto timeline from event logs | yes | todo |
-| GET | `/api/projects`, POST `/api/launch-project` | dev project launcher | yes | todo |
-| GET | `/api/updates` | Windows/driver updates | yes | todo |
-| GET | `/api/cleanup` | cleanup candidates | yes | todo |
+| GET | `/api/history?range=&series=` | sensor history charts from CSV | yes | Node |
+| GET | `/api/journal` | auto timeline from event logs | yes | Node (event logs via one short read-only PowerShell call) |
+| GET | `/api/projects`, POST `/api/launch-project` | dev project launcher | yes | Node |
+| GET | `/api/updates` | Windows/driver updates | yes | Node (registry + local update history; offline) |
+| GET | `/api/cleanup` | cleanup candidates | yes | Node (sizes only; Recycle Bin emptying asks first in a native dialog: `POST /api/cleanup/empty-recycle`) |
 | GET | `/api/icons` | app icon choices | yes | todo |
 | GET | `/api/bench/status` | benchmark state | yes | todo |
-| GET | `/api/storage[?refresh=1]` | disk usage scan (child + cache) | yes | todo |
-| GET | `/api/codestats` | code statistics (child + cache) | yes | todo |
-| GET | `/api/energy` | power/cost estimate | yes | todo |
-| GET | `/api/games` | detected games | yes | todo |
-| GET | `/api/game-art/<file>` | game artwork image | no (via games) | todo |
+| GET | `/api/storage[?refresh=1]` | disk usage scan (child + cache) | yes | Node (own walker, cached 30 min) |
+| GET | `/api/codestats` | code statistics (child + cache) | yes | Node (git, cached 5 min) |
+| GET | `/api/energy` | power/cost estimate | yes | Node |
+| GET | `/api/games` | detected games | yes | Node (list from the existing scanner child; `launch-game` strict allow-list) |
+| GET | `/api/game-art/<file>` | game artwork image | no (via games) | Node (binary) |
 
 ## Add-on modules (gift-modules, appended to the server when present)
 
-These belong to the AI / life / notes add-ons and move to HariAI or later PRs. All are todo.
+These belong to the AI / life / notes add-ons and moved to HariAI (a separate app). The shell answers `501 { notPorted:true, hariAI:true, card:{title:'Get HariAI', url} }` so the page can show a card. `/api/clips`, `/api/netstats` and `/api/ready` (the readiness card; its Home pill shows "Reconnecting..." until it is ported) stay todo.
 
 | Method | Paths | What |
 |---|---|---|

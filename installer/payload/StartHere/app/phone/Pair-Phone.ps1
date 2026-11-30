@@ -40,9 +40,15 @@ $use = if ($priv) { $priv } else { $profiles | Select-Object -First 1 }
 if (-not $priv -or ($profiles | Where-Object { "$($_.NetworkCategory)" -eq 'Public' })) {
     $warn = 'This PC network is set to Public, so the phone will not connect yet. Set it to Private in Settings > Network and internet, then run Pair phone again.'
 }
-$ip = $null
-if ($use) { $ip = (Get-NetIPAddress -AddressFamily IPv4 -InterfaceIndex $use.InterfaceIndex -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -notlike '169.254*' } | Select-Object -First 1).IPAddress }
-if (-not $ip) { throw 'Could not find the PC address on the home network.' }
+. (Join-Path $PSScriptRoot 'PhoneBind.ps1')
+$SettingsPath = Join-Path (Split-Path $PSScriptRoot -Parent) "settings.json"
+$lanOn = Test-PhoneLanOn $SettingsPath
+$sel = Select-PhoneBindAddress (Get-PhoneLocalAddress) $lanOn
+$bind = @($sel | Where-Object { $_ -ne '127.0.0.1' })
+$ip = $bind | Where-Object { Test-TailscaleIp $_ } | Select-Object -First 1      # Tailscale first
+if (-not $ip -and $lanOn) { $ip = $bind | Select-Object -First 1 }                  # LAN only when the LAN switch is on
+if (-not $ip) { throw 'No Tailscale address found. Install Tailscale on this PC and the phone, sign in on both, then pair again (or turn on the LAN switch in Settings for home Wi-Fi only).' }
+if (-not (Test-TailscaleIp $ip)) { $warn = $warn } else { $warn = '' }          # the Private-network warning only matters for LAN pairing
 
 # ---- 3. URL
 $url = "http://${ip}:$Port/?p=$code"

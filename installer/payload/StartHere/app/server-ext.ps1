@@ -726,7 +726,7 @@ function Get-HGComponents {
     $gmState = $(if (-not $gmInst) { 'not-installed' } elseif ($gmOn) { 'engaged' } else { 'idle' })
     [ordered]@{
         server = [ordered]@{ ok = $true; pid = $PID; mode = $(if ($State.Helper) { 'helper (background)' } else { 'window' }); since = $State.Started.ToString('s') }
-        helperTask = [ordered]@{ ok = [bool]$help; state = $(if ($help) { "$($help.State)" } else { 'missing' }) }
+        helperTask = [ordered]@{ ok = (-not $help); state = $(if ($help) { 'retired logon task still present (re-run the installer)' } else { 'none (started on demand, nothing at sign-in)' }) }
         sensorsTask = [ordered]@{ ok = [bool]$sens; state = $(if ($sens) { "$($sens.State)" } else { 'missing or not visible' }) }
         collector = [ordered]@{ ok = ($age -ne $null -and $age -lt 30); liveAgeSec = $age }
         widget = [ordered]@{ ok = $true; installed = $wInst; running = [bool]$widget; enabled = $wEnabled; state = $(if (-not $wInst) { 'not-installed' } elseif ($widget) { 'on' } else { 'off' }) }
@@ -752,7 +752,7 @@ function Invoke-HGRepair {
         catch { Invoke-HGElevated "Stop-ScheduledTask -TaskName 'PCManager-Sensors' -ErrorAction SilentlyContinue; Start-Sleep 2; Start-ScheduledTask -TaskName 'PCManager-Sensors'" 'restart-sensors'; $steps += 'Restarting the sensor collector needs admin: asked Windows (click Yes).' }
     }
     # 2. helper task
-    if (-not $c.helperTask.ok) { $steps += 'The background task is missing (Hari can re-create it).' }
+    if (-not $c.helperTask.ok) { $steps += 'An old background logon task is still present; re-run the PC Manager installer to remove it.' }
     # 3. rebuild the gift page
     $py = @((Join-Path $State.DevDir 'AI\ComfyUI\python_embeded\python.exe'), "$env:ProgramFiles\Python315\python.exe") | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
     if (-not $py) { $pyc = Get-Command python.exe -ErrorAction SilentlyContinue; if ($pyc -and $pyc.Source -notlike '*WindowsApps*') { $py = $pyc.Source } }

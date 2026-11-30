@@ -38,6 +38,8 @@ $Launch   = Join-Path $DevDir 'AI\Launchers'
 $GameMode = Join-Path $DevDir 'Game Mode\GameMode.ps1'
 
 function Now { [datetime]::UtcNow }
+. (Join-Path $PSScriptRoot 'PhoneBind.ps1')
+if (-not $SettingsFile) { $SettingsFile = if ($SettingsPath) { $SettingsPath } else { Join-Path $AppDir 'settings.json' } }
 function Write-Log([string]$m) {
     try {
         if ((Test-Path $LogFile) -and (Get-Item $LogFile).Length -gt 1MB) { Move-Item $LogFile "$LogFile.1" -Force }
@@ -206,7 +208,7 @@ function Test-LanAddress([Net.IPAddress]$a) {
     if ($a.IsIPv4MappedToIPv6) { $a = $a.MapToIPv4() }
     if ($a.AddressFamily -eq 'InterNetworkV6') { return $a.IsIPv6LinkLocal }
     $b = $a.GetAddressBytes()
-    return ($b[0] -eq 10) -or ($b[0] -eq 192 -and $b[1] -eq 168) -or ($b[0] -eq 172 -and $b[1] -ge 16 -and $b[1] -le 31) -or ($b[0] -eq 169 -and $b[1] -eq 254)
+    return ($b[0] -eq 100 -and $b[1] -ge 64 -and $b[1] -le 127) -or ($b[0] -eq 10) -or ($b[0] -eq 192 -and $b[1] -eq 168) -or ($b[0] -eq 172 -and $b[1] -ge 16 -and $b[1] -le 31) -or ($b[0] -eq 169 -and $b[1] -eq 254)
 }
 
 # ---- data helpers
@@ -462,7 +464,9 @@ else{fetch('/',{headers:{'X-HG-Phone-Key':k},cache:'no-store'}).then(function(r)
 
 # ---- listener
 $listener = New-Object Net.HttpListener
-$listener.Prefixes.Add("http://+:$Port/")
+# bind ONLY to 127.0.0.1, this PC's Tailscale address and (if the LAN switch is on) its private LAN addresses; never all interfaces
+foreach ($pfx in (Get-PhoneBindPrefix $Port $SettingsFile)) { $listener.Prefixes.Add($pfx) }
+Write-Log ('bind: ' + (($listener.Prefixes | ForEach-Object { $_ }) -join ' '))
 # slow or half-sent requests cannot hold the single request loop for long
 try { $tm = $listener.TimeoutManager; $tm.EntityBody = [TimeSpan]::FromSeconds(8); $tm.HeaderWait = [TimeSpan]::FromSeconds(8); $tm.IdleConnection = [TimeSpan]::FromSeconds(10); $tm.RequestQueue = [TimeSpan]::FromSeconds(10); $tm.DrainEntityBody = [TimeSpan]::FromSeconds(5) } catch { Write-Log "timeouts not set: $($_.Exception.Message)" }
 try { $listener.Start() } catch { Write-Log "listener start failed (URL ACL missing? run Setup-PhoneAccess.ps1): $($_.Exception.Message)"; exit 3 }
@@ -491,7 +495,8 @@ try {
             $req = $c.Request; $ip = $req.RemoteEndPoint.Address
             $ipS = "$ip"; $path = $req.Url.AbsolutePath; $m = $req.HttpMethod
             if (-not (Test-LanAddress $ip)) { SendJson $c 403 @{ error = 'lan only' }; continue }
-            if (-not $script:privateOk) { SendJson $c 503 @{ error = 'Home Wi-Fi only: the PC network is not Private.' }; continue }
+            $viaTailscale = Test-TailscaleIp "$ipS"   # tailnet peers are authenticated by Tailscale; the Private-network gate is for the home LAN only
+            if (-not $script:privateOk -and -not $viaTailscale) { SendJson $c 503 @{ error = 'Home Wi-Fi only: the PC network is not Private.' }; continue }
             if ($path -eq '/favicon.ico') { Send $c 204 '' 'text/plain'; continue }
             # Home Screen icon: a fixed picture with no data in it, fetched by iOS without the key
             if ($path -like '/apple-touch-icon*') {

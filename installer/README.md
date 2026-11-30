@@ -8,7 +8,7 @@ during the install. See the [main README](../README.md) for what PC Manager is.
 
 - Windows 10 or 11 (64-bit)
 - Windows PowerShell 5.1 (built into Windows). Everything except the sensor collector runs on it.
-- Optional: **PowerShell 7** for the live hardware sensors (`PCManager-Sensors`). Without it the
+- Optional: **PowerShell 7** for the live hardware sensors (the on-demand `PCManager-Sensors` task). Without it the
   app still works; the sensor task is skipped and the installer says so. (`winget install Microsoft.PowerShell`, then run the installer again.)
 - Optional: **NVIDIA** graphics. NVIDIA-only guide steps are hidden on AMD / Intel GPUs. VRAM and GPU
   load come from `nvidia-smi` when it exists, otherwise from the sensors.
@@ -44,7 +44,7 @@ shortcuts are replaced. The owner's own files (settings, history, crash reports,
 ### Upgrading an install made under the old name
 
 PC Manager used to be called "Hari's Gift". Running the installer over such an install replaces the old
-`HarisGift-Sensors` / `HarisGift-Helper` tasks with `PCManager-Sensors` / `PCManager-Helper`, moves the old
+`HarisGift-Sensors` task with the on-demand `PCManager-Sensors` and removes the logon helper tasks (`HarisGift-Helper`, `PCManager-Helper`), moves the old
 `C:\Program Files\HarisGift\telemetry` code into the backup folder, and replaces the old desktop shortcut.
 `HarisGift-Memory` is replaced by `PCManager-Memory` when HariAI is present. The legacy names are listed at the top
 of `Install-PCManager.ps1` and `Uninstall-PCManager.ps1`. Browser storage keys (`harisGift.*`) and the named mutexes
@@ -102,8 +102,8 @@ companion was set up by hand, remove its firewall rule and URL reservation with 
 | Helper | `Start Here\app\server.ps1`, `server-ext.ps1`, `Start-PCManager.vbs` | Local web helper on `127.0.0.1:48777` only; launch buttons, health check, live data. Random token per PC (`token.dat`, created on first start) |
 | Telemetry code | `C:\Program Files\PCManager\telemetry` | Sensor collector (LibreHardwareMonitorLib), black box, alerts. Admins/SYSTEM write, Users read+execute only |
 | Telemetry data | `Start Here\app\telemetry` | `live.json`, daily history CSVs, sessions, records, crash reports, black box |
-| `PCManager-Sensors` task | Task Scheduler | At logon, elevated (needed for sensors), runs the collector from Program Files with PowerShell 7 |
-| `PCManager-Helper` task | Task Scheduler | At logon, as the user (not elevated), keeps the helper running, restarts it every minute on failure |
+| `PCManager-Sensors` task | Task Scheduler | **On demand, no logon trigger.** Elevated (needed for sensors); PC Manager starts it with `schtasks /run` while its window is open and ends it when the window is hidden or closed. Runs the collector from Program Files with PowerShell 7 |
+| ~~`PCManager-Helper` task~~ | removed | Retired in 0.2: nothing runs at sign-in. The installer and uninstaller delete a leftover one |
 | `PCManager-Memory` task | Task Scheduler | Only with HariAI: nightly, as the user, learns from the day's AI chats |
 | Game Mode | `%USERPROFILE%\Developer\Game Mode` | Desktop app: first run asks what to keep; then closes background apps and frees graphics memory |
 | Tools | `%USERPROFILE%\Developer\Developer - Hari\Tools` | `build-gift-page.py`, the template, `gift-modules`, `recenter-gift.ps1` (centers the two icons), `fit-wallpaper-to-screen.ps1`, `make-games-wallpaper.py`, `scan-games.ps1` |

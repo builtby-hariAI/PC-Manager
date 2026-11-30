@@ -11,9 +11,8 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test electron/test/*.test.js",
-    "dist:win:dir": "electron-builder --win --dir",
-    "dist:win": "electron-builder --win nsis zip",
-    "dist:mac": "electron-builder --mac dmg zip --universal"
+    "dist:win:dir": "electron-builder --win --dir --publish never",
+    "dist:win": "electron-builder --win nsis portable --publish never"
   },
   "devDependencies": {
     "electron": "^33.2.1",

@@ -8,6 +8,8 @@ const path = require('path');
 const DEFAULT_UI = { 'ui.showBuiltByHari': true };
 let file = null;
 let cache = null;
+const listeners = [];
+const onChange = (f) => { listeners.push(f); };
 
 function defaults() {
   return {
@@ -95,9 +97,10 @@ function patch(body) {
   }
   if (err.length) return { ok: false, message: 'Invalid settings', errors: err, ignored, code: 400 };
   save(cur); cache = cur;
+  for (const f of listeners) { try { f(cur); } catch { /* a listener must not break saving */ } }
   return { ok: true, settings: cur, ignored };
 }
 
 const showBuiltByHari = () => load().ui['ui.showBuiltByHari'] !== false;
 
-module.exports = { init, load, patch, showBuiltByHari };
+module.exports = { init, load, patch, showBuiltByHari, onChange };

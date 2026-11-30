@@ -18,6 +18,7 @@ const appDir = () => path.join(startHere(), 'app');
 const gameModeDir = () => path.join(payload(), 'GameMode');
 const userData = () => ctx.userData;
 const system32 = (...p) => path.join(process.env.WINDIR || 'C:/Windows', 'System32', ...p);
+const devDir = () => process.env.PCM_DEV_DIR || path.join(os.homedir(), 'Developer');
 const ownTelemetryDir = () => path.join(ctx.userData, 'telemetry');
 
 // Where the telemetry collector's live.json may be, first match wins. An installed (elevated) collector beats ours.
@@ -29,4 +30,4 @@ function telemetryDirs() {
   ].filter(Boolean);
 }
 
-module.exports = { init, payload, startHere, appDir, gameModeDir, userData, system32, telemetryDirs, ownTelemetryDir };
+module.exports = { init, payload, startHere, appDir, gameModeDir, userData, system32, telemetryDirs, ownTelemetryDir, devDir };

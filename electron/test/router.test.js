@@ -19,7 +19,7 @@ test('token is required', async () => {
 test('ping, unknown and not-ported routes', async () => {
   assert.deepStrictEqual((await call('GET', '/api/ping')).json, { ok: true });
   assert.strictEqual((await call('GET', '/api/nope')).status, 404);
-  assert.strictEqual((await call('GET', '/api/storage')).status, 501);
+  assert.strictEqual((await call('GET', '/api/icons')).status, 501);   // still only in the PowerShell server
 });
 test('status has cpu and ram', async () => {
   const r = await call('GET', '/api/status');

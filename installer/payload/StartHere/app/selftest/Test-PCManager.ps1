@@ -386,28 +386,28 @@ if (-not (Test-Path -LiteralPath $LiveJson)) {
 } else {
     $fi = Get-Item -LiteralPath $LiveJson
     $age = [math]::Round(((Get-Date) - $fi.LastWriteTime).TotalSeconds, 1)
+    # on demand: the collector only runs while PC Manager is open, so an old live.json is normal when the app is closed
     if ($age -le 10) { Add-Result 'Telemetry' 'live.json fresh (<= 10 s)' 'PASS' "age $age s" }
-    else { Add-Result 'Telemetry' 'live.json fresh (<= 10 s)' 'FAIL' "age $age s (last write $($fi.LastWriteTime.ToString('s')))" }
+    else { Add-Result 'Telemetry' 'live.json fresh (<= 10 s)' 'INFO' "age $age s (last write $($fi.LastWriteTime.ToString('s'))): the sensor collector runs on demand, only while PC Manager is open" }
     $txt = $null
     for ($i = 0; $i -lt 3 -and -not $txt; $i++) { try { $txt = [IO.File]::ReadAllText($LiveJson) } catch { Start-Sleep -Milliseconds 200 } }
     $j = ConvertFrom-JsonSafe $txt
     if ($j.ok -and $j.value) { Add-Result 'Telemetry' 'live.json parses' 'PASS' ('keys: ' + ((@($j.value.PSObject.Properties.Name) | Select-Object -First 10) -join ', ')) }
     else { Add-Result 'Telemetry' 'live.json parses' 'FAIL' "$($j.error)" }
 
+    # PCManager-Sensors is an ON-DEMAND task: it must exist (when PowerShell 7 is installed), must have NO logon/boot trigger,
+    # and the old PCManager-Helper logon task must be gone. Running or not is only informational.
     $task = $null
     try { $task = Get-ScheduledTask -TaskName 'PCManager-Sensors' -ErrorAction Stop | Select-Object -First 1 } catch { }
-    $state = $null
-    if ($task) { $state = "$($task.State)" }
+    if (-not $task) { Add-Result 'Telemetry' 'Task PCManager-Sensors (on demand)' 'INFO' 'not registered (PowerShell 7 missing or admin steps skipped); the app falls back to its own collector child' }
     else {
-        # Fallback (Get-ScheduledTask may not see the task from some contexts)
-        try {
-            $q = & (Join-Path $env:WINDIR 'System32\schtasks.exe') /Query /TN 'PCManager-Sensors' /FO CSV /NH 2>$null
-            if ($LASTEXITCODE -eq 0 -and $q) { $state = (($q | Select-Object -First 1) -split '","')[-1].Trim('"') }
-        } catch { }
+        $trg = @($task.Triggers | Where-Object { $_ })
+        if ($trg.Count -eq 0) { Add-Result 'Telemetry' 'Task PCManager-Sensors is on demand (no triggers)' 'PASS' "state: $($task.State)" }
+        else { Add-Result 'Telemetry' 'Task PCManager-Sensors is on demand (no triggers)' 'FAIL' ('has trigger(s): ' + (($trg | ForEach-Object { $_.CimClass.CimClassName }) -join ', ') + '; re-run the installer') }
     }
-    if (-not $state) { Add-Result 'Telemetry' 'Task PCManager-Sensors' 'FAIL' 'scheduled task not found' }
-    elseif ($state -eq 'Running') { Add-Result 'Telemetry' 'Task PCManager-Sensors running' 'PASS' }
-    else { Add-Result 'Telemetry' 'Task PCManager-Sensors running' 'FAIL' "state: $state" }
+    $h = $null; try { $h = Get-ScheduledTask -TaskName 'PCManager-Helper' -ErrorAction Stop } catch { }
+    if ($h) { Add-Result 'Telemetry' 'No PCManager-Helper logon task' 'FAIL' 'the retired helper task still exists; re-run the installer or the uninstaller' }
+    else { Add-Result 'Telemetry' 'No PCManager-Helper logon task' 'PASS' }
 }
 
 # ================================================================ 7. Game Mode (dry run only)

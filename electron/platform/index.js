@@ -1,13 +1,13 @@
 // Built by Hari - MIT License
 'use strict';
-// Platform interface. Every platform module exports the same shape; unsupported things return
-// { ok:false, unsupported:true, message }. Windows is the only real implementation for now (mac is a stub).
+// Platform interface (Windows only: the Mac app is native Swift now). The win module exports:
 //   init({ userData, appRoot, resources })
-//   readSensors()            -> live collector JSON or null           (async)
-//   systemStatus(prev)       -> { cpu, ram, gpu, drives, display, uptimeSec }  (async)
-//   resolveApps()            -> [{ id, name, group, available, ... }]
-//   launch(app)              -> { ok, message }
-//   runAction(id, body)      -> { ok, message, ... } | null (null = not a platform action)
-//   actionAvailability()     -> { [actionId]: boolean }
-//   startCollector()/stopCollector()   sensors collector child process (Windows only)
-module.exports = process.platform === 'win32' ? require('./win') : require('./mac');
+//   readSensors() / systemStatus()      live collector JSON or a Node-only fallback            (async)
+//   resolveApps() / launch(id)          launch pad
+//   runAction(id, body)                 -> { ok, message, ... } | null (null = not a platform action)
+//   actionAvailability()                -> { [actionId]: boolean }
+//   startCollector() / stopCollector()  sensor collector, on demand while the window is visible
+//   runChild(what)                      short-lived read-only PowerShell children (health, components)
+//   telemetryDirs() / ownTelemetryDir() / devDir() / payload() / appDir() / userData()
+if (process.platform !== 'win32') throw new Error('PC Manager (Electron) supports Windows only.');
+module.exports = require('./win');

@@ -16,21 +16,29 @@ const PLACEHOLDERS = {
 const jsEsc = (s) => String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '\\"').replace(/\n/g, '\\n').replace(/</g, '\\x3c');
 const htmlEsc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
+// Hari Signature theme: one override stylesheet (electron/theme/pcm-theme.css) plus a tiny script that follows the system
+// light/dark setting until the user picks one with the page's theme button (which stores hg-theme-v2).
+const THEME_HEAD = '<link rel="stylesheet" href="/theme/pcm-theme.css"><script>(function(){try{var r=document.documentElement,s=null;try{s=localStorage.getItem("hg-theme-v2")}catch(e){}'
+  + 'var m=window.matchMedia("(prefers-color-scheme: dark)");function f(){var t=null;try{t=localStorage.getItem("hg-theme-v2")}catch(e){}if(t!=="light"&&t!=="dark")r.setAttribute("data-theme",m.matches?"dark":"light")}'
+  + 'f();if(m.addEventListener)m.addEventListener("change",f)}catch(e){}})();</script>';
+
 const FOOTER = '<footer id="pcm-footer">PC Manager v__VERSION__ &middot; <span data-pcm-bbh>Built by Hari &middot; </span><a href="#" id="pcm-about">About</a></footer>';
 
 // Runs in the page (main world). Footer visibility + splash follow ui["ui.showBuiltByHari"]; About is always available.
 const INJECT = `<script>(function(){
-  var KEY="ui.showBuiltByHari", on=true;
+  var KEY="ui.showBuiltByHari", on=true, tray=false;
   function apply(){ var s=document.querySelectorAll("[data-pcm-bbh]"); for(var i=0;i<s.length;i++) s[i].style.display=on?"":"none"; }
   function load(){ var t=document.querySelector('meta[name="hg-token"]'); if(!t) return;
-    fetch("/api/settings",{headers:{"X-HG-Token":t.content},cache:"no-store"}).then(function(r){return r.json();}).then(function(j){ var u=(j.settings||j).ui||{}; on=u[KEY]!==false; apply(); }).catch(function(){}); }
+    fetch("/api/settings",{headers:{"X-HG-Token":t.content},cache:"no-store"}).then(function(r){return r.json();}).then(function(j){ var u=(j.settings||j).ui||{}; on=u[KEY]!==false; tray=u["ui.trayMode"]===true; apply(); }).catch(function(){}); }
   function save(v){ on=v; apply(); var t=document.querySelector('meta[name="hg-token"]'); var b={ui:{}}; b.ui[KEY]=v;
     fetch("/api/settings",{method:"POST",headers:{"X-HG-Token":t.content,"Content-Type":"application/json"},body:JSON.stringify(b)}).catch(function(){}); }
   document.addEventListener("click",function(e){ var a=e.target.closest&&e.target.closest("#pcm-about"); if(a){ e.preventDefault(); if(window.pcm) window.pcm.about(); } });
   function card(){ var s=document.getElementById("settings"); if(!s||document.getElementById("pcm-bbh-card")) return;
     var d=document.createElement("div"); d.id="pcm-bbh-card"; d.className="card"; d.style.margin="12px 0";
-    d.innerHTML='<h3>Appearance</h3><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pcm-bbh-toggle"> Show Built by Hari (footer and start-up splash)</label>';
-    s.appendChild(d); var c=d.querySelector("input"); c.checked=on; c.addEventListener("change",function(){ save(c.checked); }); }
+    d.innerHTML='<h3>Appearance</h3><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pcm-bbh-toggle"> Show Built by Hari (footer and start-up splash)</label><label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="pcm-tray-toggle"> Keep PC Manager in the tray when I close the window (otherwise closing quits; nothing ever starts at sign-in)</label>';
+    s.appendChild(d); var c=d.querySelector("#pcm-bbh-toggle"); c.checked=on; c.addEventListener("change",function(){ save(c.checked); });
+    var tt=d.querySelector("#pcm-tray-toggle"); tt.checked=tray; tt.addEventListener("change",function(){ tray=tt.checked; var b={ui:{}}; b.ui["ui.trayMode"]=tray; var m=document.querySelector('meta[name="hg-token"]');
+      fetch("/api/settings",{method:"POST",headers:{"X-HG-Token":m.content,"Content-Type":"application/json"},body:JSON.stringify(b)}).catch(function(){}); }); }
   window.addEventListener("hashchange",function(){ if(location.hash==="#settings"){ setTimeout(card,300); setTimeout(card,1200); } });
   if(location.hash==="#settings") setTimeout(card,800);
   load();
@@ -48,7 +56,8 @@ function build({ file, token, version, showSplash }) {
   html = html.replace('/^https?:$/.test(location.protocol)', '/^(https?|pcm):$/.test(location.protocol)');
   html = html.replace(/<footer>[\s\S]*?<\/footer>/, FOOTER.replace('__VERSION__', htmlEsc(version)));
   const inj = showSplash ? INJECT : INJECT.replace('if(window.pcm&&window.pcm.splash)', 'if(false)');
+  html = html.replace('</head>', THEME_HEAD + '</head>');
   return html.replace('</body>', inj + '</body>');
 }
 
-module.exports = { build, CSP };
+module.exports = { build, CSP, THEME_HEAD };
