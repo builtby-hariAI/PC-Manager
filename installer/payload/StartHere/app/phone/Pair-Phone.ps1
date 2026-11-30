@@ -130,14 +130,15 @@ if (-not $NoBrowser) {
 $cleanup = "Start-Sleep 300; Get-CimInstance Win32_Process -Filter `"Name='msedge.exe'`" | Where-Object { `$_.CommandLine -like '*$tmpDir*' } | ForEach-Object { Stop-Process -Id `$_.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep 3; Remove-Item -LiteralPath '$tmpDir' -Recurse -Force -ErrorAction SilentlyContinue"
 Start-Process powershell.exe -WindowStyle Hidden -ArgumentList @('-NoProfile', '-Command', $cleanup)
 
-# ---- 5. task: per-user, at logon, hidden, restart on failure, never elevated
+# ---- 5. task: per-user, hidden, never elevated, NO trigger: it starts only when the user pairs (nothing runs at sign-in)
 $t = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
+# an older install registered this task with a sign-in trigger: remove it so it is re-created without one
+if ($t -and @($t.Triggers).Count -gt 0) { Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false; $t = $null }
 if (-not $t) {
     $act = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument ('-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + (Join-Path $Root 'phone-server.ps1') + '"') -WorkingDirectory $Root
-    $trg = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
     $pr  = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
     $set = New-ScheduledTaskSettingsSet -Hidden -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -RestartCount 5 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew
-    Register-ScheduledTask -TaskName $TaskName -Action $act -Trigger $trg -Principal $pr -Settings $set -Description "PC Manager phone companion (home Wi-Fi only)" | Out-Null
+    Register-ScheduledTask -TaskName $TaskName -Action $act -Principal $pr -Settings $set -Description "PC Manager phone companion (home Wi-Fi only)" | Out-Null
 }
 Enable-ScheduledTask -TaskName $TaskName | Out-Null
 Start-ScheduledTask -TaskName $TaskName
