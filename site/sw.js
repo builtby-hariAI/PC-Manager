@@ -1,6 +1,6 @@
 /* Built by Hari - MIT License. Caches the page shell so the site works offline once loaded. */
-var C = 'pcm-site-v1';
-var FILES = ['./', 'index.html', 'style.css', 'app.js', 'favicon.svg'];
+var C = 'bbh-site-v2';
+var FILES = ['./', 'index.html', 'pc-manager.html', 'hariai.html', 'style.css', 'app.js', 'favicon.svg', 'fonts/inter-latin-400.woff2', 'fonts/inter-latin-500.woff2', 'fonts/inter-latin-600.woff2', 'fonts/inter-latin-700.woff2'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(C).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); }));
 });
