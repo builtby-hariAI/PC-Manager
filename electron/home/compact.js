@@ -122,6 +122,7 @@
     var num = function (id, key) { $(id).addEventListener('change', function () { var v = parseInt(this.value, 10); if (isFinite(v)) { var p = { alerts: {} }; p.alerts[key] = v; save(p); } }); };
     num('p-cpu', 'cpuTempC'); num('p-gpu', 'gpuTempC'); num('p-disk', 'diskFreePct');
     $('p-browsers').addEventListener('change', function () { save({ ui: { 'ui.gm.browsers': this.value } }); });
+    $('p-tour').addEventListener('click', function () { if (window.pcm && window.pcm.showTour) window.pcm.showTour(); });
     $('p-discord').addEventListener('change', function () { save({ ui: { 'ui.discordUrl': this.value.trim() } }); });
     $('mute').addEventListener('click', function () {
       var m = !(S.settings.ui && S.settings.ui['ui.muted'] === true);

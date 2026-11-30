@@ -21,6 +21,8 @@ const licenses = require('./licenses');
 const firstrun = require('./firstrun');
 const firstrunWindow = require('./firstrun/confirm');
 const home = require('./home/home');
+const welcome = require('./welcome');
+const setupbyhari = require('./api/setupbyhari');
 const gamemode = require('./api/gamemode');
 const localapi = require('./api/localapi');
 const stats = require('./api/stats');
@@ -74,6 +76,13 @@ function registerProtocol() {
     if (t) {
       try { return new Response(fs.readFileSync(path.join(__dirname, u.pathname)), { status: 200, headers: { 'content-type': u.pathname.endsWith('.woff2') ? 'font/woff2' : 'text/css; charset=utf-8', 'cache-control': 'max-age=3600', 'x-content-type-options': 'nosniff' } }); } catch { return json(404, { ok: false, message: 'Not found' }); }
     }
+    if (u.pathname === '/welcome' || u.pathname.startsWith('/welcome/')) {   // first-run welcome (kit UI firstrun module)
+      const w = welcome.serve(u.pathname, { token: TOKEN, note: setupbyhari.note });
+      if (!w) return json(404, { ok: false, message: 'Not found' });
+      const headers = { 'content-type': w.type, 'cache-control': w.noStore ? 'no-store' : 'max-age=3600', 'x-content-type-options': 'nosniff' };
+      if (w.csp) headers['content-security-policy'] = w.csp;
+      return new Response(w.body, { status: w.status, headers });
+    }
     if (u.pathname === '/home' || u.pathname.startsWith('/home/')) {   // compact home view (the window's default page)
       const h = home.serve(u.pathname, { token: TOKEN, version: app.getVersion() });
       if (!h) return json(404, { ok: false, message: 'Not found' });
@@ -115,9 +124,12 @@ function showWindow() {
   if (win && !win.isDestroyed()) { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } else createWindow();
 }
 
+// First launch (after the migration confirmation): the welcome opens in the window instead of the home view, once. It sets ui["ui.firstRunDone"].
+let welcomePending = false;
 function createWindow() {
+  welcomePending = welcome.needsWelcome(settings.load());
   win = new BrowserWindow({
-    ...(startFull() ? FULL : COMPACT), show: false, backgroundColor: '#181c3c', title: 'PC Manager', autoHideMenuBar: true, icon: brandIcon(256),
+    ...(startFull() && !welcomePending ? FULL : COMPACT), show: false, backgroundColor: '#181c3c', title: 'PC Manager', autoHideMenuBar: true, icon: brandIcon(256),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true,
@@ -132,7 +144,7 @@ function createWindow() {
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith(ORIGIN + '/')) { e.preventDefault(); if (/^https:\/\//.test(url)) shell.openExternal(url); } });
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.session.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
-  win.loadURL(ORIGIN + (startFull() ? '/' : '/home'));
+  win.loadURL(ORIGIN + (welcomePending ? '/welcome' : startFull() ? '/' : '/home'));
 }
 
 // The window opens to the compact home; "Full dashboard" widens it and loads the full page, and back.
@@ -224,6 +236,13 @@ app.whenReady().then(async () => {
   ipcMain.handle('pcm:about', about);
   ipcMain.handle('pcm:open-full', (_e, href) => { const m = /^\/(#[a-z0-9-]{1,30})?$/.exec(String(href || '/')); return m ? switchView(true, m[1]) : false; });
   ipcMain.handle('pcm:open-compact', () => switchView(false));
+  ipcMain.handle('pcm:show-tour', () => {   // Settings > "Show the tour again"
+    if (!win || win.isDestroyed()) return false;
+    settings.patch({ ui: { 'ui.firstRunDone': false } });
+    win.setMinimumSize(COMPACT.minWidth, COMPACT.minHeight); win.setSize(COMPACT.width, COMPACT.height); win.center();
+    win.loadURL(ORIGIN + '/welcome');
+    return true;
+  });
   // emptying the Recycle Bin always asks first, in a native dialog the page cannot click
   cleanup.setConfirm(async ({ title, detail, ok }) => (await dialog.showMessageBox(win && !win.isDestroyed() ? win : null, { type: 'warning', title, message: title, detail, buttons: [ok, 'Cancel'], defaultId: 1, cancelId: 1, noLink: true })).response === 0);
   settings.onChange(syncTray);

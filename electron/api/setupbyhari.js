@@ -45,4 +45,6 @@ function unlock(body) {
   return r.ok ? { ok: true, unlocked: on } : r;
 }
 
-module.exports = { info, unlock, clean, KEY };
+const note = () => (fs.existsSync(file()) ? read().note : '');   // Hari's note for the first-run welcome (shown even before the panel is unlocked)
+
+module.exports = { info, unlock, clean, note, KEY };

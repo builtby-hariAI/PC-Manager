@@ -35,8 +35,9 @@ const INJECT = `<script>(function(){
   document.addEventListener("click",function(e){ var a=e.target.closest&&e.target.closest("#pcm-about"); if(a){ e.preventDefault(); if(window.pcm) window.pcm.about(); } });
   function card(){ var s=document.getElementById("settings"); if(!s||document.getElementById("pcm-bbh-card")) return;
     var d=document.createElement("div"); d.id="pcm-bbh-card"; d.className="card"; d.style.margin="12px 0";
-    d.innerHTML='<h3>Appearance</h3><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pcm-bbh-toggle"> Show Built by Hari (footer and start-up splash)</label><label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="pcm-tray-toggle"> Keep PC Manager in the tray when I close the window (otherwise closing quits; nothing ever starts at sign-in)</label>';
+    d.innerHTML='<h3>Appearance</h3><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pcm-bbh-toggle"> Show Built by Hari (footer and start-up splash)</label><label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="pcm-tray-toggle"> Keep PC Manager in the tray when I close the window (otherwise closing quits; nothing ever starts at sign-in)</label><button type="button" id="pcm-tour-btn" style="margin-top:10px">Show the tour again</button>';
     s.appendChild(d); var c=d.querySelector("#pcm-bbh-toggle"); c.checked=on; c.addEventListener("change",function(){ save(c.checked); });
+    d.querySelector("#pcm-tour-btn").addEventListener("click",function(){ if(window.pcm&&window.pcm.showTour) window.pcm.showTour(); });
     var tt=d.querySelector("#pcm-tray-toggle"); tt.checked=tray; tt.addEventListener("change",function(){ tray=tt.checked; var b={ui:{}}; b.ui["ui.trayMode"]=tray; var m=document.querySelector('meta[name="hg-token"]');
       fetch("/api/settings",{method:"POST",headers:{"X-HG-Token":m.content,"Content-Type":"application/json"},body:JSON.stringify(b)}).catch(function(){}); }); }
   window.addEventListener("hashchange",function(){ if(location.hash==="#settings"){ setTimeout(card,300); setTimeout(card,1200); } });

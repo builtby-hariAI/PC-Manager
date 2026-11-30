@@ -6,9 +6,9 @@
   "dirty": false,
   "packages": [
     "updater",
-    "local-api-base"
+    "local-api-base",
+    "ui (first-run only)"
   ],
   "spec": false,
   "vendored": "2026-11-30"
 }
-

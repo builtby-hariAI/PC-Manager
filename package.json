@@ -13,7 +13,7 @@
   },
   "scripts": {
     "start": "electron .",
-    "test": "node --test electron/test/*.test.js electron/update/test/*.test.js electron/firstrun/test/*.test.js migrate/test/*.test.js vendor/hari-app-kit/packages/updater/test/updater.test.js vendor/hari-app-kit/packages/local-api-base/test/*.test.js fixes/test/*.test.js installer/test/*.test.js",
+    "test": "node --test electron/test/*.test.js electron/update/test/*.test.js electron/firstrun/test/*.test.js electron/welcome/test/*.test.js migrate/test/*.test.js vendor/hari-app-kit/packages/updater/test/updater.test.js vendor/hari-app-kit/packages/local-api-base/test/*.test.js fixes/test/*.test.js installer/test/*.test.js",
     "dist:win:dir": "electron-builder --win --dir --publish never",
     "dist:win": "electron-builder --win nsis portable --publish never"
   },
