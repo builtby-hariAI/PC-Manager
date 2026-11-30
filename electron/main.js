@@ -151,6 +151,7 @@ function switchView(full, hash) {
 // Game Mode engine, kit local API (stats / Game Mode / game detect for HariAI) and notifications.
 const uiSet = (patch) => settings.patch({ ui: patch });
 function startServices() {
+  require('./api/gamedetect').setCacheDir(app.getPath('userData'));   // event-driven fullscreen/game detection: helper compiled once into <userData>/bin
   gamemode.init({
     userData: app.getPath('userData'), payload: platform.payload(), settings: { get: () => settings.load().ui, set: uiSet },
     onChange: () => notify.get() && notify.get().flushUpdate(),
@@ -231,4 +232,4 @@ app.whenReady().then(async () => {
 
 // default: closing the window quits. Tray mode: the window is gone (renderer destroyed) but the app and its tray icon stay.
 app.on('window-all-closed', () => { platform.stopCollector(); if (!trayOn()) app.quit(); });
-app.on('before-quit', () => { platform.stopCollector(); localapi.stop().catch(() => {}); });
+app.on('before-quit', () => { platform.stopCollector(); require('./api/gamedetect').stopWatcher(); localapi.stop().catch(() => {}); });

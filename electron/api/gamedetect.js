@@ -37,30 +37,24 @@ function decide({ procs = [], fg = null, list = null }) {
   return { detected: false, reason: null };
 }
 
-// ---- real inputs (Windows). One short read-only PowerShell child: every process with a path, plus the foreground window.
-const PS = [
-  'Add-Type -TypeDefinition @"',
-  'using System;using System.Runtime.InteropServices;',
-  'public class FG{[DllImport("user32.dll")]public static extern IntPtr GetForegroundWindow();[DllImport("user32.dll")]public static extern int GetWindowThreadProcessId(IntPtr h,out int p);',
-  '[DllImport("user32.dll")]public static extern bool GetWindowRect(IntPtr h,out RECT r);[DllImport("user32.dll")]public static extern IntPtr MonitorFromWindow(IntPtr h,int f);',
-  '[DllImport("user32.dll")]public static extern bool GetMonitorInfo(IntPtr m,ref MI i);',
-  '[StructLayout(LayoutKind.Sequential)]public struct RECT{public int L,T,R,B;}[StructLayout(LayoutKind.Sequential)]public struct MI{public int cb;public RECT m;public RECT w;public int f;}}',
-  '"@;',
-  '$h=[FG]::GetForegroundWindow();$o=@{fg=$null;procs=@()};',
-  'if($h -ne [IntPtr]::Zero){$pid2=0;[void][FG]::GetWindowThreadProcessId($h,[ref]$pid2);$r=New-Object FG+RECT;[void][FG]::GetWindowRect($h,[ref]$r);$mi=New-Object FG+MI;$mi.cb=[Runtime.InteropServices.Marshal]::SizeOf($mi);[void][FG]::GetMonitorInfo([FG]::MonitorFromWindow($h,2),[ref]$mi);',
-  '$n="";try{$n=(Get-Process -Id $pid2 -EA Stop).ProcessName+".exe"}catch{};',
-  '$o.fg=@{name=$n;fullscreen=($r.L -le $mi.m.L -and $r.T -le $mi.m.T -and $r.R -ge $mi.m.R -and $r.B -ge $mi.m.B)}};',
-  '$o.procs=@(Get-Process -EA SilentlyContinue|Where-Object{$_.Path}|ForEach-Object{@{name=$_.ProcessName+".exe";path=$_.Path}});',
-  'ConvertTo-Json -Compress -Depth 4 $o',
-].join('');
-function realInputs() {
+// ---- real inputs (Windows). The foreground/fullscreen part is EVENT-DRIVEN (fgwatch.js: SetWinEventHook + SHQueryUserNotificationState in a helper
+// compiled once); no C# is compiled per request any more. Known games still come from a plain process list (nothing compiled), only when asked.
+const fgwatch = require('./fgwatch');
+let watcher = null;
+function setCacheDir(dir) { watcher = fgwatch.createWatcher({ cacheDir: path.join(dir, 'bin') }); }
+const PS_PROCS = 'ConvertTo-Json -Compress -Depth 3 @(Get-Process -EA SilentlyContinue|Where-Object{$_.Path}|ForEach-Object{@{name=$_.ProcessName+".exe";path=$_.Path}})';
+function listProcs() {
   return new Promise((resolve) => {
-    execFile(path.join(process.env.WINDIR || 'C:/Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', PS],
+    execFile(path.join(process.env.WINDIR || 'C:/Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', PS_PROCS],
       { timeout: 8000, windowsHide: true, maxBuffer: 8 * 1024 * 1024 }, (err, out) => {
-        if (err) return resolve({ procs: [], fg: null });
-        try { const j = JSON.parse(String(out).trim()); resolve({ procs: Array.isArray(j.procs) ? j.procs : [], fg: j.fg || null }); } catch { resolve({ procs: [], fg: null }); }
+        if (err) return resolve([]);
+        try { const j = JSON.parse(String(out).trim()); resolve(Array.isArray(j) ? j : j ? [j] : []); } catch { resolve([]); }
       });
   });
+}
+async function realInputs() {
+  const [procs, fg] = await Promise.all([listProcs(), watcher ? watcher.current() : Promise.resolve(null)]);
+  return { procs, fg };
 }
 
 // cached 4 s so a poller (HariAI every few seconds) costs at most one short child per 4 s
@@ -77,4 +71,6 @@ async function detect({ inputs = realInputs, now = Date.now, list = games.readLi
 }
 const resetCache = () => { last = { t: 0, v: null, p: null }; };
 
-module.exports = { detect, decide, knownGames, resetCache, NOT_GAMES };
+const stopWatcher = () => { if (watcher) watcher.stop(); };
+
+module.exports = { detect, decide, knownGames, resetCache, setCacheDir, stopWatcher, NOT_GAMES };

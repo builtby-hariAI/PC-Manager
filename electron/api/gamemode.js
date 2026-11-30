@@ -133,20 +133,25 @@ function create(deps = {}) {
     return { ok: true, active: !!(s && s.active), since: s ? s.since : null, ai: s ? s.ai : null, browsers: s ? s.browsers : null, windows: s ? s.windows : null, browserChoice: choice() };
   }
 
+  // JOURNAL: the state file is written BEFORE the first change and updated after every step (each model unloaded, each browser closed, the Windows
+  // extras), so a crash or kill in the middle still leaves exactly what was changed, and Restore can undo it. "partial" = engage did not finish.
+  const journal = (res, extra = {}) => writeState({ active: true, partial: true, since: res.since, ai: { models: res.ai.models, voice: res.ai.voice }, browsers: { closed: [...res.browsers.closed] }, windows: res.windows && res.windows.steps, ...extra });
+
   async function engage(opts = {}) {
     if (busy) return { ok: false, message: 'Game Mode is already working on it.', busy: true };
     busy = (async () => {
       const cur = readState();
       if (cur && cur.active && !opts.dryRun) return { ok: true, already: true, ...status(), message: 'Game Mode is already on.' };
       const res = { ok: true, active: !opts.dryRun, dryRun: !!opts.dryRun, since: d.now().toISOString(), ai: { models: [], voice: 'absent' }, browsers: { closed: [], kept: [], needsChoice: null }, windows: null, stays: STAYS };
+      if (!opts.dryRun) journal(res);   // intent recorded before anything changes
       // 1. AI
       const loaded = await d.ollama.ps();
       if (loaded === null) res.ai.ollama = 'not-running';
       else {
         res.ai.ollama = 'running';
-        for (const m of loaded) { if (opts.dryRun || await d.ollama.unload(m)) res.ai.models.push(m); }
+        for (const m of loaded) { if (opts.dryRun || await d.ollama.unload(m)) { res.ai.models.push(m); if (!opts.dryRun) journal(res); } }
       }
-      if (!opts.dryRun) res.ai.voice = await d.hariai.voice(false);
+      if (!opts.dryRun) { res.ai.voice = await d.hariai.voice(false); journal(res); }
       else res.ai.voice = 'would-stop';
       // 2. browsers: ask once, remember
       const open = await runningBrowsers();
@@ -161,8 +166,8 @@ function create(deps = {}) {
           if (opts.dryRun) res.browsers.closed = open.map((b) => b.id);
           else {
             for (const b of open) {
+              res.browsers.closed.push(b.id); journal(res);   // written before the close: a crash during it still gets the browser reopened
               await d.closeBrowser(b.exe);
-              res.browsers.closed.push(b.id);
             }
             await d.sleep(opts.settleMs == null ? 2500 : opts.settleMs);
             const still = new Set((await runningBrowsers()).map((b) => b.id));
@@ -176,7 +181,7 @@ function create(deps = {}) {
       // 2b. Windows extras
       res.windows = await d.extras('Engage', { dryRun: !!opts.dryRun, allowElevate: ui()['ui.gm.elevate'] === true, skipUpdates: ui()['ui.gm.pauseUpdates'] === false, stateFile: extrasState });
       if (!opts.dryRun) {
-        writeState({ active: true, since: res.since, ai: { models: res.ai.models, voice: res.ai.voice }, browsers: { closed: res.browsers.closed }, windows: res.windows && res.windows.steps });
+        writeState({ active: true, since: res.since, ai: { models: res.ai.models, voice: res.ai.voice }, browsers: { closed: res.browsers.closed }, windows: res.windows && res.windows.steps });   // final: partial flag gone
         d.log('ENGAGE done');
         d.onChange(true);
       }
@@ -193,20 +198,33 @@ function create(deps = {}) {
       const res = { ok: true, active: false, dryRun: !!opts.dryRun, restored: { power: null, ai: [], voice: null, browsers: [] }, windows: null };
       res.windows = await d.extras('Restore', { dryRun: !!opts.dryRun, allowElevate: ui()['ui.gm.elevate'] === true, stateFile: extrasState });
       if (s && s.active) {
+        // What was NOT restored stays in the state (and Game Mode stays on) so a later Restore can try again; a step the user switched off
+        // (reloadAI / reopenBrowsers = false) is intentionally dropped.
+        const left = { models: [], voice: false, browsers: [] };
         if (ui()['ui.gm.reloadAI'] !== false) {
-          for (const m of (s.ai && s.ai.models) || []) { if (opts.dryRun || await d.ollama.load(m)) res.restored.ai.push(m); }
-          if (s.ai && s.ai.voice === 'ok') res.restored.voice = opts.dryRun ? 'would-start' : await d.hariai.voice(true);
+          for (const m of (s.ai && s.ai.models) || []) { if (opts.dryRun || await d.ollama.load(m)) res.restored.ai.push(m); else left.models.push(m); }
+          if (s.ai && s.ai.voice === 'ok') {
+            res.restored.voice = opts.dryRun ? 'would-start' : await d.hariai.voice(true);
+            if (!opts.dryRun && res.restored.voice !== 'ok' && res.restored.voice !== 'started' && res.restored.voice !== true) left.voice = true;
+          }
         }
         if (ui()['ui.gm.reopenBrowsers'] !== false) {
           for (const id of (s.browsers && s.browsers.closed) || []) {
-            const p = d.browserPath(id); if (!p) continue;
-            if (!opts.dryRun) d.launch(p);
-            res.restored.browsers.push(id);
+            const p = d.browserPath(id);
+            if (!p) { left.browsers.push(id); continue; }
+            try { if (!opts.dryRun) d.launch(p); res.restored.browsers.push(id); } catch { left.browsers.push(id); }
           }
         }
-        if (!opts.dryRun) { clearState(); d.log('RESTORE done'); d.onChange(false); }
+        const incomplete = left.models.length || left.voice || left.browsers.length;
+        if (!opts.dryRun) {
+          if (incomplete) {
+            writeState({ ...s, active: true, partial: true, ai: { models: left.models, voice: left.voice ? s.ai.voice : 'absent' }, browsers: { closed: left.browsers } });
+            res.active = true; res.incomplete = { models: left.models, voice: left.voice, browsers: left.browsers };
+            d.log('RESTORE incomplete: ' + JSON.stringify(res.incomplete));
+          } else { clearState(); d.log('RESTORE done'); d.onChange(false); }
+        }
       }
-      res.message = s && s.active ? 'Game Mode off. Everything is back the way it was.' : 'Game Mode was not on.';
+      res.message = s && s.active ? (res.incomplete ? 'Most things are back. A few could not be restored yet: press Restore again.' : 'Game Mode off. Everything is back the way it was.') : 'Game Mode was not on.';
       return res;
     })().finally(() => { busy = null; });
     return busy;

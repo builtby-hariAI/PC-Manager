@@ -17,6 +17,7 @@ files:
   - "!fixes/test/**"
 asarUnpack:
   - fixes/ps/**
+  - electron/api/fgwatch/**
   - package.json
 extraResources:
   - from: installer/payload
