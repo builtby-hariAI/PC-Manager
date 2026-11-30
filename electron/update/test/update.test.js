@@ -10,7 +10,9 @@ const updates = require('..');
 const gameMode = require('../game-mode');
 const logs = require('../logs');
 
-const KEY = require('node:crypto').generateKeyPairSync('ed25519').publicKey.export({ type: 'spki', format: 'pem' });   // test key; the real public key lives in config.js
+const { publicKey: PUB, privateKey: PRIV } = require('node:crypto').generateKeyPairSync('ed25519');   // test key; the real public key lives in config.js
+const KEY = PUB.export({ type: 'spki', format: 'pem' });
+const { signManifest } = require('../../../vendor/hari-app-kit/packages/updater/src/signature');
 const start = (o) => updates.start({ publicKey: KEY, version: '0.2.0', ...o });
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'pcm-upd-'));
 function fakeAu() {
@@ -19,6 +21,17 @@ function fakeAu() {
 function fakeSettings(initial = {}) {
   const ui = { ...initial }; const ls = [];
   return { load: () => ({ ui }), onChange: (f) => ls.push(f), set: (k, v) => { ui[k] = v; ls.forEach((f) => f()); } };
+}
+// A signed update the way the release script makes it: manifest bytes + signature, served through the kit's fetchManifest hook.
+function signedUpdate(au, version, { channel = 'stable' } = {}) {
+  const sha = 'QUJD' + version.replace(/[^0-9a-z]/gi, 'x') + '=='; const info = { version, files: [{ sha512: sha }] };
+  const manifest = ['version: ' + version, 'files:', '  - url: PC-Manager-Setup.exe', '    sha512: ' + sha, "hariAppId: 'builtby-hariAI/PC-Manager'", "hariChannel: '" + channel + "'", "hariExpires: '" + new Date(Date.now() + 86400000).toISOString() + "'", ''].join('\n');
+  const sig = signManifest(manifest, PRIV.export({ type: 'pkcs8', format: 'pem' }));
+  au.downloadUpdate = async () => { au.emit('update-downloaded', info); };
+  const fetchManifest = async (url) => (url.endsWith('.sig') ? sig : manifest);
+  const cu = (o) => require('../../../vendor/hari-app-kit/packages/updater/src').createUpdater({ ...o, fetchManifest });
+  const announce = async () => { au.emit('update-available', info); await sleep(40); };
+  return { cu, announce };
 }
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -42,7 +55,7 @@ test('start: checks on launch, daily interval, quiet defaults, stable channel', 
   const real = require('../../../vendor/hari-app-kit/packages/updater/src').createUpdater;
   const c = start({ settings: fakeSettings(), userData: dir, gameModeDir: dir, autoUpdater: au, env: {}, createUpdater: (o) => { opt = o; return real(o); } });
   assert.equal(opt.owner, 'builtby-hariAI'); assert.equal(opt.repo, 'PC-Manager'); assert.equal(opt.intervalMs, 86400000);
-  assert.equal(au.checks, 1); assert.equal(au.channel, 'latest'); assert.equal(au.autoDownload, false, 'signed mode: the kit downloads only after the manifest signature is verified'); assert.equal(au.autoInstallOnAppQuit, true, 'signed manifests are verified, so install-on-next-launch applies');
+  assert.equal(au.checks, 1); assert.equal(au.channel, 'latest'); assert.equal(au.autoDownload, false, 'signed mode: the kit downloads only after the manifest signature is verified'); assert.equal(au.autoInstallOnAppQuit, false, 'signed mode: install-on-quit is switched on only once the downloaded file is confirmed to be the verified one');
   c.stop();
 });
 
@@ -78,11 +91,13 @@ test('Beta opt-in setting switches the channel', async () => {
   assert.equal(au2.channel, 'beta', 'saved opt-in applies at launch');
 });
 
-test('update-ready reaches the badge state; PCM_NO_UPDATE_CHECK makes no check', () => {
-  const au = fakeAu(); const dir = tmp(); const seen = [];
-  const c = start({ settings: fakeSettings(), userData: dir, gameModeDir: dir, autoUpdater: au, env: { PCM_NO_UPDATE_CHECK: '1' }, onState: (s) => seen.push(s) });
+test('update-ready reaches the badge state only through a verified signed update; PCM_NO_UPDATE_CHECK makes no check', async () => {
+  const au = fakeAu(); const dir = tmp(); const seen = []; const su = signedUpdate(au, '0.2.1');
+  const c = start({ settings: fakeSettings(), userData: dir, gameModeDir: dir, autoUpdater: au, env: { PCM_NO_UPDATE_CHECK: '1' }, onState: (s) => seen.push(s), createUpdater: su.cu });
   assert.equal(au.checks, 0);
-  au.emit('update-downloaded', { version: '0.2.1' });
+  au.emit('update-downloaded', { version: '0.2.1' });   // not announced and verified: refused, never "ready"
+  assert.equal(c.state().ready, null);
+  await su.announce();
   assert.equal(c.state().ready, '0.2.1'); assert.equal(seen.at(-1).ready, '0.2.1');
   c.stop();
 });
@@ -104,10 +119,10 @@ test('auto-install follows the signing key: on with a key; with no key only the 
 });
 
 test('Install now: refused while Game Mode is on, runs when ready', async () => {
-  const au = fakeAu(); au.installs = 0; au.quitAndInstall = () => { au.installs++; }; const dir = tmp();
-  const c = start({ settings: fakeSettings(), userData: dir, gameModeDir: dir, autoUpdater: au, env: { PCM_NO_UPDATE_CHECK: '1' }, pollMs: 15 });
+  const au = fakeAu(); au.installs = 0; au.quitAndInstall = () => { au.installs++; }; const dir = tmp(); const su = signedUpdate(au, '0.2.1');
+  const c = start({ settings: fakeSettings(), userData: dir, gameModeDir: dir, autoUpdater: au, env: { PCM_NO_UPDATE_CHECK: '1' }, pollMs: 15, createUpdater: su.cu });
   assert.equal(c.installNow(), false, 'nothing downloaded yet');
-  au.emit('update-downloaded', { version: '0.2.1' });
+  await su.announce();
   fs.writeFileSync(gameMode.flagPath(dir), 'x'); await sleep(120);
   assert.equal(c.installNow(), false, 'paused in Game Mode');
   fs.unlinkSync(gameMode.flagPath(dir)); await sleep(120);

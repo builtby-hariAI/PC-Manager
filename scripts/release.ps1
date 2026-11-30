@@ -31,7 +31,11 @@ $dist = Join-Path $AppDir 'dist'
 if (-not $env:HARI_UPDATE_KEY_FILE) {
   if ($Publish) { throw 'Set HARI_UPDATE_KEY_FILE to the private update key (outside the repo). Unsigned updates are refused by the apps.' }
   Write-Warning 'HARI_UPDATE_KEY_FILE not set: manifests NOT signed (dry run only). Create the key with scripts/gen-update-key.js, see docs/UPDATE-SIGNING.md.'
-} else { & node (Join-Path $S 'sign-update.js') $dist; if ($LASTEXITCODE) { throw 'sign-update failed' } }
+} else {
+  # The signature is bound to the app: hariAppId = owner/repo (the app refuses any other id).
+  if (-not $env:HARI_UPDATE_APP_ID) { $env:HARI_UPDATE_APP_ID = $Repo }
+  & node (Join-Path $S 'sign-update.js') $dist; if ($LASTEXITCODE) { throw 'sign-update failed' }
+}
 $files = @(Get-ChildItem $dist -File | Where-Object { $_.Name -match '\.(exe|zip|blockmap|dmg)$' -or $_.Name -match '^(latest|beta)(-mac|-linux)?\.yml(\.sig)?$' })
 $ver = (Get-Content (Join-Path $AppDir 'package.json') -Raw | ConvertFrom-Json).version
 $m = Get-ChildItem $dist -Filter '*.yml' | Where-Object { $_.Name -match '^(latest|beta)\.yml$' } | Select-Object -First 1

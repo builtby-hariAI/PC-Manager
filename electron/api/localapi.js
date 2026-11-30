@@ -12,7 +12,7 @@ const gamemode = require('./gamemode');
 const gamedetect = require('./gamedetect');
 
 function build({ createLocalApi, dataDir, version, engine = gamemode.engine, detect = gamedetect.detect, getStats = stats.stats, discoveryFolder }) {
-  const api = createLocalApi({ appName: 'pcmanager', appVersion: version, dataDir, discoveryFolder });
+  const api = createLocalApi({ appName: 'pcmanager', appVersion: version, dataDir, discoveryFolder, writeEnabled: true });   // kit is read-only by default; PC Manager's POST /v1/game_mode is token-gated and loopback-only
   api.get('system_stats', async () => getStats());
   api.get('game_detect', async () => detect());
   api.get('game_mode', async () => { const e = engine(); return e ? e.status() : { ok: true, active: false }; });
