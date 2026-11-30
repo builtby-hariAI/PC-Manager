@@ -512,7 +512,7 @@ else {
         Say '   skipped: git is not installed. Mole for Windows is installed as a git checkout.' 'Yellow'
         Say '   Install Git for Windows (winget install --id Git.Git -e), then run this installer again.' 'Yellow'
     } else {
-        Say "   Mole is a free, open-source clean-up tool (MIT licence): $($MoleUrl -replace '\.git$', '') (branch: windows)."
+        Say "   Mole is a free, open-source clean-up tool (GPL-3.0 licence, a separate program that is only downloaded and run if you say yes; PC Manager itself is MIT): $($MoleUrl -replace '\.git$', '') (branch: windows)."
         Say "   It installs for $env:USERNAME only, no admin. What it downloads (from github.com only):"
         Say "     1. git clone --depth 1 --branch windows $MoleUrl `"$MoleDir`"   (the scripts, a few MB)"
         Say '     2. git fetch --unshallow --tags   (branch history and version tags, so Mole can find its release)'
@@ -574,21 +574,15 @@ if (-not $HariAI) {
     else { Say '   not installed: skipped. PC Manager works without it; install HariAI separately to add the AI pages.' }
 } else {
     Say "   found under $(Join-Path $DevDir 'AI'): AI pages are on"
-    $regM = Join-Path $ToolsDir 'gift-modules\Register-MemoryTask.ps1'
-    if ($DryRun) {
-        Plan "register the user task PCManager-Memory with $regM (current user, not elevated, hidden)"
-        if (Get-ScheduledTask -TaskName $LegacyMemoryTask -ErrorAction SilentlyContinue) { Plan "remove the legacy task $LegacyMemoryTask (replaced by PCManager-Memory)" }
-    } elseif (-not (Test-Path -LiteralPath $regM)) { Say "   PCManager-Memory: script not found ($regM); skipped" 'Yellow' }
-    else {
-        try {
-            $o = & "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File $regM 2>&1 | Select-Object -Last 1; Say "   task PCManager-Memory: $o"
-            if (Get-ScheduledTask -TaskName $LegacyMemoryTask -ErrorAction SilentlyContinue) {
-                Unregister-ScheduledTask -TaskName $LegacyMemoryTask -Confirm:$false -ErrorAction SilentlyContinue; Say "   removed the legacy task $LegacyMemoryTask"
-            }
-        } catch { Say "   task PCManager-Memory failed: $($_.Exception.Message)" 'Yellow' }
+    # Nothing is scheduled without Hari: the old nightly memory task (HarisGift-Memory / PCManager-Memory) is NOT registered any more.
+    # An existing one from an earlier version is removed (it is a plain user task, no admin needed).
+    foreach ($mt in @($LegacyMemoryTask, 'PCManager-Memory')) {
+        if (Get-ScheduledTask -TaskName $mt -ErrorAction SilentlyContinue) {
+            if ($DryRun) { Plan "remove the old nightly task $mt (no scheduled memory task any more)" }
+            else { try { Unregister-ScheduledTask -TaskName $mt -Confirm:$false -ErrorAction Stop; Say "   removed the old nightly task $mt" } catch { Say "   could not remove task ${mt}: $($_.Exception.Message)" 'Yellow' } }
+        }
     }
 }
-
 Step 'Done'
 if ($DryRun) { Say '   Dry run only: nothing was installed or changed.' 'Green' }
 else { Say "   Installed. Open '$app' from the desktop. Backups (if any): $BackupDir" 'Green' }

@@ -17,6 +17,7 @@ const page = require('./page');
 const updates = require('./update');
 const updateBadge = require('./update/badge');
 const logs = require('./update/logs');
+const licenses = require('./licenses');
 const firstrun = require('./firstrun');
 const firstrunWindow = require('./firstrun/confirm');
 const home = require('./home/home');
@@ -46,7 +47,7 @@ if (process.env.PCM_USER_DATA) app.setPath('userData', path.resolve(process.env.
 
 if (!app.requestSingleInstanceLock()) { app.quit(); }
 
-const brandIcon = (n) => path.join(__dirname, '..', 'build', 'brand', `icon-${n}.png`);
+const brandIcon = (n) => path.join(__dirname, '..', 'assets', 'brand', `icon-${n}.png`);
 let win = null;
 let updater = null;
 let badge = null;
@@ -151,6 +152,7 @@ function switchView(full, hash) {
 // Game Mode engine, kit local API (stats / Game Mode / game detect for HariAI) and notifications.
 const uiSet = (patch) => settings.patch({ ui: patch });
 function startServices() {
+  try { platform.reapCollectorOrphan(); } catch { /* best effort */ }   // end a sensor task a crashed/killed run left behind
   require('./api/gamedetect').setCacheDir(app.getPath('userData'));   // event-driven fullscreen/game detection: helper compiled once into <userData>/bin
   gamemode.init({
     userData: app.getPath('userData'), payload: platform.payload(), settings: { get: () => settings.load().ui, set: uiSet },
@@ -181,11 +183,12 @@ function startServices() {
   notify.set(n); n.start();
 }
 
-function about() {
-  dialog.showMessageBox(win, {
+async function about() {
+  const r = await dialog.showMessageBox(win, {
     type: 'info', title: 'About PC Manager', message: `PC Manager ${app.getVersion()}`,
-    detail: 'Built by Hari\nMIT License\nhttps://github.com/builtby-hariAI/PC-Manager', buttons: ['OK'],
+    detail: 'Built by Hari\nMIT License\nhttps://github.com/builtby-hariAI/PC-Manager', buttons: ['OK', 'Licenses...'], defaultId: 0, cancelId: 0,
   });
+  if (r.response === 1) licenses.open({ BrowserWindow, parent: win && !win.isDestroyed() ? win : null, resources: process.resourcesPath, appRoot: path.join(__dirname, '..') });
 }
 
 // First launch: an old Hari's Gift install is found, confirmed on screen, imported and retired (one admin prompt). Later launches: one file read.
@@ -232,4 +235,4 @@ app.whenReady().then(async () => {
 
 // default: closing the window quits. Tray mode: the window is gone (renderer destroyed) but the app and its tray icon stay.
 app.on('window-all-closed', () => { platform.stopCollector(); if (!trayOn()) app.quit(); });
-app.on('before-quit', () => { platform.stopCollector(); require('./api/gamedetect').stopWatcher(); localapi.stop().catch(() => {}); });
+app.on('before-quit', () => { platform.stopCollector({ sync: true }); require('./api/gamedetect').stopWatcher(); localapi.stop().catch(() => {}); });

@@ -147,17 +147,20 @@ async function readSensors() {
 //  2. Otherwise (opt-in setting, no installer): the existing collector.ps1 as a child process under PowerShell 7, not elevated.
 const TASK = 'PCManager-Sensors';
 const SCHTASKS = path.join(process.env.WINDIR || 'C:/Windows', 'System32', 'schtasks.exe');
-let collector = null, byTask = false, taskKnown = null;
+let collector = null, byTask = false, taskKnown = null, taskCheckedAt = 0;
+const _deps = { execFile, execFileSync: require('child_process').execFileSync, now: Date.now };   // replaced by tests
 function hasTask() {
-  if (taskKnown !== null) return taskKnown;
-  try { require('child_process').execFileSync(SCHTASKS, ['/query', '/tn', TASK], { stdio: 'ignore', windowsHide: true, timeout: 5000 }); taskKnown = true; } catch { taskKnown = false; }
+  // "yes" is remembered; "no" is re-checked after a minute, so a task registered by an installer run while the app is open is picked up
+  if (taskKnown === true || (taskKnown === false && _deps.now() - taskCheckedAt < 60000)) return taskKnown;
+  taskCheckedAt = _deps.now();
+  try { _deps.execFileSync(SCHTASKS, ['/query', '/tn', TASK], { stdio: 'ignore', windowsHide: true, timeout: 5000 }); taskKnown = true; } catch { taskKnown = false; }
   return taskKnown;
 }
 function startCollector() {
   if (byTask || (collector && collector.exitCode === null)) return { ok: true, running: true };
   if (hasTask()) {
-    execFile(SCHTASKS, ['/run', '/tn', TASK], { windowsHide: true, timeout: 10000 }, () => {});
     byTask = true;
+    _deps.execFile(SCHTASKS, ['/run', '/tn', TASK], { windowsHide: true, timeout: 10000 }, (err) => { if (err) { byTask = false; taskKnown = null; } });   // a failed /run is not "running"
     return { ok: true, running: true, via: 'task' };
   }
   const script = path.join(paths.appDir(), 'telemetry', 'collector.ps1');
@@ -171,10 +174,20 @@ function startCollector() {
     return { ok: true, running: true, via: 'child' };
   } catch { return { ok: false, message: 'PowerShell 7 (pwsh) is needed for the sensor collector.' }; }
 }
-function stopCollector() {
-  if (byTask) { byTask = false; execFile(SCHTASKS, ['/end', '/tn', TASK], { windowsHide: true, timeout: 10000 }, () => {}); }
+// sync:true is used on quit: the async form returns before schtasks runs, the app exits, and the elevated task (no time limit) would keep polling the hardware.
+function stopCollector({ sync = false } = {}) {
+  if (byTask) {
+    byTask = false;
+    if (sync) { try { _deps.execFileSync(SCHTASKS, ['/end', '/tn', TASK], { stdio: 'ignore', windowsHide: true, timeout: 8000 }); } catch { /* not running */ } }
+    else _deps.execFile(SCHTASKS, ['/end', '/tn', TASK], { windowsHide: true, timeout: 10000 }, () => {});
+  }
   if (collector) { try { collector.kill(); } catch { /* already gone */ } collector = null; }
+}
+// At launch: a previous run that crashed or was killed may have left the on-demand task running. Nothing is meant to be running before the window is open.
+function reapOrphan() {
+  if (!hasTask()) return false;
+  try { _deps.execFileSync(SCHTASKS, ['/end', '/tn', TASK], { stdio: 'ignore', windowsHide: true, timeout: 8000 }); return true; } catch { return false; }
 }
 const collectorRunning = () => byTask || !!(collector && collector.exitCode === null);
 
-module.exports = { readSensors, systemStatus, readLive, startCollector, stopCollector, collectorRunning, hasTask, portOpen };
+module.exports = { readSensors, systemStatus, readLive, startCollector, stopCollector, collectorRunning, hasTask, reapOrphan, portOpen, _deps };

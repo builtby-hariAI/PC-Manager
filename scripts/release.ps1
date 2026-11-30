@@ -15,6 +15,8 @@ Set-Location (Split-Path $S -Parent)
 & "$S/test.ps1"; if ($LASTEXITCODE) { throw 'test failed' }
 "`n##### scan"
 & "$S/scan.ps1"; if ($LASTEXITCODE) { throw 'scan failed' }
+"`n##### licences"
+& node (Join-Path $S 'gen-notices.js'); if ($LASTEXITCODE) { throw 'licence check failed (GPL/AGPL/NC/UNLICENSED dependency)' }
 "`n##### build"
 & "$S/build.ps1" -AppDir $AppDir -Kind $Kind -Version $Version -SkipInstall:$SkipInstall; if ($LASTEXITCODE) { throw 'build failed' }
 if (-not $SkipRam) {

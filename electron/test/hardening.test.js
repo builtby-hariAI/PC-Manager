@@ -98,3 +98,68 @@ test('fgwatch: the REAL helper compiles and reports the foreground window once a
   const j = JSON.parse(line);
   assert.ok('name' in j && typeof j.fullscreen === 'boolean' && 'quns' in j);
 });
+
+// ---- licences (audit) ----
+test('licences: production dependencies pass; GPL/AGPL/NC/UNLICENSED/none would fail the release', () => {
+  const g = require('../../scripts/gen-notices');
+  assert.deepEqual(g.check(), [], 'a production dependency has a refused licence');
+  const bad = g.check([{ name: 'a', version: '1', license: 'GPL-3.0' }, { name: 'b', version: '1', license: 'AGPL-3.0-only' }, { name: 'c', version: '1', license: 'UNLICENSED' }, { name: 'd', version: '1', license: '' }, { name: 'e', version: '1', license: 'CC-BY-NC-4.0' }, { name: 'ok', version: '1', license: 'MIT' }, { name: 'dual', version: '1', license: '(MIT OR GPL-3.0)' }, { name: 'lgpl', version: '1', license: 'LGPL-2.1' }]);
+  assert.deepEqual(bad.map((x) => x.split('@')[0]), ['a', 'b', 'c', 'd', 'e']);
+  assert.match(g.render([{ name: 'x', version: '1.0.0', license: 'MIT', text: 'MIT TEXT' }]), /x 1\.0\.0 {2}\[MIT\][\s\S]*MIT TEXT/);
+});
+
+test('licences: the package ships licenses/ and the generated notices; About > Licenses shows them; the Mole text says GPL-3.0', () => {
+  const root = path.join(__dirname, '..', '..');
+  const yml = fs.readFileSync(path.join(root, 'electron-builder.yml'), 'utf8');
+  assert.match(yml, /from: installer\/payload\/licenses\s+to: licenses/);
+  assert.match(yml, /THIRD-PARTY-NOTICES-APP\.txt/);
+  const rel = fs.readFileSync(path.join(root, 'scripts', 'release.ps1'), 'utf8');
+  assert.ok(rel.indexOf('gen-notices.js') > 0 && rel.indexOf('gen-notices.js') < rel.indexOf('##### build'), 'release.ps1 runs the licence check before the build');
+  const lic = require('../licenses');
+  const text = lic.collect({ resources: null, appRoot: root });
+  assert.match(text, /LICENSE-MPL-2\.0\.txt/); assert.match(text, /Apache/);
+  assert.ok(lic.html('<b>&').includes('&lt;b&gt;&amp;'), 'text is escaped');
+  assert.match(fs.readFileSync(path.join(root, 'electron', 'main.js'), 'utf8'), /'Licenses\.\.\.'/);
+  const inst = fs.readFileSync(path.join(root, 'installer', 'Install-PCManager.ps1'), 'utf8');
+  assert.ok(/Mole is a free, open-source clean-up tool \(GPL-3\.0/.test(inst) && !/Mole[^\n]*MIT licence/.test(inst));
+});
+
+// ---- sensors collector lifecycle (review M9) ----
+test('sensors: stop on quit is synchronous; a failed /run is not "running"; orphan from a crash is ended at launch; "no task" is re-checked', () => {
+  const sensors = require('../platform/win/sensors');
+  const calls = []; let taskExists = false; let clock = 1000;
+  Object.assign(sensors._deps, {
+    now: () => clock,
+    execFile: (f, a, o, cb) => { calls.push(['async', ...a]); cb && cb(null); },
+    execFileSync: (f, a) => { calls.push(['sync', ...a]); if (a[0] === '/query' && !taskExists) throw new Error('no task'); },
+  });
+  assert.equal(sensors.hasTask(), false);
+  taskExists = true; clock += 1000;
+  assert.equal(sensors.hasTask(), false, 'cached for a minute');
+  clock += 61000;
+  assert.equal(sensors.hasTask(), true, 'a task registered while the app was open is found');
+  assert.equal(sensors.reapOrphan(), true);
+  assert.deepEqual(calls.filter((c) => c[1] === '/end').pop(), ['sync', '/end', '/tn', 'PCManager-Sensors']);
+  sensors.startCollector();
+  calls.length = 0;
+  sensors.stopCollector({ sync: true });
+  assert.deepEqual(calls, [['sync', '/end', '/tn', 'PCManager-Sensors']], 'quit uses the synchronous /end so it finishes before the app exits');
+  sensors._deps.execFile = (f, a, o, cb) => cb(new Error('/run failed'));
+  sensors.startCollector();
+  assert.equal(sensors.collectorRunning(), false, 'a failed /run is not reported as running');
+});
+
+// ---- installer: no nightly memory task ----
+test('installer: the nightly PCManager-Memory task is no longer registered, an old one is removed', () => {
+  const inst = fs.readFileSync(path.join(__dirname, '..', '..', 'installer', 'Install-PCManager.ps1'), 'utf8');
+  assert.ok(!/Register-MemoryTask/.test(inst), 'no memory-task registration');
+  assert.match(inst, /Unregister-ScheduledTask -TaskName \$mt/);
+});
+
+// ---- Windows Update pause state (review M5) ----
+test('Game Mode extras: the first saved pause values are kept and an expired pause is not "already paused"', () => {
+  const t = fs.readFileSync(path.join(__dirname, '..', '..', 'installer', 'payload', 'GameMode', 'GameModeExtras.ps1'), 'utf8');
+  assert.match(t, /if \(-not \$state\.Contains\('updates'\)\)/);
+  assert.match(t, /\$after = Get-State; if \(\$after -and \$after\.updates\)/, 'state written by the elevated child is merged, not overwritten');
+  assert.match(t, /-gt \(Get-Date\)\.ToUniversalTime\(\)/, 'an expired pause is not a pause');
+});

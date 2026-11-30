@@ -19,6 +19,7 @@ module.exports = {
   runChild: actions.runChild,
   startCollector: sensors.startCollector,
   stopCollector: sensors.stopCollector,
+  reapCollectorOrphan: sensors.reapOrphan,
   hasCollectorTask: sensors.hasTask,
   collectorRunning: sensors.collectorRunning,
   telemetryDirs: paths.telemetryDirs,
