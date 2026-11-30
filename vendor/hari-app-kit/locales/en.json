@@ -69,7 +69,7 @@
   "privacy.sync.hint": "Keeps data in step with your other devices. End-to-end encrypted, no cloud. Off by default.",
   "privacy.sync.pair": "Pair a device",
   "privacy.sync.pairing": "Pairing code",
-  "privacy.sync.pairHint": "Enter this code on the other device within 5 minutes.",
+  "privacy.sync.pairHint": "Enter this code on the other device within 2 minutes.",
   "privacy.sync.pairFail": "Could not create a pairing code.",
   "error.generic": "Something did not work. Please try again.",
   "error.offline": "Could not reach the other device. Check that it is on and connected, then try again.",

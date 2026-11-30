@@ -1,7 +1,7 @@
 // Built by Hari - MIT License
 'use strict';
 // Generic loopback API base: 127.0.0.1 only, bearer token, Host/Origin checks, body limits,
-// route registration under /v1, health route, and a discovery file so apps find each other.
+// route registration under /v1, GET /v1 root listing, and a discovery file so apps find each other.
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
@@ -13,11 +13,15 @@ const API_VERSION = 1;
 const LOOPBACK = new Set(['127.0.0.1', '::1', '::ffff:127.0.0.1']);
 const NAME_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/i;
 
-function createLocalApi({ appName, appVersion = '0.0.0', dataDir, discoveryFolder, port = 0, maxBody = 16 * 1024 } = {}) {
-  if (!NAME_RE.test(appName || '')) throw new Error('appName required (letters, digits, - _)');
+// writeEnabled: boolean or () => boolean. While false the API is read-only: a POST/PUT/PATCH to a registered
+// route answers 403 read_only (spec local-api.md). GET /v1 reports it as readOnly.
+function createLocalApi({ appName, appVersion = '0.0.0', dataDir, discoveryFolder, port = 0, maxBody = 16 * 1024, writeEnabled = false } = {}) {
+  if (typeof appName !== 'string' || !NAME_RE.test(appName)) throw new Error('appName required (letters, digits, - _)');
+  const app = appName.toLowerCase(); // the spec's discovery "app" is lower case
+  const canWrite = () => (typeof writeEnabled === 'function' ? !!writeEnabled() : !!writeEnabled);
   if (!dataDir) throw new Error('dataDir is required');
-  const { token, tokenPath } = ensureToken(dataDir);
-  const tokenHash = crypto.createHash('sha256').update(token).digest();
+  let { token, tokenPath } = ensureToken(dataDir);
+  let tokenHash = crypto.createHash('sha256').update(token).digest();
   const dDir = discoveryFolder || discoveryDir();
   const discoveryPath = path.join(dDir, appName.toLowerCase() + '.json');
   const routes = new Map(); // "METHOD /v1/path" -> handler
@@ -54,21 +58,26 @@ function createLocalApi({ appName, appVersion = '0.0.0', dataDir, discoveryFolde
     if (!authorized(req)) { res.setHeader('WWW-Authenticate', 'Bearer'); return err(res, 401, 'unauthorized'); }
     const url = new URL(req.url, 'http://127.0.0.1');
     const route = url.pathname.replace(/\/+$/, '') || '/';
-    if (route === '/v1' || route === '/v1/health') {
+    if (route === '/v1') {
       if (req.method !== 'GET') return err(res, 405, 'method_not_allowed');
-      const eps = [...routes.keys()].map((k) => k.split(' ')[1]);
-      return send(res, 200, route === '/v1/health'
-        ? { ok: true, app: appName, apiVersion: API_VERSION, appVersion }
-        : { app: appName, apiVersion: API_VERSION, appVersion, endpoints: ['/v1/health', ...eps] });
+      const eps = [...new Set([...routes.keys()].map((k) => k.split(' ')[1]))];
+      return send(res, 200, { api: app + '-local', apiVersion: API_VERSION, appVersion, readOnly: !canWrite(), endpoints: eps });
     }
     const h = routes.get(req.method + ' ' + route);
     if (!h) {
       const known = [...routes.keys()].some((k) => k.split(' ')[1] === route);
       return known ? err(res, 405, 'method_not_allowed') : err(res, 404, 'not_found');
     }
+    if (req.method !== 'GET' && !canWrite()) return err(res, 403, 'read_only');
     let body;
     if (req.method === 'POST' || req.method === 'PUT' || req.method === 'PATCH') {
       if (!/^application\/json\b/i.test(req.headers['content-type'] || '')) return err(res, 415, 'json_required');
+      // A declared length is checked before reading: a malformed one is 400, one over the limit is 413 at once.
+      const declared = req.headers['content-length'];
+      if (declared !== undefined) {
+        if (!/^[0-9]{1,15}$/.test(declared)) { res.setHeader('Connection', 'close'); return err(res, 400, 'bad_content_length'); }
+        if (Number(declared) > maxBody) { res.setHeader('Connection', 'close'); return err(res, 413, 'body_too_large'); }
+      }
       try { body = JSON.parse((await readBody(req)) || 'null'); } catch (e) {
         return e.code === 413 ? err(res, 413, 'body_too_large') : err(res, 400, 'bad_json');
       }
@@ -83,6 +92,14 @@ function createLocalApi({ appName, appVersion = '0.0.0', dataDir, discoveryFolde
     tokenPath, discoveryPath,
     get port() { return boundPort; },
     get token() { return token; },
+    // Rotate the bearer token: a new random token is written to the same owner-only file and the old one stops
+    // working at once (requests are compared against the new hash; the compare is constant time). Callers re-read
+    // the token file (findApp does). Call it after the owner revokes access, or on a schedule.
+    rotateToken() {
+      ({ token, tokenPath } = ensureToken(dataDir, 'local-api.token', { rotate: true }));
+      tokenHash = crypto.createHash('sha256').update(token).digest();
+      return token;
+    },
     // route('GET', 'ping', handler): path is relative to /v1. handler({query, body, req}) returns JSON or {status, json}.
     route(method, p, handler) {
       if (server) throw new Error('register routes before start()');
@@ -101,7 +118,7 @@ function createLocalApi({ appName, appVersion = '0.0.0', dataDir, discoveryFolde
         server.listen(port, '127.0.0.1', () => {
           boundPort = server.address().port;
           fs.mkdirSync(dDir, { recursive: true });
-          const disc = { app: appName, appVersion, apiVersion: API_VERSION, host: '127.0.0.1', port: boundPort, tokenPath, pid: process.pid };
+          const disc = { app, appVersion, apiVersion: API_VERSION, host: '127.0.0.1', port: boundPort, tokenPath, pid: process.pid };
           fs.writeFileSync(discoveryPath, JSON.stringify(disc, null, 2) + '\n');
           try { restrictToOwner(discoveryPath, false); } catch { /* not secret: token is a separate file */ }
           resolve(boundPort);
@@ -110,7 +127,11 @@ function createLocalApi({ appName, appVersion = '0.0.0', dataDir, discoveryFolde
     },
     stop() {
       return new Promise((resolve) => {
-        try { fs.unlinkSync(discoveryPath); } catch { /* already gone */ }
+        // Only remove the discovery file if it is still ours: a newer instance of the same app may have replaced it.
+        try {
+          const cur = JSON.parse(fs.readFileSync(discoveryPath, 'utf8'));
+          if (cur && cur.pid === process.pid && cur.port === boundPort) fs.unlinkSync(discoveryPath);
+        } catch { /* already gone or unreadable */ }
         if (!server) return resolve();
         server.closeAllConnections();
         server.close(() => resolve());

@@ -1,8 +1,11 @@
 {
-  "name": "@hari/local-api-base",
+  "name": "@builtbyhari/local-api-base",
   "version": "0.1.0",
-  "private": true,
+  "author": "Built by Hari",
   "license": "MIT",
+  "private": true,
   "main": "index.js",
-  "scripts": { "test": "node --test test/*.test.js" }
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  }
 }
