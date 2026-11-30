@@ -187,9 +187,13 @@
       var href = a.getAttribute('href');
       if (window.pcm && window.pcm.openFull) { e.preventDefault(); window.pcm.openFull(href); }
     });
+    // the button names the action it will do ("Switch to dark"), not the current state
+    function themeLabel() { var d = document.documentElement.getAttribute('data-theme') === 'dark', t = d ? 'Switch to light' : 'Switch to dark', b = $('theme'); b.title = t; b.setAttribute('aria-label', t); var sr = b.querySelector('.sr'); if (sr) sr.textContent = t; }
+    themeLabel();
     $('theme').addEventListener('click', function () {
       var r = document.documentElement, dark = r.getAttribute('data-theme') === 'dark', nx = dark ? 'light' : 'dark';
       r.setAttribute('data-theme', nx); try { localStorage.setItem('hg-theme-v2', nx); } catch (e) { /* private mode */ }
+      themeLabel();
     });
   }
 
