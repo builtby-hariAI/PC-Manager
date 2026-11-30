@@ -36,6 +36,11 @@ final class SensorHub: ObservableObject {
     private var inFlight = false
     private var counter = 0
     private var asleep = false
+    /// The mode (visible or hidden) whose sampler last ran. The samplers measure deltas since their own previous call,
+    /// so after a mode switch or sleep the newly active one is primed once and that first result is dropped.
+    private var primedMode: Bool? = nil
+    /// Bumped on sleep, wake and visibility switches so a sample that was running across one is never published.
+    private var generation = 0
     private let sampler = SensorSampler(intervalSec: SensorHub.fastInterval)
     private let light = LightSampler()
     private var cachedTemp: Double? = nil
@@ -53,24 +58,31 @@ final class SensorHub: ObservableObject {
 
     func setPopoverVisible(_ visible: Bool) {
         guard popoverVisible != visible else { return }
+        let was = isVisible
         popoverVisible = visible
-        reschedule(sampleNow: visible)
+        if isVisible != was { generation += 1 }
+        reschedule(sampleNow: isVisible != was)
     }
 
     func setWindowVisible(_ visible: Bool) {
         guard windowVisible != visible else { return }
+        let was = isVisible
         windowVisible = visible
-        reschedule(sampleNow: visible)
+        if isVisible != was { generation += 1 }
+        reschedule(sampleNow: isVisible != was)
     }
 
     @objc private func willSleep() {
         asleep = true
+        generation += 1
         timer?.cancel()
         timer = nil
     }
 
     @objc private func didWake() {
         asleep = false
+        generation += 1
+        primedMode = nil
         reschedule(sampleNow: true)
     }
 
@@ -81,7 +93,7 @@ final class SensorHub: ObservableObject {
         if asleep { return }
         let interval = currentInterval
         let t = DispatchSource.makeTimerSource(queue: .main)
-        t.schedule(deadline: .now() + interval, repeating: interval, leeway: .milliseconds(Int(interval * (isVisible ? 200 : 1000))))
+        t.schedule(deadline: .now() + interval, repeating: interval, leeway: isVisible ? .milliseconds(Int(interval * 200)) : .seconds(1))
         t.setEventHandler { [weak self] in
             MainActor.assumeIsolated { self?.tick() }
         }
@@ -91,30 +103,37 @@ final class SensorHub: ObservableObject {
     }
 
     private func tick() {
-        guard !inFlight else { return }
+        guard !asleep, !inFlight else { return }
         inFlight = true
-        if isVisible {
-            let sampler = self.sampler
-            queue.async { [weak self] in
-                let sample = sampler.sample()
-                Task { @MainActor in self?.receive(sample) }
-            }
-        } else {
-            let light = self.light, temp = cachedTemp
-            queue.async { [weak self] in
-                let sample = light.sample(cachedTemp: temp)
-                Task { @MainActor in self?.receiveLight(sample) }
-            }
+        let mode = isVisible, gen = generation, prime = primedMode != mode
+        primedMode = mode
+        let sampler = self.sampler, light = self.light, temp = cachedTemp
+        queue.async { [weak self] in
+            // Priming gives the mode's sampler a fresh baseline; that first result spans the idle time and is dropped.
+            let sample = mode ? sampler.sample() : light.sample(cachedTemp: temp)
+            Task { @MainActor in self?.complete(sample, mode: mode, generation: gen, primed: prime) }
         }
     }
 
-    private func receiveLight(_ s: LiveSample) {
+    /// Publishes a finished sample unless sleep, wake or a visibility switch happened while it ran.
+    private func complete(_ s: LiveSample, mode: Bool, generation gen: Int, primed: Bool) {
         inFlight = false
-        menuSample = s
+        if gen != generation {
+            primedMode = nil
+            tick()                        // prime the current mode now (no-op while asleep)
+            return
+        }
+        if primed {
+            // Fetch the first real reading soon instead of waiting a whole (possibly 10 s) interval.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+                MainActor.assumeIsolated { self?.tick() }
+            }
+            return
+        }
+        if mode { receive(s) } else { menuSample = s }
     }
 
     private func receive(_ s: LiveSample) {
-        inFlight = false
         latest = s
         menuSample = s
         if let t = s.cpuTemp ?? s.gpuTemp { cachedTemp = t }
