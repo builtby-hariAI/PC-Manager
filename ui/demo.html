@@ -1,0 +1,30 @@
+<!doctype html>
+<!-- Built by Hari - MIT License -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HariAI UI demo</title>
+<link rel="stylesheet" href="ui.css">
+<style>
+  body { margin: 0; font: 14px "Segoe UI", system-ui, sans-serif; background: var(--hu-bg); color: var(--hu-ink); }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--hu-line); background: var(--hu-panel); }
+  .bar label { display: inline-flex; gap: 4px; align-items: center; }
+  .bar button { font: inherit; padding: 4px 10px; border: 1px solid var(--hu-line); border-radius: 8px; background: var(--hu-panel2); color: inherit; cursor: pointer; }
+  .bar .spacer { flex: 1; }
+</style>
+</head>
+<body>
+<div class="bar" role="toolbar" aria-label="Demo controls">
+  <strong>Demo</strong>
+  <button data-go="firstrun">First run</button>
+  <button data-go="settings">Settings</button>
+  <button data-go="wizard">Wizard</button>
+  <label><input type="checkbox" id="gm"> Game Mode</label>
+  <label><input type="checkbox" id="fail"> Fail quick test</label>
+  <span class="spacer"></span><span id="badge"></span>
+</div>
+<main id="stage"></main>
+<script type="module" src="demo.js"></script>
+</body>
+</html>
