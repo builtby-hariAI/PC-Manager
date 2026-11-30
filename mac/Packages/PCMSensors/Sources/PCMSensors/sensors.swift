@@ -30,11 +30,13 @@ final class SensorReader {
         let group: String
     }
     private var found: [Found] = []
+    private var gpuKeys: [String] = []
     private var fanCount = 0
     private var fanNames: [String] = []
 
     init() {
         discoverSMC()
+        if isAppleSilicon { gpuKeys = pickGPUKeys { valid(smc.getValue($0)) } }
         if let n = smc.getValue("FNum") { fanCount = max(0, min(Int(n), 10)) }
         for i in 0..<fanCount {
             var name = smc.getStringValue("F\(i)ID")
@@ -109,7 +111,11 @@ final class SensorReader {
         } else if let c = average(hid("PMU tdie", hidTemps)) {
             out.cpuTemp = c
         }
-        if let g = average(hid("GPU MTR Temp", hidTemps)) { out.gpuTemp = g }
+        if let g = average(hid("GPU MTR Temp", hidTemps)) {
+            out.gpuTemp = g
+        } else if let g = average(gpuKeys.compactMap { smc.getValue($0) }.filter { valid($0) }) {
+            out.gpuTemp = g
+        }
         if let s = average(hid("SOC MTR Temp", hidTemps)) { out.temps["SoC"] = s }
         if let a = average(hid("ANE MTR Temp", hidTemps)) { out.temps["Neural Engine"] = a }
         if let n = average(hid("NAND CH", hidTemps)) { out.temps["SSD"] = n }

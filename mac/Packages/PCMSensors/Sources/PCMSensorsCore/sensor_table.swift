@@ -59,3 +59,24 @@ public let SMCTempTable: [(key: String, name: String, group: String, intelOnly: 
 
 /// Apple Silicon HID sensor name prefixes (from Stats HIDSensorsList).
 public let HIDCpuPrefixes = ["pACC MTR Temp", "eACC MTR Temp"]
+
+/// Apple Silicon GPU die temperature SMC keys per chip family (from Stats Modules/Sensors/values.swift, MIT).
+/// Chips from M4 on have no "GPU MTR Temp" HID sensor, so the GPU temperature is the average of these keys.
+public let AppleSiliconGPUKeyFamilies: [[String]] = [
+    ["Tg05", "Tg0D", "Tg0L", "Tg0T"],                                                  // M1
+    ["Tg0f", "Tg0j"],                                                                  // M2
+    ["Tf14", "Tf18", "Tf19", "Tf1A", "Tf24", "Tf28", "Tf29", "Tf2A"],                  // M3
+    ["Tg0G", "Tg0H", "Tg1U", "Tg1k", "Tg0K", "Tg0L", "Tg0d", "Tg0e", "Tg0j", "Tg0k"],  // M4
+    ["Tg0U", "Tg0X", "Tg0d", "Tg0g", "Tg0j", "Tg1Y", "Tg1c", "Tg1g"],                  // M5
+    ["Tg1e", "Tg0d", "Tg0c", "Tg0b", "Tg1c", "Tg1d", "Tg07", "Tg1f"],                  // M6
+]
+
+/// Picks the GPU key family that best matches this Mac: the one with the most keys present. Ties go to the newer chip.
+public func pickGPUKeys(present: (String) -> Bool) -> [String] {
+    var best: [String] = []
+    for family in AppleSiliconGPUKeyFamilies {
+        let hits = family.filter(present)
+        if hits.count >= best.count && !hits.isEmpty { best = hits }
+    }
+    return best
+}

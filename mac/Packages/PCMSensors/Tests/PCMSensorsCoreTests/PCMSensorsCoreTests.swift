@@ -58,4 +58,14 @@ final class PCMSensorsCoreTests: XCTestCase {
         }
         XCTAssertTrue(SMCTempTable.contains { $0.key == "TC0P" })
     }
+
+    func testPickGPUKeysChoosesM4FamilyOnBaseM4() {
+        // Keys seen on a base M4 Mac mini: M4 GPU keys plus some that also belong to the M1 and M5 lists.
+        let present: Set<String> = ["Tg0C", "Tg0D", "Tg0G", "Tg0H", "Tg0K", "Tg0L", "Tg0U", "Tg0X", "Tg0d", "Tg0e", "Tg0j", "Tg0k"]
+        XCTAssertEqual(pickGPUKeys { present.contains($0) }, ["Tg0G", "Tg0H", "Tg0K", "Tg0L", "Tg0d", "Tg0e", "Tg0j", "Tg0k"])
+    }
+
+    func testPickGPUKeysEmptyWhenNothingPresent() {
+        XCTAssertEqual(pickGPUKeys { _ in false }, [])
+    }
 }
