@@ -6,7 +6,7 @@
 // The key path comes from the environment only: it is never a repo file.
 const fs = require('node:fs');
 const path = require('node:path');
-const { signManifest, verifyManifest } = require('../packages/updater/src/signature');
+const { signManifest, verifyManifest } = require('../vendor/hari-app-kit/packages/updater/src/signature');
 const crypto = require('node:crypto');
 
 function signDir(dist, keyFile) {
