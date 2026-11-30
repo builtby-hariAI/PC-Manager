@@ -5,6 +5,7 @@
 
 import Foundation
 import CPCMBridge
+import PCMSensorsCore
 
 struct FanReading {
     var name: String

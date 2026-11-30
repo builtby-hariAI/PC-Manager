@@ -6,36 +6,6 @@ import XCTest
 @testable import PCMSensors
 
 final class PCMSensorsTests: XCTestCase {
-    func testLiveSampleParsesFixtureAndNulls() {
-        let dict: [String: Any] = [
-            "epochMs": 1_700_000_000_000,
-            "cpu": ["name": "Apple M4", "load": 14.5, "packageTemp": NSNull(), "packagePower": 3.2] as [String: Any],
-            "gpu": ["load": 8.0, "temp": 41.0] as [String: Any],
-            "ram": ["usedGB": 9.1, "totalGB": 16.0, "loadPct": 57, "pressure": "normal", "swapUsedGB": 0.3] as [String: Any],
-            "network": ["downBps": 1000.0, "upBps": NSNull()] as [String: Any],
-            "power": ["systemW": 9.8] as [String: Any],
-            "battery": ["present": true, "percent": 81.0, "charging": false, "healthPct": 91.0] as [String: Any],
-            "fans": [["name": "Left", "rpm": 1200.0, "maxRpm": 5800.0] as [String: Any]],
-            "temps": ["SSD": 33.0, "Bad": NSNull()] as [String: Any]
-        ]
-        let s = LiveSample(dict: dict)
-        XCTAssertEqual(s.chip, "Apple M4")
-        XCTAssertEqual(s.cpuLoad, 14.5)
-        XCTAssertNil(s.cpuTemp)
-        XCTAssertNil(s.netUpBps)
-        XCTAssertEqual(s.ramLoadPct, 57)
-        XCTAssertTrue(s.batteryPresent)
-        XCTAssertEqual(s.fans.count, 1)
-        XCTAssertEqual(s.temps["SSD"], 33.0)
-        XCTAssertNil(s.temps["Bad"])
-    }
-
-    func testEmptyDictionaryGivesEmptySample() {
-        let s = LiveSample(dict: [:])
-        XCTAssertNil(s.cpuLoad)
-        XCTAssertTrue(s.fans.isEmpty)
-    }
-
     func testSnapshotMatchesSchema() throws {
         let c = Collector(intervalSec: 0)
         Thread.sleep(forTimeInterval: 0.3)

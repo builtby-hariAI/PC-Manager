@@ -6,7 +6,7 @@
 import Foundation
 
 /// (SMC key pattern, display name, group, intelOnly). A "%" in the key/name is replaced with 0-9 / 1-n.
-internal let SMCTempTable: [(key: String, name: String, group: String, intelOnly: Bool)] = [
+public let SMCTempTable: [(key: String, name: String, group: String, intelOnly: Bool)] = [
     ("TA%P", "Ambient %", "sensor", false),
     ("Th%H", "Heatpipe %", "sensor", true),
     ("TZ%C", "Thermal zone %", "sensor", false),
@@ -58,4 +58,4 @@ internal let SMCTempTable: [(key: String, name: String, group: String, intelOnly
 ]
 
 /// Apple Silicon HID sensor name prefixes (from Stats HIDSensorsList).
-internal let HIDCpuPrefixes = ["pACC MTR Temp", "eACC MTR Temp"]
+public let HIDCpuPrefixes = ["pACC MTR Temp", "eACC MTR Temp"]
