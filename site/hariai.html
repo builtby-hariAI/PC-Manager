@@ -1,0 +1,105 @@
+<!doctype html>
+<!-- Built by Hari - MIT License -->
+<html lang="en" data-repo="HariAI">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>HariAI - Built by Hari</title>
+<meta name="description" content="HariAI: a friendly AI assistant that runs on your own computer. Windows, Mac, iPhone, iPad and a dock screen. Built by Hari.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script>try{var t=localStorage.getItem('bbh-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="wrap top">
+  <a class="brand" href="index.html"><img src="favicon.svg" alt="" width="28" height="28"> Built by Hari</a>
+  <nav aria-label="Primary">
+    <a href="pc-manager.html">PC Manager</a>
+    <a href="hariai.html" aria-current="page">HariAI</a>
+    <a href="#privacy">Privacy</a>
+    <a href="https://github.com/builtby-hariAI">GitHub</a>
+    <button class="btn2" id="theme" type="button" aria-label="Toggle light or dark theme">Theme</button>
+  </nav>
+</header>
+<main id="main">
+<section class="wrap hero">
+  <h1>HariAI</h1>
+  <p class="lead">An AI assistant that runs on your own computer. Chat, talk, set reminders and let it help with tasks. Windows, Mac, a dock screen, and your iPhone or iPad through a page served by your own PC.</p>
+  <div class="card dl" aria-live="polite">
+    <p class="detected" id="detected">Detecting your system&hellip;</p>
+    <a class="btn" id="main-btn" href="https://github.com/builtby-hariAI/HariAI/releases">Download</a>
+    <p class="meta" id="meta">Checking the latest version&hellip;</p>
+    <p class="note" id="note" hidden></p>
+    <div class="chips" role="group" aria-label="Release channel">
+      <button class="chip" id="ch-stable" type="button" aria-pressed="true">Stable</button>
+      <button class="chip" id="ch-beta" type="button" aria-pressed="false">Beta (newest, may be rough)</button>
+    </div>
+  </div>
+  <details class="card others" id="others">
+    <summary>Other downloads</summary>
+    <ul class="files" id="files">
+      <li data-k="win-setup"><span>Windows installer <small>Setup.exe</small></span> <a class="off">Not available</a></li>
+      <li data-k="win-zip"><span>Windows portable <small>.zip, no install</small></span> <a class="off">Not available</a></li>
+      <li data-k="mac-dmg"><span>Mac disk image <small>.dmg</small></span> <a class="off">Not available</a></li>
+      <li data-k="mac-zip"><span>Mac archive <small>.zip</small></span> <a class="off">Not available</a></li>
+    </ul>
+    <p class="small">All files are on the <a id="rel-link" href="https://github.com/builtby-hariAI/HariAI/releases">GitHub Releases page</a>.</p>
+  </details>
+</section>
+
+<section class="wrap" id="devices">
+  <h2>Pick your device</h2>
+  <div class="grid2">
+    <div class="card"><h3>Windows and Mac</h3><p>Install the app on Windows 10 or 11 (64-bit) or on a Mac. Newer macOS gets every feature; older macOS still works with a few features turned off.</p></div>
+    <div class="card"><h3>Dock screen</h3><p>On a Mac, HariAI can run as a small 1280x720 window for a little dock display: clock, face and voice.</p></div>
+    <div class="card" id="phone"><h3>iPhone and iPad</h3>
+      <p>There is no App Store app. Your own computer serves HariAI to your phone as a web page:</p>
+      <ol>
+        <li>Install HariAI on your PC or Mac (your &ldquo;home computer&rdquo;).</li>
+        <li>In HariAI settings, turn on <strong>Phone page</strong>. It shows a link and a QR code.</li>
+        <li>On your phone open the link in Safari, tap Share, then <strong>Add to Home Screen</strong>.</li>
+      </ol>
+      <p class="small">Works through Tailscale from anywhere. Home Wi-Fi mode exists but is off until you switch it on.</p>
+    </div>
+    <div class="card"><h3>Local AI, Tailscale optional</h3><p>The AI model runs on your own computer, and your phone borrows it. <a href="https://tailscale.com/">Tailscale</a> is a free private network that lets your phone reach your computer when you are away. It is optional. A Claude key is optional too, off by default, and you bring your own.</p></div>
+  </div>
+</section>
+
+<section class="wrap" id="first-run">
+  <h2>First run: your computer may warn you</h2>
+  <p>These apps are <strong>unsigned</strong>. Hari does not pay Apple or a certificate company, so Windows and macOS show a caution screen the first time. The code is open source, so you can read every line. The warning is normal.</p>
+  <div class="grid2">
+    <div class="card" id="help-win">
+      <h3>Windows: &ldquo;Windows protected your PC&rdquo;</h3>
+      <ol>
+        <li>Open the downloaded installer (or unzip the portable version and run it).</li>
+        <li>On the blue warning, click <strong>More info</strong>.</li>
+        <li>Click <strong>Run anyway</strong>.</li>
+      </ol>
+    </div>
+    <div class="card" id="help-mac">
+      <h3>Mac: &ldquo;cannot be opened&rdquo;</h3>
+      <ol>
+        <li>Open the <code>.dmg</code> and drag the app into Applications.</li>
+        <li>Open the app once. macOS says it cannot verify it. Click <strong>Done</strong> (not Move to Bin).</li>
+        <li>Open <strong>System Settings &gt; Privacy &amp; Security</strong> and scroll to the Security section.</li>
+        <li>Click <strong>Open Anyway</strong> next to the app name, enter your password, then click <strong>Open</strong>.</li>
+      </ol>
+      <p class="small">You do this once per download. After an update macOS may ask again, and may ask you to allow things like Accessibility or Microphone again.</p>
+    </div>
+  </div>
+</section>
+
+<section class="wrap" id="privacy">
+  <h2>Privacy</h2>
+  <p><strong>Your chats stay on your devices.</strong> The AI runs locally, so what you say is not sent to a company. Memory and notes live on your home computer; phones keep only what they need. If you add your own Claude key (off by default), only the messages you send to Claude go to Anthropic. No accounts, no analytics, no tracking. This website has no trackers, no cookies and no outside fonts or scripts; it only asks GitHub for the latest release number.</p>
+</section>
+</main>
+<footer class="wrap foot">
+  <p>Built by <a href="https://github.com/builtby-hariAI">Hari</a> &middot; <a href="https://github.com/builtby-hariAI/PC-Manager/blob/main/LICENSE">MIT License</a> &middot; <a href="https://github.com/builtby-hariAI/PC-Manager">PC Manager source</a> &middot; <a href="https://github.com/builtby-hariAI/HariAI">HariAI source</a> &middot; <a href="fonts/OFL.txt">Inter font (OFL)</a></p>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>
