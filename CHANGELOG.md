@@ -2,6 +2,22 @@
 
 All notable changes to PC Manager. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.2.0-beta.1] - Windows Beta
+
+### Added
+- Quiet updater (vendored hari-app-kit, Ed25519-signed manifests): checks at launch and daily, downloads in the background, installs on the next launch, paused while Game Mode is on, Beta channel is an opt-in setting.
+- First-launch migration from the old Hari's Gift: confirmation screen, import, ONE admin prompt to retire the old app; AI data copied to a marked folder (`HariAI-handoff`) for HariAI. Resumable and idempotent.
+- About > Licenses and a generated third-party notices file; the release fails on any GPL/AGPL/NC/UNLICENSED dependency.
+- Game Mode journals every step, so a crash mid-engage can still be restored; Restore only clears what really restored.
+- Fix undo restores the old value or deletes a value that never existed.
+
+### Security
+- Installer: the elevated half runs from an admin-only staging copy, verified against SHA-256 hashes embedded in the installer; parameters are validated; no plan or script in TEMP; the sensors task uses an absolute Program Files pwsh.
+- Phone companion: loopback only by default; Tailscale phones come in over HTTPS through `tailscale serve`; plain-HTTP LAN only with the LAN switch (with a warning).
+
+### Changed
+- Game detection is event-driven (foreground-window hook + fullscreen state, compiled once) instead of polling; the sensors collector is stopped synchronously on quit and orphans are ended at launch; the nightly memory task is gone; logs are cleaned after 30 days in every log folder; missing sensor values show as a dash / "Unknown".
+
 ## [Unreleased] - Windows Beta features
 
 ### Added
