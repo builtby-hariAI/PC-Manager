@@ -89,12 +89,27 @@ enum Licenses {
     OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
     """
 
-    static let sparkle = """
-    Sparkle
-    https://github.com/sparkle-project/Sparkle
+    /// Sparkle's full LICENSE (it also lists code bundled in Sparkle, so it is not one short MIT text). build.sh copies it
+    /// from the Sparkle package into Contents/Resources/Licenses/Sparkle-LICENSE.txt. A dev run (swift run) has no bundle.
+    static var sparkle: String {
+        if let url = Bundle.main.url(forResource: "Sparkle-LICENSE", withExtension: "txt", subdirectory: "Licenses"),
+           let text = try? String(contentsOf: url, encoding: .utf8), !text.isEmpty {
+            return "Sparkle
+https://github.com/sparkle-project/Sparkle
 
-    Software updates use the Sparkle framework (Copyright (c) Andy Matuschak, Sparkle Project contributors), distributed under
-    its own permissive licence. The full text is in Sparkle.framework and at the address above.
+" + text
+        }
+        return "Sparkle
+https://github.com/sparkle-project/Sparkle
+
+The full Sparkle licence is bundled in the packaged app (Contents/Resources/Licenses/Sparkle-LICENSE.txt). This dev run has no bundle; read the LICENSE file in the Sparkle package, or at the address above."
+    }
+
+    /// Nearby share code is adapted from HariAI (same author, MIT) and speaks the LocalSend protocol (Apache-2.0 spec, no LocalSend code).
+    static let nearby = """
+    Nearby share
+    Adapted from HariAI (Built by Hari, MIT License). Implements the open LocalSend v2 protocol so it can talk to LocalSend
+    apps; no LocalSend source code is included. https://github.com/localsend/protocol
     """
 
     static let app = """

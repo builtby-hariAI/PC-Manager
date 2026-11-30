@@ -257,6 +257,7 @@ struct AboutView: View {
                     VStack(alignment: .leading, spacing: 14) {
                         Text(Licenses.app)
                         Text(Licenses.statsMIT)
+                        Text(Licenses.nearby)
                         Text(Licenses.sparkle)
                     }
                     .font(.system(size: 11, design: .monospaced))

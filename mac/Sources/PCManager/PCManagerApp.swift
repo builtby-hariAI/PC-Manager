@@ -183,6 +183,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
 
     func windowWillClose(_ notification: Notification) {
         hub.setWindowVisible(false)
+        NearbyModel.shared.stop()          // the Nearby listener must not outlive the window
         NSApp.setActivationPolicy(.accessory)
+        // Drop the window so the next open builds fresh content (and the Nearby page's onAppear runs again).
+        DispatchQueue.main.async { [weak self] in self?.window = nil }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        NearbyModel.shared.stop()
     }
 }
