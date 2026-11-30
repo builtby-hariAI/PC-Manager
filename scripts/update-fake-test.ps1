@@ -60,8 +60,8 @@ try {
   $null = Check "S2 update $newVer downloaded in the background" $got
   $null = Check 'S2 server saw the manifest and the Setup exe' (((SrvText) -match 'GET /latest\.yml 200') -and ((SrvText) -match 'GET /PC-Manager-Setup-[\d.]+\.exe 200'))
   Set-Content $flag (Get-Date -Format s)                      # Game Mode starts while PC Manager is running
-  $null = Wait-Until { (LogText) -match 'paused true' } 40    # the watcher polls every 15 s
-  $null = Check 'S2 updater paused when Game Mode started' ((LogText) -match 'paused true')
+  $null = Wait-Until { ([regex]::Matches((LogText), 'paused true')).Count -ge 2 } 40    # S1 logged one; the watcher polls every 15 s
+  $null = Check 'S2 updater paused when Game Mode started' (([regex]::Matches((LogText), 'paused true')).Count -ge 2)
   Quit-App $p
   $null = Check 'S2 NOT installed while Game Mode is on' (-not (Test-Path $fake))
 
