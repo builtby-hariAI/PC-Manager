@@ -28,6 +28,7 @@ const localapi = require('./api/localapi');
 const stats = require('./api/stats');
 const telemetry = require('./api/telemetry');
 const notify = require('./notify');
+const shareStats = require('./share');
 
 const SCHEME = 'pcm';
 const ORIGIN = `${SCHEME}://app`;
@@ -163,6 +164,7 @@ function switchView(full, hash) {
 
 // Game Mode engine, kit local API (stats / Game Mode / game detect for HariAI) and notifications.
 const uiSet = (patch) => settings.patch({ ui: patch });
+let shareSvc = null;
 function startServices() {
   try { platform.reapCollectorOrphan(); } catch { /* best effort */ }   // end a sensor task a crashed/killed run left behind
   require('./api/gamedetect').setCacheDir(app.getPath('userData'));   // event-driven fullscreen/game detection: helper compiled once into <userData>/bin
@@ -193,6 +195,9 @@ function startServices() {
     },
   });
   notify.set(n); n.start();
+  // opt-in "share live stats with my devices (Tailscale only)": off by default; runs only while the app is open
+  const sh = shareStats.create({ settings, getStats: () => stats.stats(), getGameMode: () => { const e = gamemode.engine(); return { active: !!(e && e.isActive()) }; }, getGaming: () => require('./api/gamedetect').detect() });
+  shareSvc = sh; sh.sync(); settings.onChange(() => sh.sync());
 }
 
 async function about() {
@@ -256,4 +261,4 @@ app.whenReady().then(async () => {
 
 // default: closing the window quits. Tray mode: the window is gone (renderer destroyed) but the app and its tray icon stay.
 app.on('window-all-closed', () => { platform.stopCollector(); if (!trayOn()) app.quit(); });
-app.on('before-quit', () => { platform.stopCollector({ sync: true }); require('./api/gamedetect').stopWatcher(); localapi.stop().catch(() => {}); });
+app.on('before-quit', () => { platform.stopCollector({ sync: true }); require('./api/gamedetect').stopWatcher(); localapi.stop().catch(() => {}); if (shareSvc) shareSvc.stop(); });
