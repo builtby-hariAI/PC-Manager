@@ -2,10 +2,10 @@
 
 ## Steps
 1. Open PC-Manager.
-2. Click **Report a problem**.
-3. Read the report it builds. Remove anything you do not want to share.
-4. Click **Open on GitHub**.
-5. Press **Submit**.
+2. Open **Help** and click **Report a problem**.
+3. Your browser opens a new GitHub issue with the details filled in. Read it and remove anything you do not want to share.
+4. Press **Submit new issue** on GitHub (check).
+5. PC-Manager also saves a report zip on your Desktop. Attach it if asked (check).
 
 ## Good to know
 - Nothing is sent by itself. You choose.

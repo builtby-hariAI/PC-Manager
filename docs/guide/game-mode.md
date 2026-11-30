@@ -14,10 +14,10 @@ One click before you play. It frees up power for your game.
 
 ## How to use it
 1. Open PC-Manager.
-2. Click **Game Mode**.
-3. The first time, it asks what to keep. Answer once.
+2. On the home screen, find the **Game Mode** card and click **Turn on**.
+3. If a browser is open, it asks **Close your browsers for Game Mode?** Pick an answer. To stop being asked, go to **Notifications and Game Mode settings > Game Mode and browsers**. The first-time question about what to keep open: (check)
 4. Play.
-5. Click **Game Mode** again when you finish. Things go back to normal.
+5. Click **Turn off** on the same card when you finish. Things go back to normal.
 
 ## Good to know
 PC-Manager never closes your game.
