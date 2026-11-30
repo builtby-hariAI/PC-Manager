@@ -131,3 +131,14 @@ test('Game Mode state from the new engine pauses the updater too (not only the l
   assert.equal(c.state().paused, false); assert.equal(au.checks, 1);
   c.stop();
 });
+
+test('logs: the 30-day cleanup covers every log folder (userData/logs, Game Mode, helper, collector, phone), nothing else', () => {
+  const ud = tmp(); const pl = tmp(); const now = Date.now(); const old = new Date(now - 40 * 86400000); const fresh = new Date(now - 2 * 86400000);
+  const put = (dir, name, when) => { fs.mkdirSync(dir, { recursive: true }); const f = path.join(dir, name); fs.writeFileSync(f, 'x'); fs.utimesSync(f, when, when); return f; };
+  const olds = [put(path.join(ud, 'logs'), 'updater.log', old), put(path.join(pl, 'GameMode'), 'gamemode.log.1', old), put(path.join(pl, 'StartHere', 'app'), 'server.log', old),
+    put(path.join(pl, 'StartHere', 'app'), 'install-20260101.log', old), put(path.join(pl, 'StartHere', 'app', 'telemetry'), 'collector.log', old), put(path.join(pl, 'StartHere', 'app', 'phone'), 'phone.log', old), put(path.join(ud, 'logs'), 'actions.log', old)];
+  const keep = [put(path.join(ud, 'logs'), 'new.log', fresh), put(path.join(pl, 'GameMode'), 'GameMode.ps1', old), put(ud, 'settings.json', old), put(path.join(pl, 'StartHere', 'app'), 'server.ps1', old)];
+  assert.equal(logs.cleanAll({ userData: ud, payload: pl }, { now }), olds.length);
+  for (const f of olds) assert.ok(!fs.existsSync(f), f);
+  for (const f of keep) assert.ok(fs.existsSync(f), f);
+});

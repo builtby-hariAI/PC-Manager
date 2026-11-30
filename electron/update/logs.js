@@ -25,4 +25,13 @@ function cleanOldLogs(dir, { days = KEEP_DAYS, now = Date.now() } = {}) {
   return removed;
 }
 
-module.exports = { KEEP_DAYS, cleanOldLogs };
+/** Every folder that holds this app's logs: its own (userData/logs), Game Mode's gamemode.log, the legacy helper's server.log / install-*.log, the collector's logs. */
+function logDirs({ userData, payload }) {
+  const dirs = [path.join(userData, 'logs'), userData];
+  if (payload) dirs.push(path.join(payload, 'GameMode'), path.join(payload, 'StartHere', 'app'), path.join(payload, 'StartHere', 'app', 'telemetry'), path.join(payload, 'StartHere', 'app', 'phone'));
+  return dirs;
+}
+/** 30-day cleanup over ALL of them. Returns the total removed. Only .log / .log.N / .txt files directly inside each folder are touched. */
+function cleanAll(opts, o = {}) { return logDirs(opts).reduce((n, d) => n + cleanOldLogs(d, o), 0); }
+
+module.exports = { KEEP_DAYS, cleanOldLogs, cleanAll, logDirs };

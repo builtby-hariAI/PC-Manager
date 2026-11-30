@@ -210,7 +210,9 @@ function startUpdates() {
     settings, getWin: () => win, origin: ORIGIN, betaKey: updates.BETA_KEY,
   });
   updater = updates.start({ settings, version: app.getVersion(), userData: app.getPath('userData'), gameModeDir: path.join(platform.payload(), 'GameMode'), onState: (s) => badge.push(s) });
-  const daily = setInterval(() => logs.cleanOldLogs(path.join(app.getPath('userData'), 'logs')), 24 * 60 * 60 * 1000);
+  const sweep = () => logs.cleanAll({ userData: app.getPath('userData'), payload: platform.payload() });   // 30 days, every log folder
+  sweep();
+  const daily = setInterval(sweep, 24 * 60 * 60 * 1000);
   daily.unref();
 }
 
