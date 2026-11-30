@@ -21,7 +21,7 @@ enum Fmt {
     }
 
     static func watts(_ v: Double?) -> String {
-        guard let v = v, v.isFinite else { return "-" }
+        guard let v = v, v.isFinite else { return "n/a" }   // power is not exposed on every Mac or macOS version; never show 0 W
         return String(format: "%.1f W", v)
     }
 
