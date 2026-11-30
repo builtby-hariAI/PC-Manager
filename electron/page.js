@@ -1,0 +1,54 @@
+// Built by Hari - MIT License
+'use strict';
+// Loads the existing dashboard page and applies the few serve-time changes the Electron shell needs.
+// installer/payload/StartHere/index.html stays untouched; the same transforms the old PowerShell server and installer did
+// (token, placeholders) happen here, plus: live mode over the pcm: scheme, and the Built by Hari footer/About/setting.
+const fs = require('fs');
+const path = require('path');
+
+const CSP = "default-src 'self'; connect-src 'self' http://127.0.0.1:48779; img-src 'self' data: blob:; media-src 'self' blob: data:; manifest-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
+
+// generic values for the installer's @@KEY@@ placeholders (no per-PC or personal data)
+const PLACEHOLDERS = {
+  APP_NAME: 'PC Manager', AI_NAME: 'HariAI', OWNER_NAME: 'you', OWNER_POSS: 'your', THEME: 'dark', NOTE: '', PROFILE: '',
+  GAMES_DRIVE: 'D:', GAMES_L: 'D', FAST_DRIVE: 'C:', FAST_L: 'C',
+};
+const jsEsc = (s) => String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '\\"').replace(/\n/g, '\\n').replace(/</g, '\\x3c');
+const htmlEsc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+const FOOTER = '<footer id="pcm-footer">PC Manager v__VERSION__ &middot; <span data-pcm-bbh>Built by Hari &middot; </span><a href="#" id="pcm-about">About</a></footer>';
+
+// Runs in the page (main world). Footer visibility + splash follow ui["ui.showBuiltByHari"]; About is always available.
+const INJECT = `<script>(function(){
+  var KEY="ui.showBuiltByHari", on=true;
+  function apply(){ var s=document.querySelectorAll("[data-pcm-bbh]"); for(var i=0;i<s.length;i++) s[i].style.display=on?"":"none"; }
+  function load(){ var t=document.querySelector('meta[name="hg-token"]'); if(!t) return;
+    fetch("/api/settings",{headers:{"X-HG-Token":t.content},cache:"no-store"}).then(function(r){return r.json();}).then(function(j){ var u=(j.settings||j).ui||{}; on=u[KEY]!==false; apply(); }).catch(function(){}); }
+  function save(v){ on=v; apply(); var t=document.querySelector('meta[name="hg-token"]'); var b={ui:{}}; b.ui[KEY]=v;
+    fetch("/api/settings",{method:"POST",headers:{"X-HG-Token":t.content,"Content-Type":"application/json"},body:JSON.stringify(b)}).catch(function(){}); }
+  document.addEventListener("click",function(e){ var a=e.target.closest&&e.target.closest("#pcm-about"); if(a){ e.preventDefault(); if(window.pcm) window.pcm.about(); } });
+  function card(){ var s=document.getElementById("settings"); if(!s||document.getElementById("pcm-bbh-card")) return;
+    var d=document.createElement("div"); d.id="pcm-bbh-card"; d.className="card"; d.style.margin="12px 0";
+    d.innerHTML='<h3>Appearance</h3><label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="pcm-bbh-toggle"> Show Built by Hari (footer and start-up splash)</label>';
+    s.appendChild(d); var c=d.querySelector("input"); c.checked=on; c.addEventListener("change",function(){ save(c.checked); }); }
+  window.addEventListener("hashchange",function(){ if(location.hash==="#settings"){ setTimeout(card,300); setTimeout(card,1200); } });
+  if(location.hash==="#settings") setTimeout(card,800);
+  load();
+  if(window.pcm&&window.pcm.splash){ var sp=document.createElement("div"); sp.id="pcm-splash";
+    sp.style.cssText="position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:#0b0f14;color:#e8eef5;font:600 20px system-ui,sans-serif;transition:opacity .5s";
+    sp.textContent="PC Manager \\u00b7 Built by Hari"; document.body.appendChild(sp);
+    setTimeout(function(){ sp.style.opacity="0"; setTimeout(function(){ sp.remove(); },600); },900); }
+})();</script>`;
+
+function build({ file, token, version, showSplash }) {
+  let html = fs.readFileSync(file, 'utf8');
+  html = html.replace(/@@([A-Z_]+?)(_JS)?@@/g, (m, k, js) => (k in PLACEHOLDERS ? (js ? jsEsc(PLACEHOLDERS[k]) : htmlEsc(PLACEHOLDERS[k])) : m));
+  html = html.replace('__HG_TOKEN__', token).replace(/__HG_DEVURL__|__HG_DEVDIR__/g, '');
+  // the page treats http(s) as "live"; ours is the pcm: scheme
+  html = html.replace('/^https?:$/.test(location.protocol)', '/^(https?|pcm):$/.test(location.protocol)');
+  html = html.replace(/<footer>[\s\S]*?<\/footer>/, FOOTER.replace('__VERSION__', htmlEsc(version)));
+  const inj = showSplash ? INJECT : INJECT.replace('if(window.pcm&&window.pcm.splash)', 'if(false)');
+  return html.replace('</body>', inj + '</body>');
+}
+
+module.exports = { build, CSP };

@@ -1,0 +1,37 @@
+# Built by Hari - MIT License
+# TODO: switch to hari-app-kit's shared updater/release pipeline once it is merged (this config does not depend on it).
+appId: com.builtbyhari.pcmanager
+productName: PC Manager
+copyright: Built by Hari - MIT License
+directories:
+  output: dist
+files:
+  - electron/**/*
+  - "!electron/test/**"
+  - package.json
+extraResources:
+  - from: installer/payload
+    to: payload
+    filter: ["StartHere/**/*", "GameMode/**/*", "!**/*.bak*", "!**/keys.json"]
+publish:
+  provider: github
+  owner: builtby-hariAI
+  repo: PC-Manager
+win:
+  target:
+    - { target: nsis, arch: [x64] }
+    - { target: zip, arch: [x64] }
+  artifactName: "PC-Manager-${version}-win-${arch}.${ext}"
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  runAfterFinish: true
+  # no autostart, no startup task: the installer never registers anything that runs at sign-in
+mac:
+  target:
+    - { target: dmg, arch: [universal] }
+    - { target: zip, arch: [universal] }
+  category: public.app-category.utilities
+  identity: null          # unsigned for now (first run: right-click > Open)
+  artifactName: "PC-Manager-${version}-mac-${arch}.${ext}"
