@@ -8,6 +8,7 @@
 
 import Foundation
 import IOKit
+import CPCMBridge
 
 struct IOReportReading {
     var cpuW: Double? = nil

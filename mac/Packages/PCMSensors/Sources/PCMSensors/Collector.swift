@@ -1,15 +1,12 @@
 // Built by Hari - MIT License
-// pcm-mac-helper: unprivileged macOS sensor reader for HariAI / PC Manager.
-//   pcm-mac-helper snapshot            one JSON object, then exit
-//   pcm-mac-helper stream --interval 2 newline-delimited JSON; exits when stdin closes or on SIGTERM
-//   pcm-mac-helper static              slow-changing facts, once
-// Schema: PC-Manager docs/MAC.md section 3. Third-party notices: docs/THIRD-PARTY-MAC.md.
+// Sensor collector: builds the schema-1 JSON snapshot (PC-Manager docs/MAC.md section 3) from the readers in this module.
+// Used by the pcm-mac-helper CLI and by the PC Manager app. Unprivileged, read-only. Third-party notices: docs/THIRD-PARTY-MAC.md.
 
 import Foundation
 
-let helperVersion = "1.0.0"
+public let helperVersion = "1.0.0"
 
-func jsonLine(_ obj: [String: Any], pretty: Bool) -> String {
+public func jsonLine(_ obj: [String: Any], pretty: Bool) -> String {
     var opts: JSONSerialization.WritingOptions = [.sortedKeys]
     if pretty { opts.insert(.prettyPrinted) }
     guard JSONSerialization.isValidJSONObject(obj),
@@ -18,11 +15,6 @@ func jsonLine(_ obj: [String: Any], pretty: Bool) -> String {
         return "{\"schema\":1,\"platform\":\"darwin\",\"error\":\"json_encode_failed\"}"
     }
     return s
-}
-
-func emit(_ s: String) {
-    print(s)
-    fflush(stdout)
 }
 
 // MARK: - CPU topology
@@ -49,7 +41,7 @@ func readTopology() -> Topology {
 
 // MARK: - Collector
 
-final class Collector {
+public final class Collector: @unchecked Sendable {
     let intervalSec: Double
     private var tick = 0
     private let topo = readTopology()
@@ -61,7 +53,7 @@ final class Collector {
     private var lastNet: (t: Double, rx: UInt64, tx: UInt64)? = nil
     private var lastDisk: (t: Double, r: UInt64, w: UInt64)? = nil
 
-    init(intervalSec: Double) {
+    public init(intervalSec: Double) {
         self.intervalSec = intervalSec
         self.chipName = sysctlString("machdep.cpu.brand_string") ?? "Unknown CPU"
         if isAppleSilicon {
@@ -83,7 +75,7 @@ final class Collector {
         return v.isEmpty ? nil : v.reduce(0, +) / Double(v.count)
     }
 
-    func collect() -> [String: Any] {
+    public func collect() -> [String: Any] {
         tick += 1
         let now = Date()
         let t = monotonicSeconds()
@@ -250,7 +242,7 @@ final class Collector {
 
 // MARK: - static
 
-func staticInfo() -> [String: Any] {
+public func staticInfo() -> [String: Any] {
     let topo = readTopology()
     let bat = readBattery()
     var vols: [[String: Any]] = []
@@ -277,63 +269,3 @@ func staticInfo() -> [String: Any] {
     ]
 }
 
-// MARK: - CLI
-
-func usage() -> Never {
-    FileHandle.standardError.write("usage: pcm-mac-helper snapshot | stream [--interval SECONDS] | static\n".data(using: .utf8)!)
-    exit(2)
-}
-
-func parseInterval(_ args: [String]) -> Double {
-    var value = 2.0
-    var i = 0
-    while i < args.count {
-        let a = args[i]
-        if a == "--interval", i + 1 < args.count {
-            value = Double(args[i + 1]) ?? value
-            i += 1
-        } else if a.hasPrefix("--interval=") {
-            value = Double(a.dropFirst("--interval=".count)) ?? value
-        }
-        i += 1
-    }
-    return min(max(value, 0.5), 3600)
-}
-
-let args = Array(CommandLine.arguments.dropFirst())
-guard let command = args.first else { usage() }
-
-switch command {
-case "snapshot":
-    let c = Collector(intervalSec: 0)
-    Thread.sleep(forTimeInterval: 0.25)   // IOReport and CPU load need two samples
-    emit(jsonLine(c.collect(), pretty: false))
-    exit(0)
-
-case "static":
-    emit(jsonLine(staticInfo(), pretty: false))
-    exit(0)
-
-case "stream":
-    let interval = parseInterval(Array(args.dropFirst()))
-    // Exit when stdin closes (the parent process died or closed the pipe).
-    let watcher = Thread {
-        while true {
-            let d = FileHandle.standardInput.availableData
-            if d.isEmpty { exit(0) }
-        }
-    }
-    watcher.start()
-    let c = Collector(intervalSec: interval)
-    Thread.sleep(forTimeInterval: 0.3)
-    var next = monotonicSeconds()
-    while true {
-        emit(jsonLine(c.collect(), pretty: false))
-        next += interval
-        let wait = next - monotonicSeconds()
-        if wait > 0 { Thread.sleep(forTimeInterval: wait) } else { next = monotonicSeconds() }
-    }
-
-default:
-    usage()
-}

@@ -4,7 +4,7 @@
 // IOHIDEventSystemClient API that Stats, MenuMeters and freedomtan/sensors use; the prototypes are in bridge.h.
 
 #import <Foundation/Foundation.h>
-#import "bridge.h"
+#import "include/bridge.h"
 
 static IOHIDEventSystemClientRef gClient = NULL;
 

@@ -4,6 +4,7 @@
 // Original notice: Copyright (c) 2020 Serhiy Mytrovtsiy. See docs/THIRD-PARTY-MAC.md. Read-only, no fan control.
 
 import Foundation
+import CPCMBridge
 
 struct FanReading {
     var name: String
