@@ -1,0 +1,332 @@
+{
+  "version": 1,
+  "fixes": [
+    {
+      "id": "startup-apps-off",
+      "title": "Turn off launcher apps at startup",
+      "what": "Stops game launchers and helper apps (Logitech, Medal, Overwolf, Battle.net, Riot, Epic) from opening when you sign in. They stay installed.",
+      "why": "Too many startup apps make sign-in slow and use memory all day.",
+      "admin": false,
+      "reversible": true,
+      "undo": {
+        "type": "script",
+        "script": "undo-generic.ps1",
+        "steps": "Run Undo, or Task Manager > Startup apps > Enable."
+      },
+      "risk": "low",
+      "platforms": [
+        "windows"
+      ],
+      "triggers": [
+        "startup-apps",
+        "boot-time"
+      ],
+      "script": "startup-apps-off.ps1"
+    },
+    {
+      "id": "search-index-rebuild",
+      "title": "Rebuild the Windows search index",
+      "what": "Stops Windows Search, clears its index files and restarts it. Search is slow for a while as it re-scans.",
+      "why": "Fixes search that finds nothing, finds old files, or uses a lot of disk.",
+      "admin": true,
+      "reversible": false,
+      "undo": {
+        "type": "none",
+        "steps": "Nothing to undo; the index rebuilds itself."
+      },
+      "risk": "low",
+      "platforms": [
+        "windows"
+      ],
+      "triggers": [
+        "search-broken",
+        "search-slow"
+      ],
+      "script": "search-index-rebuild.ps1"
+    },
+    {
+      "id": "sfc-scan",
+      "title": "Check and repair Windows system files",
+      "what": "Runs the built-in System File Checker (sfc /scannow). Can take 10-20 minutes.",
+      "why": "Repairs damaged Windows files behind crashes and odd errors.",
+      "admin": true,
+      "reversible": false,
+      "undo": {
+        "type": "none",
+        "steps": "Windows only replaces files that are damaged; nothing to undo."
+      },
+      "risk": "low",
+      "platforms": [
+        "windows"
+      ],
+      "triggers": [
+        "system-integrity",
+        "crashes"
+      ],
+      "script": "sfc-scan.ps1"
+    },
+    {
+      "id": "dism-restorehealth",
+      "title": "Repair the Windows component store",
+      "what": "Runs DISM /RestoreHealth, which downloads good copies of damaged Windows components. Needs internet. Run before the file check if it cannot fix things.",
+      "why": "Fixes the source Windows uses to repair itself.",
+      "admin": true,
+      "reversible": false,
+      "undo": {
+        "type": "none",
+        "steps": "Nothing to undo; only damaged components are replaced."
+      },
+      "risk": "low",
+      "platforms": [
+        "windows"
+      ],
+      "triggers": [
+        "system-integrity",
+        "sfc-failed"
+      ],
+      "script": "dism-restorehealth.ps1"
+    },
+    {
+      "id": "windows-update-reset",
+      "title": "Reset a stuck Windows Update",
+      "what": "Stops the update services, renames the SoftwareDistribution and catroot2 folders (kept as .old-date copies) and restarts the services.",
+      "why": "Fixes updates stuck at 0%, pending forever, or failing with the same error.",
+      "admin": true,
+      "reversible": true,
+      "undo": {
+        "type": "manual",
+        "steps": "Stop wuauserv, bits and cryptSvc; delete the new SoftwareDistribution and catroot2; rename the .old-date folders back; start the services."
+      },
+      "risk": "medium",
+      "platforms": [
+        "windows"
+      ],
+      "triggers": [
+        "update-stuck",
+        "update-failed"
+      ],
+      "script": "windows-update-reset.ps1"
+    },
+    {
+      "id": "flush-dns",
+      "title": "Clear the DNS cache",
+      "what": "Clears the saved website-name lookups so Windows asks for fresh addresses.",
+      "why": "Fixes sites that will not load while the internet itself works.",
+      "admin": false,
+      "reversible": false,
+      "undo": {
+        "type": "none",
+        "steps": "Harmless; the cache refills by itself."
+      },
+      "risk": "low",
+      "platforms": [
+        "windows"
+      ],
+      "triggers": [
+        "dns",
+        "internet-slow"
+      ],
+      "script": "flush-dns.ps1"
+    },
+    {
+      "id": "temp-cleanup-recycle",
+      "title": "Clean old temp files (to Recycle Bin)",
+      "what": "Moves temp files older than 7 days from your user temp folder to the Recycle Bin. Files in use are skipped. Nothing is permanently deleted.",
+      "why": "Frees disk space with an easy way back.",
+      "admin": false,
+      "reversible": true,
+      "undo": {
+        "type": "manual",
+        "steps": "Open the Recycle Bin, select the items and choose Restore."
+      },
+      "risk": "low",
+      "platforms": [
+        "windows"
+      ],
+      "triggers": [
+        "disk-low",
+        "temp-large"
+      ],
+      "script": "temp-cleanup-recycle.ps1"
+    },
+    {
+      "id": "power-plan-high",
+      "title": "Switch to the High performance power plan",
+      "what": "Makes Windows use the High performance plan. The current plan is saved first.",
+      "why": "Stops the PC from slowing itself down on a desktop.",
+      "admin": false,
+      "reversible": true,
+      "undo": {
+        "type": "script",
+        "script": "undo-generic.ps1",
+        "steps": "Run Undo, or: powercfg /setactive 381b4222-f694-41f0-9685-ff5bb260df2e (Balanced)."
+      },
+      "risk": "low",
+      "platforms": [
+        "windows"
+      ],
+      "triggers": [
+        "power-plan"
+      ],
+      "script": "power-plan-high.ps1"
+    },
+    {
+      "id": "game-bar-capture-off",
+      "title": "Turn off Game Bar background capture",
+      "what": "Disables Game Bar recording in the background (current user only).",
+      "why": "Background capture costs frame rate and disk space.",
+      "admin": false,
+      "reversible": true,
+      "undo": {
+        "type": "script",
+        "script": "undo-generic.ps1",
+        "steps": "Run Undo, or Settings > Gaming > Captures."
+      },
+      "risk": "low",
+      "platforms": [
+        "windows"
+      ],
+      "triggers": [
+        "game-bar",
+        "gaming-perf"
+      ],
+      "script": "game-bar-capture-off.ps1"
+    },
+    {
+      "id": "bing-search-off",
+      "title": "Turn off web results in Start search",
+      "what": "Stops Start menu search from sending what you type to Bing (current user only).",
+      "why": "Faster, more private search.",
+      "admin": false,
+      "reversible": true,
+      "undo": {
+        "type": "script",
+        "script": "undo-generic.ps1",
+        "steps": "Run Undo, or set BingSearchEnabled back to 1 in HKCUSoftwareMicrosoftWindowsCurrentVersionSearch."
+      },
+      "risk": "low",
+      "platforms": [
+        "windows"
+      ],
+      "triggers": [
+        "search-slow",
+        "privacy"
+      ],
+      "script": "bing-search-off.ps1"
+    },
+    {
+      "id": "delivery-optimization-lan",
+      "title": "Keep update sharing on your own network",
+      "what": "Sets Delivery Optimization to LAN-only so your PC does not upload updates to strangers on the internet.",
+      "why": "Saves upload bandwidth.",
+      "admin": true,
+      "reversible": true,
+      "undo": {
+        "type": "script",
+        "script": "undo-generic.ps1",
+        "steps": "Run Undo, or delete DODownloadMode under HKLMSOFTWAREPoliciesMicrosoftWindowsDeliveryOptimization."
+      },
+      "risk": "low",
+      "platforms": [
+        "windows"
+      ],
+      "triggers": [
+        "network-upload"
+      ],
+      "script": "delivery-optimization-lan.ps1"
+    },
+    {
+      "id": "ollama-folder-fix",
+      "title": "Move Ollama models to the chosen folder",
+      "what": "Changes the Ollama model folder using the Hari-Toolkit script. Backs up Ollama settings first and refuses if Ollama is running. Only shown when HariAI is installed.",
+      "why": "Keeps large AI models off a nearly full system drive.",
+      "admin": false,
+      "reversible": true,
+      "undo": {
+        "type": "manual",
+        "steps": "Stop Ollama and copy the saved db.sqlite backup from the backup folder over Ollama's db.sqlite."
+      },
+      "risk": "medium",
+      "platforms": [
+        "windows"
+      ],
+      "triggers": [
+        "ollama-disk",
+        "disk-low"
+      ],
+      "script": "ollama-folder-fix.ps1",
+      "requires": "hariai-installed",
+      "params": [
+        "ModelsDir",
+        "ToolkitScript"
+      ]
+    },
+    {
+      "id": "flush-dns-mac",
+      "title": "Clear the DNS cache (Mac)",
+      "what": "dscacheutil -flushcache and restart mDNSResponder.",
+      "why": "Fixes sites that will not load while the internet works.",
+      "admin": true,
+      "reversible": false,
+      "undo": {
+        "type": "none",
+        "steps": "Harmless."
+      },
+      "risk": "low",
+      "platforms": [
+        "mac"
+      ],
+      "triggers": [
+        "dns",
+        "internet-slow"
+      ],
+      "script": null,
+      "implemented": false,
+      "note": "Mac equivalent, planned for the Mac app."
+    },
+    {
+      "id": "spotlight-reindex-mac",
+      "title": "Rebuild the Spotlight index (Mac)",
+      "what": "mdutil -E / to erase and rebuild the index.",
+      "why": "Fixes Spotlight that finds nothing.",
+      "admin": true,
+      "reversible": false,
+      "undo": {
+        "type": "none",
+        "steps": "The index rebuilds itself."
+      },
+      "risk": "low",
+      "platforms": [
+        "mac"
+      ],
+      "triggers": [
+        "search-broken"
+      ],
+      "script": null,
+      "implemented": false,
+      "note": "Mac equivalent, planned for the Mac app."
+    },
+    {
+      "id": "temp-cleanup-mac",
+      "title": "Clean old cache files to the Trash (Mac)",
+      "what": "Moves old files in ~/Library/Caches to the Trash.",
+      "why": "Frees disk space with an easy way back.",
+      "admin": false,
+      "reversible": true,
+      "undo": {
+        "type": "manual",
+        "steps": "Open the Trash and Put Back."
+      },
+      "risk": "low",
+      "platforms": [
+        "mac"
+      ],
+      "triggers": [
+        "disk-low"
+      ],
+      "script": null,
+      "implemented": false,
+      "note": "Mac equivalent, planned for the Mac app."
+    }
+  ]
+}
