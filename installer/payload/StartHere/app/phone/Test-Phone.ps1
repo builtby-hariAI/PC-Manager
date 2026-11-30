@@ -104,7 +104,7 @@ $wasRunning = $task -and $task.State -eq 'Running'
 if ($wasRunning) { Stop-ScheduledTask -TaskName 'PCManager-Phone' }
 
 
-$ip = (Get-NetIPAddress -AddressFamily IPv4 | Where-Object { $_.PrefixOrigin -ne 'WellKnown' -and $_.IPAddress -notlike '169.254*' -and $_.IPAddress -ne '127.0.0.1' } | Select-Object -First 1).IPAddress
+$ip = '127.0.0.1'   # the server binds loopback always (LAN only with the LAN switch; Tailscale via `tailscale serve`)
 $base = "http://${ip}:$Port"
 $key = 'selftest-' + [guid]::NewGuid().ToString('N'); $code = 'code' + [guid]::NewGuid().ToString('N').Substring(0, 16)
 $keys = [ordered]@{ keys = @([ordered]@{ hash = (Sha $key); created = 'selftest' }); pairing = @([ordered]@{ hash = (Sha $code); expiresUtc = [datetime]::UtcNow.AddMinutes(5).ToString('o') }) }

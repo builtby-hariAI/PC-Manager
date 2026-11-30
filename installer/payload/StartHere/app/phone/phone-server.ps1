@@ -464,9 +464,11 @@ else{fetch('/',{headers:{'X-HG-Phone-Key':k},cache:'no-store'}).then(function(r)
 
 # ---- listener
 $listener = New-Object Net.HttpListener
-# bind ONLY to 127.0.0.1, this PC's Tailscale address and (if the LAN switch is on) its private LAN addresses; never all interfaces
+# bind ONLY to 127.0.0.1 and (if the LAN switch is on, plain HTTP, warned below) its private LAN addresses; never all interfaces. Tailscale phones come in
+# through `tailscale serve` (HTTPS), which connects from loopback.
 foreach ($pfx in (Get-PhoneBindPrefix $Port $SettingsFile)) { $listener.Prefixes.Add($pfx) }
 Write-Log ('bind: ' + (($listener.Prefixes | ForEach-Object { $_ }) -join ' '))
+if (Test-PhoneLanOn $SettingsFile) { Write-Log ('WARNING: ' + (Get-PhoneLanWarning)) }
 # slow or half-sent requests cannot hold the single request loop for long
 try { $tm = $listener.TimeoutManager; $tm.EntityBody = [TimeSpan]::FromSeconds(8); $tm.HeaderWait = [TimeSpan]::FromSeconds(8); $tm.IdleConnection = [TimeSpan]::FromSeconds(10); $tm.RequestQueue = [TimeSpan]::FromSeconds(10); $tm.DrainEntityBody = [TimeSpan]::FromSeconds(5) } catch { Write-Log "timeouts not set: $($_.Exception.Message)" }
 try { $listener.Start() } catch { Write-Log "listener start failed (URL ACL missing? run Setup-PhoneAccess.ps1): $($_.Exception.Message)"; exit 3 }
@@ -495,7 +497,7 @@ try {
             $req = $c.Request; $ip = $req.RemoteEndPoint.Address
             $ipS = "$ip"; $path = $req.Url.AbsolutePath; $m = $req.HttpMethod
             if (-not (Test-LanAddress $ip)) { SendJson $c 403 @{ error = 'lan only' }; continue }
-            $viaTailscale = Test-TailscaleIp "$ipS"   # tailnet peers are authenticated by Tailscale; the Private-network gate is for the home LAN only
+            $viaTailscale = ($ipS -eq '127.0.0.1' -and [bool]$req.Headers['Tailscale-User-Login'])   # `tailscale serve` adds this header: tailnet peers are authenticated by Tailscale; the Private-network gate is for the home LAN only
             if (-not $script:privateOk -and -not $viaTailscale) { SendJson $c 503 @{ error = 'Home Wi-Fi only: the PC network is not Private.' }; continue }
             if ($path -eq '/favicon.ico') { Send $c 204 '' 'text/plain'; continue }
             # Home Screen icon: a fixed picture with no data in it, fetched by iOS without the key

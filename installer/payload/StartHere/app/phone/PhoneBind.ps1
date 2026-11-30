@@ -1,7 +1,8 @@
 # PhoneBind.ps1 - which addresses the phone companion may listen on. Dot-sourced by phone-server.ps1, Setup-PhoneAccess.ps1,
 # Pair-Phone.ps1 and the self-test. The server NEVER binds all interfaces (no http://+: and no 0.0.0.0).
 #   always            127.0.0.1
-#   Tailscale         the PC's own Tailscale address (IPv4 in 100.64.0.0/10), when Tailscale is up
+#   Tailscale         NOT bound directly any more (plain HTTP). Phones reach the server through `tailscale serve` (HTTPS, tailnet only), which
+#                     proxies to 127.0.0.1: see Get-TailscaleServeArgs. Requests then arrive from loopback with a Tailscale-User-Login header.
 #   LAN               the PC's private LAN addresses (10/8, 172.16/12, 192.168/16) ONLY when the LAN switch is on
 #                     (settings.json ui 'phone.lan' = true; off by default)
 # Select-PhoneBindAddress is pure (takes the address list as a parameter) so it can be tested without a network.
@@ -20,7 +21,7 @@ function Select-PhoneBindAddress([string[]]$Addresses, [bool]$Lan) {
     $out.Add('127.0.0.1')
     foreach ($a in @($Addresses)) {
         if (-not $a) { continue }
-        if ((Test-TailscaleIp $a) -or ($Lan -and (Test-PrivateLanIp $a))) { if (-not $out.Contains($a)) { $out.Add($a) } }
+        if ($Lan -and (Test-PrivateLanIp $a)) { if (-not $out.Contains($a)) { $out.Add($a) } }   # plain-HTTP LAN: only with the LAN switch
     }
     return , @($out)
 }
@@ -42,3 +43,7 @@ function Get-PhoneBindPrefix([int]$Port, [string]$SettingsFile, [string[]]$Addre
     $sel = Select-PhoneBindAddress $Addresses (Test-PhoneLanOn $SettingsFile)
     return @(foreach ($a in $sel) { "http://${a}:$Port/" })
 }
+
+# The ONLY supported remote path: HTTPS from Tailscale to 127.0.0.1 (tailnet members only, never Funnel / the public internet).
+function Get-TailscaleServeArgs([int]$Port = 48778, [int]$HttpsPort = 8443) { return @('serve', '--bg', "--https=$HttpsPort", "http://127.0.0.1:$Port") }
+function Get-PhoneLanWarning { return 'LAN mode is ON: the phone page is served over plain HTTP on your home network, so anyone on that Wi-Fi can watch the traffic. Use it on a network you trust, or turn it off and use Tailscale (HTTPS).' }

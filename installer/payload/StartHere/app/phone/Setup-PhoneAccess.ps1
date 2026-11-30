@@ -30,12 +30,10 @@ try {
     }
     Get-NetFirewallRule -Name 'PCManagerPhone', 'PCManagerPhoneTailscale' -ErrorAction SilentlyContinue | Remove-NetFirewallRule
     Get-NetFirewallRule -DisplayName 'PC Manager Phone*' -ErrorAction SilentlyContinue | Remove-NetFirewallRule
-    if ($addrs | Where-Object { Test-TailscaleIp $_ }) {
-        New-NetFirewallRule -Name 'PCManagerPhoneTailscale' -DisplayName 'PC Manager Phone (Tailscale)' -Description 'Phone companion over Tailscale only' `
-            -Direction Inbound -Action Allow -Protocol TCP -LocalPort 48778 -InterfaceAlias 'Tailscale' -RemoteAddress '100.64.0.0/10' | Out-Null
-        $res.steps += 'firewall rule PCManagerPhoneTailscale: inbound TCP 48778 from 100.64.0.0/10 on the Tailscale adapter'
-    } else { $res.steps += 'Tailscale not detected: only 127.0.0.1 is reserved (install and sign in to Tailscale, then run this again)' }
+    # Tailscale phones use `tailscale serve` (HTTPS, proxies to 127.0.0.1): no inbound firewall rule and no tailnet-IP listener are needed any more.
+    $res.steps += 'Tailscale: run  tailscale ' + ((Get-TailscaleServeArgs 48778) -join ' ') + '  (Pair phone does this for you). Old Tailscale-IP firewall rule removed.'
     if ($Lan) {
+        $res.steps += ('WARNING: ' + (Get-PhoneLanWarning))
         New-NetFirewallRule -Name 'PCManagerPhone' -DisplayName 'PC Manager Phone' -Description 'Phone companion, home Wi-Fi only (LAN switch on)' `
             -Direction Inbound -Action Allow -Protocol TCP -LocalPort 48778 -Profile Private -RemoteAddress LocalSubnet | Out-Null
         $res.steps += 'firewall rule PCManagerPhone: inbound TCP 48778, Private, LocalSubnet (LAN switch is on)'
