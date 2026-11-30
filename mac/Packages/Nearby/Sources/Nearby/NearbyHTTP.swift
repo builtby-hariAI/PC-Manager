@@ -7,7 +7,16 @@ public struct NearbyHTTPHead: Equatable, Sendable {
     public var path: String
     public var query: [String: String]
     public var headers: [String: String]   // names lowercased
-    public var contentLength: Int { Int(headers["content-length"] ?? "") ?? 0 }
+    /// Declared body length: 0 when the header is absent, nil when it is malformed (the caller must answer 400).
+    public var contentLength: Int? { Self.parseContentLength(headers["content-length"]) }
+
+    /// Strict Content-Length: ASCII digits only (no sign, spaces, exponent or list) and it must fit in Int.
+    /// nil header = no body = 0. Anything else that is not a plain non-negative integer is nil.
+    public static func parseContentLength(_ raw: String?) -> Int? {
+        guard let raw else { return 0 }
+        guard !raw.isEmpty, raw.utf8.allSatisfy({ $0 >= 48 && $0 <= 57 }) else { return nil }
+        return Int(raw)   // nil on overflow
+    }
 
     public static let maxHead = 32 * 1024
 
@@ -39,7 +48,12 @@ public struct NearbyHTTPHead: Equatable, Sendable {
         var headers: [String: String] = [:]
         for l in lines.dropFirst() where !l.isEmpty {
             guard let c = l.firstIndex(of: ":") else { return nil }
-            headers[l[..<c].lowercased()] = l[l.index(after: c)...].trimmingCharacters(in: .whitespaces)
+            let name = l[..<c].lowercased(), value = l[l.index(after: c)...].trimmingCharacters(in: .whitespaces)
+            if name == "content-length" {
+                // exactly one valid Content-Length; a repeated or malformed one makes the whole head malformed (400)
+                guard headers[name] == nil, parseContentLength(value) != nil else { return nil }
+            }
+            headers[name] = value
         }
         return NearbyHTTPHead(method: String(first[0]).uppercased(), path: path, query: query, headers: headers)
     }
@@ -49,6 +63,7 @@ public struct NearbyHTTPHead: Equatable, Sendable {
         case 200: return "OK"; case 204: return "No Content"; case 400: return "Bad Request"; case 401: return "Unauthorized"
         case 403: return "Forbidden"; case 404: return "Not Found"; case 409: return "Conflict"; case 413: return "Payload Too Large"
         case 422: return "Unprocessable Entity"; case 429: return "Too Many Requests"; case 499: return "Client Closed Request"
+        case 503: return "Service Unavailable"
         default: return code >= 500 ? "Internal Server Error" : "Status"
         }
     }

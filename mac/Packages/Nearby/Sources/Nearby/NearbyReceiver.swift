@@ -124,6 +124,17 @@ public actor NearbyReceiver {
 
     public init(config: NearbyReceiverConfig, hooks: NearbyReceiverHooks) { self.config = config; self.hooks = hooks }
 
+    /// Set by the server on stop(): while stopped, every request gets 503, so nothing can open a session or a prompt.
+    /// Lock-protected (not actor state) so stop() takes effect at once, without waiting for a turn on the actor.
+    private final class StopFlag: @unchecked Sendable {
+        private let l = NSLock(); private var v = false
+        func set(_ x: Bool) { l.lock(); v = x; l.unlock() }
+        func get() -> Bool { l.lock(); defer { l.unlock() }; return v }
+    }
+    private let stopFlag = StopFlag()
+    public nonisolated func setStopped(_ stopped: Bool) { stopFlag.set(stopped) }
+    public nonisolated var isStopped: Bool { stopFlag.get() }
+
     public var sessionCount: Int { sessions.count }
 
     // MARK: session housekeeping
@@ -165,6 +176,7 @@ public actor NearbyReceiver {
     /// info, register, prepare-upload and cancel. `upload` goes through beginUpload / write / finishUpload.
     /// `onSession` is told the session id as soon as an offer is pending, so the transport can call abandonOffer if the connection drops.
     public func handle(_ r: NearbyRequest, onSession: (@Sendable (String) -> Void)? = nil) async -> NearbyResponse {
+        if isStopped { return .msg(503, "Not listening") }
         sweep()
         let base = NearbyProto.api
         if r.method == "GET" && r.path == "\(base)/info" {
@@ -269,6 +281,7 @@ public actor NearbyReceiver {
 
     /// Check the token and open the partial file. On failure the response to send is returned.
     public func beginUpload(query: [String: String], peerFingerprint: String?, ip: String) -> Result<NearbyUploadTicket, NearbyResponse> {
+        if isStopped { return .failure(.msg(503, "Not listening")) }
         sweep()
         guard let sid = query["sessionId"], let fid = query["fileId"], let token = query["token"] else { return .failure(.msg(400, "Missing parameters")) }
         let probe = NearbyRequest(method: "POST", path: "", peerFingerprint: peerFingerprint, ip: ip)

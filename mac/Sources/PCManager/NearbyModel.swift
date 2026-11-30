@@ -92,6 +92,10 @@ final class NearbyModel: ObservableObject {
             running = true
             status = "Listening as \"\(alias)\". Other devices on this network can see you."
             scanTailscale()
+        } catch NearbyError.listenFailed(let why) {
+            status = "Could not start Nearby share: the listener did not come up. Port 53317 may be in use by another app (\(why))."
+            service = nil
+            running = false
         } catch {
             status = "Could not start Nearby share: \(error.localizedDescription)"
             service = nil
@@ -155,6 +159,8 @@ final class NearbyModel: ObservableObject {
             do {
                 if try await service.addPeer(address: a) == nil { status = "\(a) did not answer as a Nearby device." }
                 else { manualAddress = "" }
+            } catch NearbyError.invalidAddress {
+                status = "\"\(a)\" is not a valid address. Use host or host:port (port 1 to 65535), for example 192.168.1.20:53317."
             } catch { status = "Could not reach \(a)." }
         }
     }
@@ -165,6 +171,8 @@ final class NearbyModel: ObservableObject {
         await withCheckedContinuation { (c: CheckedContinuation<NearbyVerdict, Never>) in
             let shot = OneShot(c)
             Task { @MainActor in
+                // An offer queued while start-up failed (or after stop) must not pop a prompt: decline it.
+                guard self.running else { shot.resume(.none); return }
                 self.pending?.resume(.none)       // one prompt at a time
                 self.pending = shot
                 self.incoming = IncomingOffer(offer: offer)

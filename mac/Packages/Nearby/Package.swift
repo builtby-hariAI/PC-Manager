@@ -14,6 +14,7 @@ let package = Package(
     targets: [
         .target(name: "Nearby",
                 dependencies: [.product(name: "Crypto", package: "swift-crypto", condition: .when(platforms: [.windows, .linux]))],
-                path: "Sources/Nearby")
+                path: "Sources/Nearby"),
+        .testTarget(name: "NearbyTests", dependencies: ["Nearby"], path: "Tests/NearbyTests")
     ]
 )

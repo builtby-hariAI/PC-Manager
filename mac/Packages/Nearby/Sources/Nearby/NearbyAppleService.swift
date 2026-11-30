@@ -32,11 +32,20 @@ public final class NearbyService: @unchecked Sendable {
         let info = NearbyInfo(alias: alias, fingerprint: identity.fingerprint, port: NearbyProto.defaultPort, deviceModel: deviceModel, deviceType: deviceType)
         var hooks = NearbyReceiverHooks(getInfo: { info }, onIncoming: onIncoming)
         hooks.onReceived = onReceived; hooks.onProgress = onProgress; hooks.isTrusted = isTrusted
+        // Peers that answer our announce by HTTP register (or send to us) are reported here, already checked against
+        // their certificate by the receiver. The sink is filled in below, once self exists.
+        let seen = peerSeen
+        hooks.onPeerSeen = { info, address in seen.call(info, address) }
         receiver = NearbyReceiver(config: NearbyReceiverConfig(downloadsDir: downloadsDir, pin: thePin), hooks: hooks)
         transport = NearbyURLSessionTransport(identity: identity)
         self.myInfo = info
+        seen.set { [weak self] peerInfo, address in
+            guard let self, !address.isEmpty, peerInfo.fingerprint != info.fingerprint else { return }
+            self.add(NearbyPeer(info: peerInfo, address: address))
+        }
     }
     private let myInfo: NearbyInfo
+    private let peerSeen = PeerSeenSink()
     public var fingerprint: String { identity.fingerprint }
 
     public var peers: [NearbyPeer] { lock.lock(); defer { lock.unlock() }; return Array(peerMap.values) }
@@ -74,19 +83,30 @@ public final class NearbyService: @unchecked Sendable {
     public func refresh() { multicast?.announce(true) }
 
     /// Add a typed "host[:port]" by registering with it. The fingerprint is learnt from the answer.
+    /// Throws NearbyError.invalidAddress when the text is not a usable address.
     public func addPeer(address: String) async throws -> NearbyPeer? {
-        let parts = address.split(separator: ":", maxSplits: 1).map(String.init)
-        let port = parts.count > 1 ? Int(parts[1]) ?? NearbyProto.defaultPort : NearbyProto.defaultPort
-        let probe = NearbyPeer(info: NearbyInfo(alias: "?", fingerprint: "0", port: port), address: parts[0], port: port, verifyFingerprint: false)
+        let (host, port) = try NearbyAddress.parse(address)
+        let probe = NearbyPeer(info: NearbyInfo(alias: "?", fingerprint: "0", port: port), address: host, port: port, verifyFingerprint: false)
         let r = try await transport.request(to: probe, method: "POST", pathAndQuery: "\(NearbyProto.api)/register", body: myInfo.json())
         guard r.status == 200, let info = NearbyInfo.parse(r.json) else { return nil }
-        let p = NearbyPeer(info: info, address: parts[0], port: port)
+        let p = NearbyPeer(info: info, address: host, port: port)
         add(p); return p
     }
 
     public func send(_ items: [NearbyFileSource], to peer: NearbyPeer, pin: String? = nil,
                      onProgress: @escaping @Sendable (NearbyProgress) -> Void = { _ in }) async throws -> NearbySendResult {
         try await NearbySender(transport: transport, myInfo: myInfo).send(items, to: peer, pin: pin, onProgress: onProgress)
+    }
+}
+
+/// Late-bound target for the receiver's onPeerSeen hook (the hook is built before the service exists).
+private final class PeerSeenSink: @unchecked Sendable {
+    private let lock = NSLock()
+    private var handler: (@Sendable (NearbyInfo, String) -> Void)?
+    func set(_ h: @escaping @Sendable (NearbyInfo, String) -> Void) { lock.lock(); handler = h; lock.unlock() }
+    func call(_ info: NearbyInfo, _ address: String) {
+        lock.lock(); let h = handler; lock.unlock()
+        h?(info, address)
     }
 }
 #endif

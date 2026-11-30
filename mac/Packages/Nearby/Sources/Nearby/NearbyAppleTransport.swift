@@ -24,9 +24,17 @@ public final class NearbyURLSessionTransport: NSObject, NearbyTransport, URLSess
 
     public init(identity: NearbyIdentity) { self.identity = identity }
 
+    /// The request URL for a peer. An IPv6 literal (the address contains ":") is put in brackets, as a URL needs.
+    static func url(for peer: NearbyPeer, pathAndQuery: String) -> URL? {
+        var host = peer.address
+        if host.contains(":") && !host.hasPrefix("[") { host = "[\(host)]" }
+        var c = URLComponents(); c.scheme = peer.proto; c.host = host; c.port = peer.port
+        guard let base = c.url else { return nil }
+        return URL(string: pathAndQuery, relativeTo: base)?.absoluteURL
+    }
+
     private func makeRequest(_ peer: NearbyPeer, _ method: String, _ pathAndQuery: String) throws -> URLRequest {
-        var c = URLComponents(); c.scheme = peer.proto; c.host = peer.address; c.port = peer.port
-        guard let base = c.url, let url = URL(string: pathAndQuery, relativeTo: base)?.absoluteURL else { throw NearbyError.invalidBody }
+        guard let url = Self.url(for: peer, pathAndQuery: pathAndQuery) else { throw NearbyError.invalidBody }
         var r = URLRequest(url: url); r.httpMethod = method
         return r
     }
