@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Security problem
+    url: https://github.com/builtby-hariAI/PC-Manager/blob/main/SECURITY.md
+    about: Please report security problems privately. Read this first.
+  - name: Plain-English guides
+    url: https://github.com/builtby-hariAI/PC-Manager/blob/main/docs/guide/README.md
+    about: Install, first run, Game Mode, cleanup, updates and uninstall help.
+  - name: Roadmap and progress
+    url: https://github.com/builtby-hariAI/PC-Manager/blob/main/docs/STATUS.md
+    about: Check whether an idea is already planned or in progress.
