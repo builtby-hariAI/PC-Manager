@@ -6,6 +6,7 @@ const assert = require('node:assert');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { execFileSync } = require('child_process');
 const { createRunner } = require('../runner');
 const { fixes } = require('../catalog.json');
 
@@ -128,4 +129,38 @@ test('undo: script fixes restore from backup, manual ones return steps, admin un
   assert.strictEqual(elevated.length, 2);
   assert.ok(logLines(dir).some((l) => l.action === 'undo'));
   assert.strictEqual((await r.undo('../x')).ok, false);
+});
+
+test('every Windows fix script parses, supports -WhatIf, backs up before it changes something, and checks admin where needed', () => {
+  // Parse only: the PowerShell parser reads the files; no script is run or dot-sourced.
+  const psExe = path.join(process.env.WINDIR || 'C:/Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  const psDir = path.join(__dirname, '..', 'ps').replace(/'/g, "''");
+  const ps = `
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+$rows = foreach ($f in Get-ChildItem -LiteralPath '${psDir}' -Filter *.ps1) {
+  $tok = $null; $err = $null
+  $ast = [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$tok, [ref]$err)
+  $pb = $ast.ParamBlock
+  $after = if ($pb) { $pb.Extent.EndOffset } else { 0 }
+  $uses = @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.VariableExpressionAst] -and $n.VariablePath.UserPath -eq 'BackupDir' }, $true) |
+    Where-Object { $_.Extent.StartOffset -ge $after })
+  [pscustomobject]@{ name = $f.Name; parseErrors = @($err | Where-Object { $_ }).Count; whatIf = $ast.Extent.Text.Contains('[CmdletBinding(SupportsShouldProcess)]'); backupUses = $uses.Count }
+}
+ConvertTo-Json -InputObject @($rows) -Compress
+`;
+  const raw = execFileSync(psExe, ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(ps, 'utf16le').toString('base64')], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+  const byFile = new Map(JSON.parse(raw.replace(/^\uFEFF/, '')).map((r) => [r.name, r]));
+  for (const f of fixes.filter((x) => x.platforms.includes('windows'))) {
+    const row = byFile.get(f.script);
+    assert.ok(row, f.id + ': script missing');
+    assert.strictEqual(row.parseErrors, 0, f.script + ' does not parse');
+    assert.ok(row.whatIf, f.script + ' must support -WhatIf');
+    const text = fs.readFileSync(path.join(__dirname, '..', 'ps', f.script), 'utf8');
+    if (f.reversible || f.undo.type !== 'none') {
+      assert.ok(row.backupUses > 0, f.script + ' changes something but has no backup step');
+      assert.ok(/\.ShouldProcess\(|\$WhatIfPreference|Set-RegDwordSafe/.test(text), f.script + ' has no change gate');
+    }
+    if (f.admin) assert.ok(/Assert-Admin/.test(text), f.script + ' must check for administrator rights');
+  }
 });
