@@ -52,9 +52,9 @@ async function importData(det, { dataDir, dryRun = false, now = new Date() }) {
       const dest = path.join(dataDir, 'settings', 'legacy-localstorage.json');
       fs.mkdirSync(path.dirname(dest), { recursive: true });
       const body = JSON.stringify(det.localStorage.data, null, 2);
-      fs.writeFileSync(dest, body);
+      const same = exists(dest) && fs.readFileSync(dest, 'utf8') === body;
+      if (!same) { fs.writeFileSync(dest, body); res.copied++; } else res.skipped++;
       entries.push({ group: 'settings', src: '(localStorage)', dest, hash: null, localStorage: true, body });
-      res.copied++;
     } catch (e) { res.errors.push('localStorage: ' + e.message); }
   }
 
