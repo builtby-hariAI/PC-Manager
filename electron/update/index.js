@@ -39,11 +39,24 @@ function start(opts) {
       au.doInstall = (o) => { fs.writeFileSync(path.join(opts.userData, 'fake-install.json'), JSON.stringify({ installerPath: au.installerPath, version: state.ready, silent: o.isSilent, at: new Date().toISOString() })); return true; };
     }
   }
+  if (!au && !opts.createUpdater) {   // same instance the kit would build for owner/repo, built here so install-on-quit can be switched off
+    const eu = require('electron-updater');
+    au = new eu.NsisUpdater({ provider: 'github', owner: config.OWNER, repo: config.REPO });
+  }
   createFileLogger(logFile).info('PC Manager', opts.version || '?', 'started; channel', state.channel);
   const kit = (opts.createUpdater || createUpdater)({
     owner: config.OWNER, repo: config.REPO, beta: state.beta, logFile, intervalMs: config.DAILY_MS, autoUpdater: au,
   });
 
+  // Install only when the user presses "Install now" (kit.installNow) unless auto-install is allowed (config.js). The kit turns install-on-quit
+  // on at creation and on every un-pause, so both are overridden.
+  const allowAuto = config.autoInstall(env, feed);
+  if (au && !allowAuto) {
+    au.autoInstallOnAppQuit = false;
+    const sp = kit.setPaused;
+    kit.setPaused = (v) => { sp(v); au.autoInstallOnAppQuit = false; };
+  }
+  state.autoInstall = allowAuto;
   kit.on('checking', () => { state.checking = true; emit(); });
   kit.on('update-available', (i) => { state.available = (i && i.version) || true; emit(); });
   kit.on('up-to-date', () => { state.checking = false; state.lastCheck = new Date().toISOString(); state.error = null; emit(); });
@@ -54,9 +67,10 @@ function start(opts) {
   kit.on('error', (e) => { state.checking = false; state.error = String((e && e.message) || e).slice(0, 200); emit(); });
 
   const flag = gameMode.flagPath(opts.gameModeDir);
-  const applyPause = (on) => { state.paused = on; kit.setPaused(on); emit(); };
+  const applyPause = (on) => { state.paused = on; kit.setPaused(on); if (au && !allowAuto) au.autoInstallOnAppQuit = false; emit(); };
   const watcher = gameMode.watch(flag, applyPause, opts.pollMs || 15000);
   if (watcher.isOn()) { state.paused = true; kit.setPaused(true); }
+  if (au && !allowAuto) au.autoInstallOnAppQuit = false;
 
   // Beta opt-in follows the setting
   opts.settings.onChange(() => {

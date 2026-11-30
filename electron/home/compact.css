@@ -9,7 +9,7 @@
   color-scheme:light;
   --bg:#eef1fb; --sf:#ffffff; --sf2:#e1e6f7; --bd:#c9d1ee; --tx:#141a3a; --mu:#565f8a;
   --a:#4257b3;  --a2:#b3593a; --on:#ffffff;
-  --up:#16915a; --dn:#d5433a; --warn:#b3593a;
+  --up:#0e7a4b; --dn:#c0362d; --bd-strong:#8e99c9; --warn:#b3593a;
   --glow:5px; --r:10px; --br:8px; --pad:14px; --gap:12px;
   --font:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
 }
@@ -17,7 +17,7 @@
   color-scheme:dark;
   --bg:#181c3c; --sf:#20254b; --sf2:#292f5c; --bd:#363d70; --tx:#eceefb; --mu:#a5aace;
   --a:#86b4e8;  --a2:#e39a78; --on:#06182a;
-  --up:#4fd08a; --dn:#ff7b6e; --warn:#e39a78;
+  --up:#4fd08a; --dn:#ff7b6e; --bd-strong:#6c75b0; --warn:#e39a78;
   --glow:10px;
 }
 *{box-sizing:border-box}
@@ -119,3 +119,8 @@ details.panel[open]>summary::after{content:"\2212"}
   @keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--up) 55%,transparent)}70%,100%{box-shadow:0 0 0 8px transparent}}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* touch targets (UX review): buttons and links at least 32 px, primary actions 44 px */
+button,.btn,.btn2,.icon-btn,.pill,a.pill,.link,a{min-height:32px}
+.btn{min-height:44px}
+.link,.app a{display:inline-flex;align-items:center}

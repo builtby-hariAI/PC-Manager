@@ -40,7 +40,7 @@ test('start: checks on launch, daily interval, quiet defaults, stable channel', 
   const real = require('../../../vendor/hari-app-kit/updater/src').createUpdater;
   const c = updates.start({ settings: fakeSettings(), userData: dir, gameModeDir: dir, autoUpdater: au, env: {}, createUpdater: (o) => { opt = o; return real(o); } });
   assert.equal(opt.owner, 'builtby-hariAI'); assert.equal(opt.repo, 'PC-Manager'); assert.equal(opt.intervalMs, 86400000);
-  assert.equal(au.checks, 1); assert.equal(au.channel, 'latest'); assert.equal(au.autoDownload, true); assert.equal(au.autoInstallOnAppQuit, true);
+  assert.equal(au.checks, 1); assert.equal(au.channel, 'latest'); assert.equal(au.autoDownload, true); assert.equal(au.autoInstallOnAppQuit, false, 'no install on its own until signed manifests are verified');
   c.stop();
 });
 
@@ -55,7 +55,7 @@ test('Game Mode on: no check, no install-on-quit; off: the deferred check runs',
   await sleep(120);
   assert.equal(c.state().paused, false);
   assert.equal(au.checks, 1, 'deferred check ran after Game Mode ended');
-  assert.equal(au.autoInstallOnAppQuit, true);
+  assert.equal(au.autoInstallOnAppQuit, false, 'auto-install stays off after Game Mode ends (Beta: Install now only)');
   // and back on while running
   fs.writeFileSync(gameMode.flagPath(dir), 'x'); await sleep(120);
   assert.equal(au.autoInstallOnAppQuit, false);
@@ -92,4 +92,23 @@ test('logs: files older than 30 days are removed, newer logs and other files sta
   assert.equal(logs.cleanOldLogs(dir, { now }), 2);
   assert.deepEqual(fs.readdirSync(dir).sort(), ['edge.log', 'keep.json', 'updater.log']);
   assert.equal(logs.cleanOldLogs(path.join(dir, 'nope')), 0);
+});
+
+test('auto-install is off by default; only the loopback dev feed + PCM_DEV_AUTO_INSTALL can turn it on', () => {
+  const c = require('../config');
+  assert.equal(c.autoInstall({}, null), false);
+  assert.equal(c.autoInstall({ PCM_DEV: '1', PCM_DEV_AUTO_INSTALL: '1' }, null), false, 'needs the dev feed');
+  assert.equal(c.autoInstall({ PCM_DEV: '1', PCM_DEV_AUTO_INSTALL: '1' }, 'http://127.0.0.1:1/'), true);
+});
+
+test('Install now: refused while Game Mode is on, runs when ready', async () => {
+  const au = fakeAu(); au.installs = 0; au.quitAndInstall = () => { au.installs++; }; const dir = tmp();
+  const c = updates.start({ settings: fakeSettings(), userData: dir, gameModeDir: dir, autoUpdater: au, env: { PCM_NO_UPDATE_CHECK: '1' }, pollMs: 15 });
+  assert.equal(c.installNow(), false, 'nothing downloaded yet');
+  au.emit('update-downloaded', { version: '0.2.1' });
+  fs.writeFileSync(gameMode.flagPath(dir), 'x'); await sleep(120);
+  assert.equal(c.installNow(), false, 'paused in Game Mode');
+  fs.unlinkSync(gameMode.flagPath(dir)); await sleep(120);
+  assert.equal(c.installNow(), true); assert.equal(au.installs, 1);
+  c.stop();
 });

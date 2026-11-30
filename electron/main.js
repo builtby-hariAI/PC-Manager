@@ -46,6 +46,7 @@ if (process.env.PCM_USER_DATA) app.setPath('userData', path.resolve(process.env.
 
 if (!app.requestSingleInstanceLock()) { app.quit(); }
 
+const brandIcon = (n) => path.join(__dirname, '..', 'build', 'brand', `icon-${n}.png`);
 let win = null;
 let updater = null;
 let badge = null;
@@ -100,7 +101,7 @@ function syncVisibility() {
 let tray = null;
 function syncTray() {
   if (trayOn() && !tray) {
-    let img = nativeImage.createFromPath(path.join(platform.appDir(), 'icons', 'PCManager-gift-256.png'));
+    let img = nativeImage.createFromPath(brandIcon(32));   // colour tray icon (the *Template PNGs in build/brand are for the Mac menu bar)
     if (!img.isEmpty()) img = img.resize({ width: 16, height: 16 });
     tray = new Tray(img);
     tray.setToolTip('PC Manager');
@@ -115,7 +116,7 @@ function showWindow() {
 
 function createWindow() {
   win = new BrowserWindow({
-    ...(startFull() ? FULL : COMPACT), show: false, backgroundColor: '#181c3c', title: 'PC Manager', autoHideMenuBar: true,
+    ...(startFull() ? FULL : COMPACT), show: false, backgroundColor: '#181c3c', title: 'PC Manager', autoHideMenuBar: true, icon: brandIcon(256),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true,
@@ -166,7 +167,7 @@ function startServices() {
   if (settings.load().ui['ui.localApi'] !== false) localapi.start({ userData: app.getPath('userData'), version: app.getVersion() }).catch(() => {});   // no API, no problem: the app still works
   const n = notify.create({
     settings: () => settings.load(),
-    notify: ({ title, body, silent }) => { try { if (Notification.isSupported()) new Notification({ title, body, silent, icon: nativeImage.createFromPath(path.join(platform.appDir(), 'icons', 'PCManager-gift-256.png')) }).show(); } catch { /* no toast */ } },
+    notify: ({ title, body, silent }) => { try { if (Notification.isSupported()) new Notification({ title, body, silent, icon: nativeImage.createFromPath(brandIcon(256)) }).show(); } catch { /* no toast */ } },
     isGaming: () => !!(gamemode.engine() && gamemode.engine().isActive()),
     getReading: async () => {
       const visible = win && !win.isDestroyed() && win.isVisible();

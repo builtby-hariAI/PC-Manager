@@ -5,6 +5,9 @@
 const OWNER = 'builtby-hariAI';
 const REPO = 'PC-Manager';
 const DAILY_MS = 24 * 60 * 60 * 1000;
+// Security review (30 Nov 2026): until the kit's Ed25519-signed update manifests are verified here, NOTHING installs on its own.
+// Beta = download + an "Install now" button. Flip to true only when signature verification is wired in (then install-on-next-launch applies).
+const AUTO_INSTALL = false;
 const BETA_KEY = 'ui.updateBeta';          // settings.json -> ui["ui.updateBeta"] (default off = Stable channel)
 
 /**
@@ -22,4 +25,7 @@ function devFeedUrl(env = process.env) {
   } catch { return null; }
 }
 
-module.exports = { OWNER, REPO, DAILY_MS, BETA_KEY, devFeedUrl };
+/** Dev-only: PCM_DEV_AUTO_INSTALL=1 (with the loopback feed) turns install-on-quit back on, to test that path. */
+const autoInstall = (env = process.env, feed = null) => AUTO_INSTALL || (!!feed && env.PCM_DEV === '1' && env.PCM_DEV_AUTO_INSTALL === '1');
+
+module.exports = { OWNER, REPO, DAILY_MS, AUTO_INSTALL, BETA_KEY, devFeedUrl, autoInstall };

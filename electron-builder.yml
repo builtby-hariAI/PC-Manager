@@ -12,6 +12,11 @@ files:
   - "!**/test/**"
   - vendor/**/*
   - migrate/**/*
+  - fixes/**/*
+  - build/brand/icon-*.png
+  - "!fixes/test/**"
+asarUnpack:
+  - fixes/ps/**
   - package.json
 extraResources:
   - from: installer/payload
@@ -27,7 +32,7 @@ win:
     - { target: portable, arch: [x64] }
   # Developer Mode is off on this PC: electron-builder's rcedit/winCodeSign step extracts symlinks and fails without it.
   # Unsigned for v1 anyway, so skip editing/signing the exe (icon + version info stay the Electron defaults).
-  icon: installer/payload/StartHere/app/icons/PCManager-gift.ico
+  icon: build/brand/icon.ico   # new brand icon from hari-app-kit feat/brand (build/brand/SOURCE.txt)
   signAndEditExecutable: false
   artifactName: "PC-Manager-${version}-win-${arch}.${ext}"
 portable:

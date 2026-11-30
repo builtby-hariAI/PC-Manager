@@ -12,7 +12,7 @@
   color-scheme:light;
   --bg:#eef1fb; --sf:#ffffff; --sf2:#e1e6f7; --bd:#c9d1ee; --tx:#141a3a; --mu:#565f8a;
   --a:#4257b3;  --a2:#b3593a; --on:#ffffff;
-  --up:#16915a; --dn:#d5433a;
+  --up:#0e7a4b; --dn:#c0362d; --bd-strong:#8e99c9;
   --glow:5px; --r:10px; --br:8px; --pad:14px; --gap:12px;
   --font:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
 }
@@ -20,7 +20,7 @@
   color-scheme:dark;
   --bg:#181c3c; --sf:#20254b; --sf2:#292f5c; --bd:#363d70; --tx:#eceefb; --mu:#a5aace;
   --a:#86b4e8;  --a2:#e39a78; --on:#06182a;
-  --up:#4fd08a; --dn:#ff7b6e;
+  --up:#4fd08a; --dn:#ff7b6e; --bd-strong:#6c75b0;
   --glow:10px;
 }
 
@@ -68,3 +68,10 @@ table,.hgc{background-image:
   background-size:26px 26px;background-position:-1px -1px}
 th{background:var(--sf2)}
 td,th{border-color:var(--bd)}
+
+/* ===== 4. Touch targets (UX review): every button and link at least 32 px tall, primary ones 44 px ===== */
+button,.btn,.btn2,.icon-btn,.pill,a.pill,.chip,.link,[role="button"],select,input[type="checkbox"]+span{min-height:32px}
+button.primary,.btn.primary{min-height:44px}
+.icon-btn{min-width:32px}
+.link{display:inline-flex;align-items:center;padding:6px 4px}
+.side a,nav a,footer a{display:inline-flex;align-items:center;min-height:32px}

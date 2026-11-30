@@ -27,9 +27,9 @@ function SrvText { if (Test-Path $srvLog) { Get-Content $srvLog -Raw } else { ''
 function Wait-Until([scriptblock]$cond, [int]$sec) { $end = (Get-Date).AddSeconds($sec); while ((Get-Date) -lt $end) { if (& $cond) { return $true }; Start-Sleep -Milliseconds 500 }; $false }
 
 function Start-App {
-  $env:PCM_DEV = '1'; $env:PCM_DEV_UPDATE_URL = "http://127.0.0.1:$Port/"; $env:PCM_DEV_FAKE_INSTALL = '1'
+  $env:PCM_DEV_AUTO_INSTALL = '1'; $env:PCM_DEV = '1'; $env:PCM_DEV_UPDATE_URL = "http://127.0.0.1:$Port/"; $env:PCM_DEV_FAKE_INSTALL = '1'
   $env:PCM_USER_DATA = $ud; $env:PCM_SKIP_FIRSTRUN = '1'; $env:LOCALAPPDATA = $lad   # own updater cache, own data: the real PC is untouched
-  try { Start-Process $exe -PassThru } finally { Remove-Item Env:PCM_DEV, Env:PCM_DEV_UPDATE_URL, Env:PCM_DEV_FAKE_INSTALL, Env:PCM_USER_DATA, Env:PCM_SKIP_FIRSTRUN -ErrorAction SilentlyContinue; $env:LOCALAPPDATA = $script:realLad }
+  try { Start-Process $exe -PassThru } finally { Remove-Item Env:PCM_DEV_AUTO_INSTALL, Env:PCM_DEV, Env:PCM_DEV_UPDATE_URL, Env:PCM_DEV_FAKE_INSTALL, Env:PCM_USER_DATA, Env:PCM_SKIP_FIRSTRUN -ErrorAction SilentlyContinue; $env:LOCALAPPDATA = $script:realLad }
 }
 $script:realLad = $env:LOCALAPPDATA
 function Quit-App($p) {   # a normal user close: closing the window quits the app, which is when electron-updater would install

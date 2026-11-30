@@ -18,6 +18,7 @@
         "windows"
       ],
       "triggers": [
+        "startup",
         "startup-apps",
         "boot-time"
       ],
@@ -60,6 +61,9 @@
         "windows"
       ],
       "triggers": [
+        "ev-appcrash",
+        "ev-kernelpower",
+        "ev-whea",
         "system-integrity",
         "crashes"
       ],
@@ -102,6 +106,7 @@
         "windows"
       ],
       "triggers": [
+        "reboot",
         "update-stuck",
         "update-failed"
       ],
@@ -123,6 +128,7 @@
         "windows"
       ],
       "triggers": [
+        "internet",
         "dns",
         "internet-slow"
       ],
@@ -144,8 +150,12 @@
         "windows"
       ],
       "triggers": [
-        "disk-low",
-        "temp-large"
+        "disk-c",
+        "disk-d",
+        "disk-e",
+        "disk-f",
+        "temp-large",
+        "disk-low"
       ],
       "script": "temp-cleanup-recycle.ps1"
     },
@@ -166,6 +176,7 @@
         "windows"
       ],
       "triggers": [
+        "powerplan",
         "power-plan"
       ],
       "script": "power-plan-high.ps1"
@@ -251,6 +262,8 @@
         "windows"
       ],
       "triggers": [
+        "svc-ollama",
+        "disk-c",
         "ollama-disk",
         "disk-low"
       ],

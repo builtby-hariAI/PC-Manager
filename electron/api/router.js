@@ -27,6 +27,9 @@ const bench = require('./bench');
 const crashlog = require('./crashlog');
 const help = require('./help');
 const setupbyhari = require('./setupbyhari');
+const fs = require('fs');
+const path = require('path');
+const { createRunner } = require('../../fixes/runner');
 
 const VERSION = require('../../package.json').version;
 
@@ -39,6 +42,19 @@ const ACTION_IDS = ['game-mode', 'game-mode-engage', 'stop-ai', 'start-ai-chat',
   'open-reliability', 'open-eventviewer', 'open-devmgr', 'open-storage', 'open-update', 'open-display', 'open-sound', 'open-background', 'open-diskcleanup', 'test-internet', 'benchmark',
   'widget-on', 'widget-off', 'repair', 'rename-app', 'rename-shortcut', 'set-icon', 'fan-profile', 'launch-game', 'open-clip', 'reveal-clip', 'pair-phone', 'forget-phones', 'game-mode-restore'];
 
+// Fix catalog (fixes/): requests carry fix ids only. Preview is -WhatIf; run asks for ONE admin prompt for all admin fixes. Triggers in fixes/catalog.json
+// are the real health-check ids (startup, powerplan, internet, reboot, disk-<letter>, ev-*, ...).
+let fixRunner = null;
+const fixes = () => {
+  if (fixRunner) return fixRunner;
+  const ud = platform.userData();
+  fixRunner = createRunner({
+    scriptDir: path.join(__dirname, '..', '..', 'fixes', 'ps').replace('app.asar' + path.sep, 'app.asar.unpacked' + path.sep),   // PowerShell needs real files
+    backupRoot: path.join(ud, 'fix-backups'), logFile: path.join(ud, 'logs', 'actions.log'),
+    detect: async (n) => n === 'hariai-installed' && fs.existsSync(path.join(platform.devDir(), 'AI')),
+  });
+  return fixRunner;
+};
 const ID_RE = /^[a-z0-9-]{1,40}$/;
 const noEngine = () => ({ ok: false, message: 'Game Mode is not ready yet.', code: 503 });
 const gm = () => gamemode.engine();
@@ -85,6 +101,7 @@ async function handle(method, ep, query, body) {
       case 'home': return stats.stats({ gameMode: gm() ? gm().status() : { ok: true, active: false } });
       case 'gamemode': return gm() ? gm().status() : noEngine();
       case 'ready': return ready.ready();
+      case 'fixes': return { ok: true, fixes: await fixes().list({ triggers: String(query.get('triggers') || '').split(',').filter(Boolean) }) };
       case 'icons': return icons.icons();
       case 'clips': return clips.list();
       case 'netstats': return netstats.netstats();
@@ -123,6 +140,9 @@ async function handle(method, ep, query, body) {
         return gm().set(body.active, { browsers: body.browsers, remember: !!body.remember, dryRun: !!body.dryRun });
       }
       case 'ready/fix': return ready.fix(body && body.id);
+      case 'fixes/preview': return fixes().preview(Array.isArray(body && body.ids) ? body.ids : []);
+      case 'fixes/run': return fixes().run(Array.isArray(body && body.ids) ? body.ids : [], (body && body.params) || {});
+      case 'fixes/undo': return fixes().undo(body && body.runId, Array.isArray(body && body.ids) ? body.ids : undefined);
       case 'help/ask': return help.ask(body, { stats: await stats.stats().catch(() => null), health: healthCached() });
       case 'setupbyhari/unlock': return setupbyhari.unlock(body);
       case 'report': {

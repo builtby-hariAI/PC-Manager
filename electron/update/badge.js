@@ -11,9 +11,9 @@ const SCRIPT = `(function(){
   b.style.cssText="position:fixed;left:14px;bottom:14px;z-index:9000;padding:8px 12px;border-radius:999px;background:var(--sf,#20254b);color:var(--tx,#eceefb);border:1px solid var(--a,#86b4e8);font:500 12px var(--font,system-ui);box-shadow:0 0 var(--glow,10px) color-mix(in srgb,var(--a,#86b4e8) 40%,transparent)";
   document.body.appendChild(b);
   function paint(){
-    b.hidden=!st.ready; if(st.ready) b.textContent="Update ready \\u00b7 v"+st.ready+" \\u00b7 installs next time you open PC Manager"+(st.paused?" (not during Game Mode)":"");
+    b.hidden=!st.ready; if(st.ready){ b.textContent="Update ready \u00b7 v"+st.ready+" \u00b7 "; var ib=document.createElement("button"); ib.textContent=st.paused?"Install after Game Mode":"Install now"; ib.disabled=!!st.paused; ib.style.cssText="margin-left:4px;min-height:32px;padding:4px 12px;border-radius:999px;border:0;background:var(--a,#86b4e8);color:var(--on,#06182a);font:600 12px var(--font,system-ui);cursor:pointer"; ib.onclick=function(){ U.installNow(); }; b.appendChild(ib); }
     var c=document.getElementById("pcm-upd-card"); if(!c) return;
-    c.querySelector("[data-s]").textContent=st.ready?("Update "+st.ready+" is ready. It installs next time you open PC Manager."):st.paused?"Paused while Game Mode is on.":st.checking?"Checking...":st.error?"Could not check just now. It will try again later.":"You are up to date. PC Manager checks daily.";
+    c.querySelector("[data-s]").textContent=st.ready?("Update "+st.ready+" is ready. Use Install now when you are ready."):st.paused?"Paused while Game Mode is on.":st.checking?"Checking...":st.error?"Could not check just now. It will try again later.":"You are up to date. PC Manager checks daily.";
     c.querySelector("input").checked=!!st.beta;
   }
   function card(){ var s=document.getElementById("settings"); if(!s||document.getElementById("pcm-upd-card")) return;
