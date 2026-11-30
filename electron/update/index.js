@@ -52,7 +52,7 @@ function start(opts) {
   }
   const kit = (opts.createUpdater || createUpdater)({
     owner: config.OWNER, repo: config.REPO, beta: state.beta, logFile, intervalMs: config.DAILY_MS, autoUpdater: au,
-    publicKey, currentVersion: opts.version, insecureAllowUnsigned: !!feed && !publicKey,   // unsigned ONLY for the loopback dev feed
+    publicKey, currentVersion: opts.version, insecureAllowUnsigned: !!feed,   // unsigned ONLY for the loopback dev feed (PCM_DEV=1 + http://127.0.0.1): the fake-release test; a real install never has a feed
   });
 
   // Install only when the user presses "Install now" (kit.installNow) unless auto-install is allowed (config.js). The kit turns install-on-quit
