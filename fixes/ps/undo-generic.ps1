@@ -33,6 +33,7 @@ foreach ($f in Get-ChildItem $BackupDir -Filter *.reg -ErrorAction SilentlyConti
         if ($LASTEXITCODE -ne 0) { Write-Host "FAILED reg import $($f.Name)"; $failed++ } else { Write-Host "RESTORED $($f.Name)" }
     }
 }
+foreach ($f in Get-ChildItem $BackupDir -Filter *.absent.txt -ErrorAction SilentlyContinue) { Write-Host "NOTE: $($f.BaseName) did not exist before; the values this fix created were removed (an empty key may remain)." }
 $plan = Join-Path $BackupDir 'plan.txt'
 if (Test-Path $plan) {
     $g = (Get-Content $plan -Raw).Trim()

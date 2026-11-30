@@ -27,13 +27,13 @@
     {
       "id": "search-index-rebuild",
       "title": "Rebuild the Windows search index",
-      "what": "Stops Windows Search, clears its index files and restarts it. Search is slow for a while as it re-scans.",
-      "why": "Fixes search that finds nothing, finds old files, or uses a lot of disk.",
+      "what": "Stops Windows Search, moves its index folder aside (renamed to Windows.old-date, not deleted) and restarts it. Search is slow for a while as Windows builds a new index.",
+      "why": "Fixes search that finds nothing or shows old results.",
       "admin": true,
-      "reversible": false,
+      "reversible": true,
       "undo": {
-        "type": "none",
-        "steps": "Nothing to undo; the index rebuilds itself."
+        "type": "manual",
+        "steps": "Stop WSearch, delete the new Windows folder under ProgramData\\Microsoft\\Search\\Data\\Applications, rename the Windows.old-date folder back to Windows, then start WSearch. Once search works, the .old folder can be deleted to free space."
       },
       "risk": "low",
       "platforms": [
@@ -49,7 +49,7 @@
       "id": "sfc-scan",
       "title": "Check and repair Windows system files",
       "what": "Runs the built-in System File Checker (sfc /scannow). Can take 10-20 minutes.",
-      "why": "Repairs damaged Windows files behind crashes and odd errors.",
+      "why": "Repairs damaged Windows system files that can cause crashes and odd errors.",
       "admin": true,
       "reversible": false,
       "undo": {
@@ -72,8 +72,8 @@
     {
       "id": "dism-restorehealth",
       "title": "Repair the Windows component store",
-      "what": "Runs DISM /RestoreHealth, which downloads good copies of damaged Windows components. Needs internet. Run before the file check if it cannot fix things.",
-      "why": "Fixes the source Windows uses to repair itself.",
+      "what": "Runs Windows' DISM repair, which downloads good copies of damaged Windows parts. Needs internet. Run it before the file check if that cannot fix things.",
+      "why": "Repairs the store of good Windows files that the system file check uses.",
       "admin": true,
       "reversible": false,
       "undo": {
@@ -137,8 +137,8 @@
     {
       "id": "temp-cleanup-recycle",
       "title": "Clean old temp files (to Recycle Bin)",
-      "what": "Moves temp files older than 7 days from your user temp folder to the Recycle Bin. Files in use are skipped. Nothing is permanently deleted.",
-      "why": "Frees disk space with an easy way back.",
+      "what": "Moves temp files older than 7 days from your user temp folder to the Recycle Bin. Files in use are skipped. This fix never deletes anything permanently.",
+      "why": "Frees disk space once you empty the Recycle Bin, and keeps an easy way back until then.",
       "admin": false,
       "reversible": true,
       "undo": {
@@ -162,8 +162,8 @@
     {
       "id": "power-plan-high",
       "title": "Switch to the High performance power plan",
-      "what": "Makes Windows use the High performance plan. The current plan is saved first.",
-      "why": "Stops the PC from slowing itself down on a desktop.",
+      "what": "Switches Windows to the High performance power plan, which uses more power. The current plan is saved first.",
+      "why": "Stops Windows from slowing the processor to save power, which can make a desktop feel slower.",
       "admin": false,
       "reversible": true,
       "undo": {
@@ -184,8 +184,8 @@
     {
       "id": "game-bar-capture-off",
       "title": "Turn off Game Bar background capture",
-      "what": "Disables Game Bar recording in the background (current user only).",
-      "why": "Background capture costs frame rate and disk space.",
+      "what": "Turns off Game Bar background recording for the current user. The Game Bar overlay itself still works.",
+      "why": "Background recording can lower frame rate and use disk space.",
       "admin": false,
       "reversible": true,
       "undo": {
@@ -207,13 +207,13 @@
       "id": "bing-search-off",
       "title": "Turn off web results in Start search",
       "what": "Stops Start menu search from sending what you type to Bing (current user only).",
-      "why": "Faster, more private search.",
+      "why": "Fewer web results in Start search, and less of what you type is sent online.",
       "admin": false,
       "reversible": true,
       "undo": {
         "type": "script",
         "script": "undo-generic.ps1",
-        "steps": "Run Undo, or set BingSearchEnabled back to 1 in HKCUSoftwareMicrosoftWindowsCurrentVersionSearch."
+        "steps": "Run Undo, or set BingSearchEnabled back to 1 in HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Search."
       },
       "risk": "low",
       "platforms": [
@@ -228,14 +228,14 @@
     {
       "id": "delivery-optimization-lan",
       "title": "Keep update sharing on your own network",
-      "what": "Sets Delivery Optimization to LAN-only so your PC does not upload updates to strangers on the internet.",
+      "what": "Sets Delivery Optimization to LAN-only, so your PC shares Windows Update files only with devices on your own network, not with strangers on the internet. Settings shows this as managed by your organization.",
       "why": "Saves upload bandwidth.",
       "admin": true,
       "reversible": true,
       "undo": {
         "type": "script",
         "script": "undo-generic.ps1",
-        "steps": "Run Undo, or delete DODownloadMode under HKLMSOFTWAREPoliciesMicrosoftWindowsDeliveryOptimization."
+        "steps": "Run Undo, or delete the DODownloadMode value under HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows\\DeliveryOptimization."
       },
       "risk": "low",
       "platforms": [
@@ -249,13 +249,13 @@
     {
       "id": "ollama-folder-fix",
       "title": "Move Ollama models to the chosen folder",
-      "what": "Changes the Ollama model folder using the Hari-Toolkit script. Backs up Ollama settings first and refuses if Ollama is running. Only shown when HariAI is installed.",
+      "what": "Moves the folder where Ollama keeps its AI models to the one you choose. Backs up Ollama settings first and refuses to run while Ollama is open. Only shown when HariAI is installed.",
       "why": "Keeps large AI models off a nearly full system drive.",
       "admin": false,
       "reversible": true,
       "undo": {
         "type": "manual",
-        "steps": "Stop Ollama and copy the saved db.sqlite backup from the backup folder over Ollama's db.sqlite."
+        "steps": "Stop Ollama, then copy the backup db.sqlite file from the reg-backups folder inside the fix backup folder over Ollama's db.sqlite."
       },
       "risk": "medium",
       "platforms": [
@@ -277,7 +277,7 @@
     {
       "id": "flush-dns-mac",
       "title": "Clear the DNS cache (Mac)",
-      "what": "dscacheutil -flushcache and restart mDNSResponder.",
+      "what": "Clears the saved website-name lookups on a Mac and restarts the service that answers them.",
       "why": "Fixes sites that will not load while the internet works.",
       "admin": true,
       "reversible": false,
@@ -300,7 +300,7 @@
     {
       "id": "spotlight-reindex-mac",
       "title": "Rebuild the Spotlight index (Mac)",
-      "what": "mdutil -E / to erase and rebuild the index.",
+      "what": "Erases the Spotlight search index on the startup disk so macOS rebuilds it. Search results may be incomplete while it rebuilds.",
       "why": "Fixes Spotlight that finds nothing.",
       "admin": true,
       "reversible": false,
@@ -322,8 +322,8 @@
     {
       "id": "temp-cleanup-mac",
       "title": "Clean old cache files to the Trash (Mac)",
-      "what": "Moves old files in ~/Library/Caches to the Trash.",
-      "why": "Frees disk space with an easy way back.",
+      "what": "Moves old cache files from your Library > Caches folder to the Trash.",
+      "why": "Frees disk space once you empty the Trash, with an easy way back until then.",
       "admin": false,
       "reversible": true,
       "undo": {
