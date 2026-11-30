@@ -113,7 +113,7 @@ async function systemStatus() {
   let cpu, r, gpu = null, source;
   if (live) {
     cpu = { loadPct: live.cpu && live.cpu.load != null ? Math.round(live.cpu.load) : cpuLoad(), tempC: live.cpu && live.cpu.packageTemp > 0 ? Math.round(live.cpu.packageTemp) : null };
-    r = { usedGB: round1(live.ram.usedGB), totalGB: round1(live.ram.totalGB) };
+    r = live.ram && Number.isFinite(Number(live.ram.usedGB)) && Number.isFinite(Number(live.ram.totalGB)) ? { usedGB: round1(live.ram.usedGB), totalGB: round1(live.ram.totalGB) } : ram();   // a live.json without RAM readings falls back, never NaN
     if (live.gpu && live.gpu.name) {
       const g = live.gpu, rnd = (x) => (x != null ? Math.round(x) : null);
       gpu = { name: g.name, tempC: rnd(g.temp), utilPct: rnd(g.load), vramUsedMB: rnd(g.vramUsedMB), vramTotalMB: rnd(g.vramTotalMB) };

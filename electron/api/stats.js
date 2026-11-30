@@ -6,6 +6,8 @@ const platform = require('../platform');
 
 const num = (v) => { if (v == null || v === '') return null; const n = Number(v); return Number.isFinite(n) ? n : null; };
 const rnd = (v) => { const n = num(v); return n == null ? null : Math.round(n); };
+// power draw: a missing sensor (null, absent, 0 or negative = "not read", as the collector writes it) stays null; it is never turned into 0 or NaN
+const watts = (v) => { const n = num(v); return n == null || n <= 0 ? null : Math.round(n * 10) / 10; };
 const r1 = (v) => { const n = num(v); return n == null ? null : Math.round(n * 10) / 10; };
 
 // pure: sensors = readSensors() result, status = systemStatus() result (either may be null)
@@ -23,6 +25,7 @@ function build(sensors, status, extra = {}) {
     cpu: { name: (s.cpu && s.cpu.name) || null, loadPct: rnd(s.cpu && s.cpu.load != null ? s.cpu.load : st.cpu && st.cpu.loadPct), tempC: rnd(s.cpu && s.cpu.packageTemp > 0 ? s.cpu.packageTemp : st.cpu && st.cpu.tempC) },
     gpu: gpu ? { name: gpu.name || null, loadPct: rnd(gpu.load), tempC: rnd(gpu.temp), vramUsedMB: rnd(gpu.vramUsedMB), vramTotalMB: rnd(gpu.vramTotalMB) } : (st.gpu ? { name: st.gpu.name, loadPct: rnd(st.gpu.utilPct), tempC: rnd(st.gpu.tempC), vramUsedMB: rnd(st.gpu.vramUsedMB), vramTotalMB: rnd(st.gpu.vramTotalMB) } : null),
     ram: { usedGB: ramUsed, totalGB: ramTotal, pct: ramTotal ? Math.round(100 * ramUsed / ramTotal) : null },
+    power: { cpuW: watts(s.cpu && (s.cpu.power != null ? s.cpu.power : s.cpu.powerW)), gpuW: watts(gpu && (gpu.power != null ? gpu.power : gpu.powerW)), dramW: watts(s.ram && (s.ram.power != null ? s.ram.power : s.ram.powerW)) },
     fans: fans.slice(0, 6),
     drives: (st.drives || []).map((d) => ({ letter: d.letter, freeGB: r1(d.freeGB), totalGB: r1(d.totalGB) })),
     ageSec: rnd(s.ageSec),
@@ -35,4 +38,4 @@ async function stats(extra) {
   return build(sensors, status, extra);
 }
 
-module.exports = { build, stats };
+module.exports = { build, stats, watts };

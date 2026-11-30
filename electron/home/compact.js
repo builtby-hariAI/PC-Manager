@@ -30,19 +30,19 @@
   // ---- live tiles
   function paint(h) {
     var cpu = h.cpu || {}, gpu = h.gpu || {}, ram = h.ram || {};
-    setText('cpu-n', n(cpu.loadPct) ? cpu.loadPct + '%' : '--');
+    setText('cpu-n', n(cpu.loadPct) ? cpu.loadPct + '%' : '\u2014');
     setText('cpu-s', cpu.name ? cpu.name.replace(/\(R\)|\(TM\)|CPU|Processor/g, '').replace(/\s+/g, ' ').trim().slice(0, 34) : ' ');
-    setText('gpu-n', n(gpu.loadPct) ? gpu.loadPct + '%' : '--');
+    setText('gpu-n', n(gpu.loadPct) ? gpu.loadPct + '%' : '\u2014');
     setText('gpu-s', gpu.name ? (gpu.name.replace('NVIDIA GeForce ', '').slice(0, 24) + (n(gpu.vramUsedMB) && n(gpu.vramTotalMB) ? ' · ' + (gpu.vramUsedMB / 1024).toFixed(1) + '/' + (gpu.vramTotalMB / 1024).toFixed(0) + ' GB' : '')) : 'No graphics reading');
-    setText('ram-n', n(ram.usedGB) ? ram.usedGB.toFixed(1) + ' GB' : '--');
+    setText('ram-n', n(ram.usedGB) ? ram.usedGB.toFixed(1) + ' GB' : '\u2014');
     setText('ram-s', n(ram.totalGB) ? 'of ' + ram.totalGB.toFixed(0) + ' GB · ' + (ram.pct || 0) + '%' : ' ');
     var b = $('ram-b'); if (b) b.style.width = (ram.pct || 0) + '%';
     var hot = Math.max(n(cpu.tempC) ? cpu.tempC : 0, n(gpu.tempC) ? gpu.tempC : 0);
     var a = S.settings.alerts || {}, ct = a.cpuTempC || 86, gt = a.gpuTempC || 84;
-    setText('temp-n', hot ? hot + ' °C' : '--');
+    setText('temp-n', hot ? hot + ' °C' : '\u2014');
     var t = $('temp-n'); if (t) t.className = 'num ' + (hot ? (cpu.tempC >= ct || gpu.tempC >= gt ? 'dn' : (cpu.tempC >= ct - 8 || gpu.tempC >= gt - 8 ? 'wn' : 'up')) : '');
-    setText('temp-s', 'CPU ' + (n(cpu.tempC) ? cpu.tempC + ' °C' : 'n/a'));
-    setText('temp-s2', 'GPU ' + (n(gpu.tempC) ? gpu.tempC + ' °C' : 'n/a'));
+    setText('temp-s', 'CPU ' + (n(cpu.tempC) ? cpu.tempC + ' °C' : 'Unknown'));
+    setText('temp-s2', 'GPU ' + (n(gpu.tempC) ? gpu.tempC + ' °C' : 'Unknown'));
     var f = $('fans');
     if (f) {
       var list = h.fans || [];

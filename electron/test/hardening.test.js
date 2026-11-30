@@ -163,3 +163,25 @@ test('Game Mode extras: the first saved pause values are kept and an expired pau
   assert.match(t, /\$after = Get-State; if \(\$after -and \$after\.updates\)/, 'state written by the elevated child is merged, not overwritten');
   assert.match(t, /-gt \(Get-Date\)\.ToUniversalTime\(\)/, 'an expired pause is not a pause');
 });
+
+// ---- null sensors: shown as an em dash / "Unknown", never 0 or NaN ----
+test('null sensors: a sample with null power and missing readings stays null (no 0, no NaN) end to end', () => {
+  const stats = require('../api/stats');
+  const sample = { cpu: { name: 'CPU', load: 12, packageTemp: null, power: null }, ram: { usedGB: 8, totalGB: 16, power: null }, gpu: { name: 'GPU', temp: null, load: null, power: null, vramUsedMB: null, vramTotalMB: null }, available: true };
+  const r = stats.build(sample, null);
+  assert.deepEqual(r.power, { cpuW: null, gpuW: null, dramW: null });
+  assert.equal(r.cpu.tempC, null); assert.equal(r.gpu.tempC, null); assert.equal(r.gpu.loadPct, null);
+  const walk = (o) => { for (const v of Object.values(o || {})) { if (v && typeof v === 'object') walk(v); else assert.ok(!(typeof v === 'number' && Number.isNaN(v)), 'NaN in the stats'); } };
+  walk(r); assert.equal(JSON.stringify(r).includes('null'), true);
+  assert.equal(stats.watts(0), null); assert.equal(stats.watts(-1), null); assert.equal(stats.watts('x'), null); assert.equal(stats.watts(undefined), null); assert.equal(stats.watts(42.46), 42.5);
+  const none = stats.build({ cpu: {}, ram: {}, available: true }, { cpu: {}, ram: {} });
+  assert.equal(none.ram.usedGB, null); assert.equal(none.ram.pct, null); assert.deepEqual(none.power, { cpuW: null, gpuW: null, dramW: null });
+});
+
+test('null sensors: the compact home shows an em dash or "Unknown" for missing values, never "--", 0 or "n/a"', () => {
+  const js = fs.readFileSync(path.join(__dirname, '..', 'home', 'compact.js'), 'utf8');
+  const html = fs.readFileSync(path.join(__dirname, '..', 'home', 'compact.html'), 'utf8');
+  assert.ok(!js.includes("'--'") && !js.includes("'n/a'"));
+  assert.ok((js.includes(String.fromCharCode(92) + 'u2014') || js.includes('—')) && js.includes("'Unknown'"));
+  assert.ok(!/id="(cpu|gpu|ram|temp)-n">--</.test(html));
+});
