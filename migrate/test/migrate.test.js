@@ -1,0 +1,200 @@
+// Built by Hari - MIT License
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const m = require('..');
+const { executeCommand } = require('../retire');
+
+const put = (root, rel, body = 'x') => { const p = path.join(root, rel); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, body); return p; };
+
+/** Fake old install in a tmp tree (fake data only). */
+function makeTree() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'migrate-'));
+  const home = path.join(root, 'home'), pf = path.join(root, 'ProgramFiles'), dev = path.join(home, 'Developer');
+  put(pf, 'HarisGift/telemetry/collector.ps1', 'code');
+  put(pf, 'PCManager/telemetry/collector.ps1', 'code');
+  put(dev, 'Start Here/app/settings.json', '{"theme":"dark"}');
+  put(dev, 'Start Here/app/server.ps1', 'code');
+  put(dev, 'Start Here/app/telemetry/settings.json', '{}');
+  put(dev, 'Start Here/app/telemetry/sessions.json', '[1]');
+  put(dev, 'Start Here/app/telemetry/history/2026-11.json', '{}');
+  put(dev, 'Start Here/app/telemetry/collector.ps1', 'code');
+  put(dev, 'Start Here/app/phone/setup-result.json', '{"ok":1}');
+  put(dev, 'Start Here/app/phone/phone-server.ps1', 'code');
+  put(dev, 'Game Mode/GameMode.ps1', 'code');
+  put(dev, 'AI/AILife/Vault/memory.md', 'remember');
+  put(dev, 'AI/AILife/Vault/01 Notes/a.md', 'note');
+  put(dev, 'AI/AILife/Life-Importers/state/progress.json', '{}');
+  put(dev, 'AI/AILife/Life-Importers/state/.gitkeep', '');
+  put(dev, 'AI/AILife/Life-Importers/run_importers.py', 'code');
+  put(dev, 'AI/AILife/Voice/voice-settings.json', '{"voice":"x"}');
+  put(dev, 'AI/AILife/Voice/voice_service.py', 'code');
+  put(home, 'Desktop/Hari\'s Gift.lnk', 'lnk');
+  put(home, 'Desktop/Game Mode.lnk', 'lnk');
+  put(home, 'Desktop/Unrelated.lnk', 'lnk');
+  put(home, 'Downloads/harisGift-settings-backup.json', '{"harisGift.nick":"a"}');
+  put(root, 'StartMenu/Hari\'s Gift/Hari\'s Gift.lnk', 'lnk');
+  return { root, home, pf, dev, desktop: path.join(home, 'Desktop'), downloads: path.join(home, 'Downloads'), startMenuPrograms: path.join(root, 'StartMenu') };
+}
+
+/** Fake schtasks: in-memory task list, records every call. */
+function fakeSchtasks(names) {
+  const tasks = new Set(names);
+  const calls = [];
+  const run = async (args) => {
+    calls.push(args.slice());
+    const [op] = args;
+    const tn = args[args.indexOf('/TN') + 1];
+    if (op === '/Query' && args.includes('/XML')) return tasks.has(tn) ? { code: 0, stdout: `<Task>${tn}</Task>`, stderr: '' } : { code: 1, stdout: '', stderr: 'not found' };
+    if (op === '/Query') return { code: 0, stdout: [...tasks, 'MicrosoftEdgeUpdateTaskMachine', 'OneDrive Standalone'].map((t) => `"\\${t}","N/A","Ready"`).join('\r\n'), stderr: '' };
+    if (op === '/Delete') { if (!tasks.has(tn)) return { code: 1, stdout: '', stderr: 'nope' }; tasks.delete(tn); return { code: 0, stdout: '', stderr: '' }; }
+    return { code: 1, stdout: '', stderr: 'unsupported' };
+  };
+  return { run, calls, tasks };
+}
+const envFor = (t, fk, extra = {}) => ({ userHome: t.home, desktop: t.desktop, downloads: t.downloads, startMenuPrograms: t.startMenuPrograms, programFiles: t.pf, schtasks: fk.run, ...extra });
+const TASKS = ['HarisGift-Sensors', 'HarisGift-Helper', 'PCManager-Sensors', 'HariAI-Weekly'];
+
+test('detect finds everything and ignores unrelated tasks/shortcuts', async () => {
+  const t = makeTree(); const fk = fakeSchtasks(TASKS);
+  const det = await m.detect(envFor(t, fk, { localStorageDump: { 'harisGift.nick': 'a', 'other.key': 'b' } }));
+  assert.equal(det.found, true);
+  assert.deepEqual(det.tasks.sort(), [...TASKS].sort());
+  assert.equal(det.programFiles.length, 2);
+  assert.equal(det.startHere.length, 1);
+  assert.equal(det.gameMode.length, 1);
+  assert.equal(det.shortcuts.length, 2);
+  assert.ok(!det.shortcuts.some((s) => s.includes('Unrelated')));
+  assert.equal(det.startMenu.length, 1);
+  assert.equal(det.vault.length, 1);
+  assert.equal(det.importers[0].fileList.join(), 'progress.json');
+  assert.equal(det.voice[0].fileList.join(), 'voice-settings.json');
+  assert.equal(det.phone[0].fileList.join(), 'setup-result.json');
+  assert.ok(det.telemetry[0].fileList.every((f) => !f.endsWith('.ps1')));
+  assert.equal(det.telemetry[0].files, 3);
+  assert.equal(det.localStorage.keys, 1);
+  assert.ok(det.settings.some((s) => s.kind === 'exportedSettings'));
+  assert.ok(det.settings.some((s) => s.kind === 'appSettings'));
+});
+
+test('detect on a clean PC finds nothing; describe says so', async () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'migrate-'));
+  const fk = fakeSchtasks([]);
+  const det = await m.detect({ userHome: root, desktop: path.join(root, 'd'), programFiles: path.join(root, 'pf'), schtasks: fk.run });
+  assert.equal(det.found, false);
+  assert.equal(m.describe(det).found, false);
+});
+
+test('describe gives the confirmation text', async () => {
+  const t = makeTree(); const det = await m.detect(envFor(t, fakeSchtasks(TASKS)));
+  const v = m.describe(det);
+  assert.match(v.text, /We found Hari's Gift\./);
+  assert.match(v.text, /keep your settings/);
+  assert.match(v.text, /notes and memory/);
+  assert.match(v.text, /remove the old app/);
+  assert.equal(v.needsAdmin, true);
+});
+
+test('importData copies, verifies, never touches the source, never overwrites', async () => {
+  const t = makeTree(); const det = await m.detect(envFor(t, fakeSchtasks(TASKS), { localStorageDump: { 'harisGift.nick': 'a' } }));
+  const dataDir = path.join(t.root, 'newdata');
+  put(dataDir, 'vault/memory.md', 'DIFFERENT'); // pre-existing file must survive
+  const before = fs.readFileSync(path.join(t.dev, 'AI/AILife/Vault/memory.md'), 'utf8');
+  const r = await m.importData(det, { dataDir });
+  assert.equal(r.verified, true, r.errors.join());
+  assert.equal(fs.readFileSync(path.join(dataDir, 'vault/memory.md'), 'utf8'), 'DIFFERENT');
+  assert.equal(fs.readFileSync(path.join(dataDir, 'vault/memory.md.legacy'), 'utf8'), 'remember');
+  assert.equal(r.conflicts.length, 1);
+  assert.ok(fs.existsSync(path.join(dataDir, 'vault/01 Notes/a.md')));
+  assert.ok(fs.existsSync(path.join(dataDir, 'importers/state/progress.json')));
+  assert.ok(fs.existsSync(path.join(dataDir, 'voice/voice-settings.json')));
+  assert.ok(fs.existsSync(path.join(dataDir, 'phone/setup-result.json')));
+  assert.ok(fs.existsSync(path.join(dataDir, 'history/telemetry/history/2026-11.json')));
+  assert.ok(fs.existsSync(path.join(dataDir, 'settings/legacy-app-settings.json')));
+  assert.ok(fs.existsSync(path.join(dataDir, 'settings/legacy-localstorage.json')));
+  assert.ok(!fs.existsSync(path.join(dataDir, 'phone/phone-server.ps1')));
+  assert.ok(fs.existsSync(r.manifestPath));
+  assert.equal(fs.readFileSync(path.join(t.dev, 'AI/AILife/Vault/memory.md'), 'utf8'), before);
+  // idempotent re-run
+  const r2 = await m.importData(det, { dataDir });
+  assert.equal(r2.verified, true); assert.equal(r2.copied, 0);
+});
+
+test('importData dry run writes nothing', async () => {
+  const t = makeTree(); const det = await m.detect(envFor(t, fakeSchtasks(TASKS)));
+  const dataDir = path.join(t.root, 'newdata');
+  const r = await m.importData(det, { dataDir, dryRun: true });
+  assert.ok(r.copied > 5);
+  assert.ok(!fs.existsSync(dataDir));
+});
+
+test('retire dry run (default) changes nothing and lists one admin batch', async () => {
+  const t = makeTree(); const fk = fakeSchtasks(TASKS); const det = await m.detect(envFor(t, fk));
+  const backupDir = path.join(t.root, 'bk');
+  const callsBefore = fk.calls.length;
+  const r = await m.retire(det, { backupDir, schtasks: fk.run });
+  assert.equal(r.dryRun, true);
+  assert.equal(r.uacPrompts, 1);
+  assert.equal(fk.calls.length, callsBefore);
+  assert.equal(fk.tasks.size, TASKS.length);
+  assert.ok(fs.existsSync(path.join(t.pf, 'HarisGift')));
+  assert.ok(!fs.existsSync(backupDir));
+  assert.match(r.script, /schtasks\.exe \/Delete \/TN 'HarisGift-Sensors' \/F/);
+  assert.ok(r.commands.every((c) => !/Vault|Life-Importers/.test(c.path || c.src || '')));
+  // backups precede removals
+  const firstRemove = r.commands.findIndex((c) => c.type === 'remove' || c.type === 'task-delete');
+  assert.ok(r.commands.slice(firstRemove).every((c) => c.type === 'remove' || c.type === 'task-delete'));
+});
+
+test('retire refuses without a verified import', async () => {
+  const t = makeTree(); const fk = fakeSchtasks(TASKS); const det = await m.detect(envFor(t, fk));
+  const r = await m.retire(det, { backupDir: path.join(t.root, 'bk'), schtasks: fk.run, dryRun: false, importResult: { verified: false } });
+  assert.match(r.errors[0], /not verified/);
+  assert.equal(fk.tasks.size, TASKS.length);
+  assert.ok(fs.existsSync(path.join(t.pf, 'HarisGift')));
+});
+
+test('retire for real (fake runner): backs up, removes, one elevated batch, data kept', async () => {
+  const t = makeTree(); const fk = fakeSchtasks(TASKS); const det = await m.detect(envFor(t, fk));
+  const dataDir = path.join(t.root, 'newdata'); const backupDir = path.join(t.root, 'bk');
+  const imp = await m.importData(det, { dataDir });
+  let elevations = 0;
+  const elevate = async ({ commands, scriptPath }) => { elevations++; assert.ok(fs.existsSync(scriptPath)); for (const c of commands) await executeCommand(c, { schtasks: fk.run }); return { code: 0 }; };
+  const r = await m.retire(det, { backupDir, schtasks: fk.run, dryRun: false, importResult: imp, elevate });
+  assert.deepEqual(r.errors, []);
+  assert.equal(elevations, 1);
+  assert.equal(r.retired, true);
+  assert.equal(fk.tasks.size, 0);
+  assert.ok(!fs.existsSync(path.join(t.pf, 'HarisGift')));
+  assert.ok(!fs.existsSync(path.join(t.dev, 'Start Here/app')));
+  assert.ok(!fs.existsSync(path.join(t.desktop, 'Hari\'s Gift.lnk')));
+  assert.ok(fs.existsSync(path.join(t.desktop, 'Unrelated.lnk')));
+  // backups exist; vault + importer state untouched
+  assert.ok(fs.existsSync(path.join(backupDir, 'tasks/HarisGift-Sensors.xml')));
+  assert.ok(fs.existsSync(path.join(backupDir, 'ProgramFiles-HarisGift/telemetry/collector.ps1')));
+  assert.ok(fs.existsSync(path.join(backupDir, 'StartHere-app/settings.json')));
+  assert.ok(fs.existsSync(path.join(t.dev, 'AI/AILife/Vault/memory.md')));
+  assert.ok(fs.existsSync(path.join(t.dev, 'AI/AILife/Life-Importers/state/progress.json')));
+  // second run: nothing left to find
+  assert.equal((await m.detect(envFor(t, fk))).tasks.length, 0);
+});
+
+test('failed elevated batch is reported and leaves things in place', async () => {
+  const t = makeTree(); const fk = fakeSchtasks(TASKS); const det = await m.detect(envFor(t, fk));
+  const r = await m.retire(det, { backupDir: path.join(t.root, 'bk'), schtasks: fk.run, dryRun: false, importResult: { verified: true }, elevate: async () => ({ code: 1223 }) });
+  assert.equal(r.retired, false);
+  assert.match(r.errors.join(), /1223/);
+  assert.equal(fk.tasks.size, TASKS.length);
+});
+
+test('dryRunReport is readable and changes nothing', async () => {
+  const t = makeTree(); const fk = fakeSchtasks(TASKS); const det = await m.detect(envFor(t, fk));
+  const rep = await m.dryRunReport(det, { dataDir: path.join(t.root, 'nd'), backupDir: path.join(t.root, 'bk') });
+  assert.match(rep.text, /Would copy \d+ file/);
+  assert.match(rep.text, /1 admin prompt/);
+  assert.ok(!fs.existsSync(path.join(t.root, 'nd')));
+  assert.equal(fk.tasks.size, TASKS.length);
+});
