@@ -130,7 +130,10 @@ test('sync is off by default; unpaired and unpaired-after-forget peers are refus
     await pair(A, B);
     A.svc.unpair(B.svc.deviceId);
     assert.equal(A.svc.listPeers().length, 0);
-    await assert.rejects(B.svc.syncWith(A.svc.deviceId)); // A no longer knows B
+    // A (the hub) no longer treats B as paired: it answers B's next sync with the queued wipe notice, and B drops the pairing
+    assert.equal((await B.svc.syncWith(A.svc.deviceId)).ended, 'wipe');
+    assert.equal(B.svc.listPeers().length, 0);
+    await assert.rejects(B.svc.syncWith(A.svc.deviceId)); // and the key is gone
     B.svc.forgetAll();
     assert.equal(B.svc.listPeers().length, 0);
   } finally { await A.svc.stop(); await B.svc.stop(); }
