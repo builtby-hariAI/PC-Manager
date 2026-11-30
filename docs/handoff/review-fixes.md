@@ -14,3 +14,4 @@ Measured on the Mac: about 12% CPU at idle, because `SensorHub` ran `Collector.c
 
 ## Not done
 Other review items (async `trashItem`, IOReport release, volumes every N ticks, licenses) are untouched.
+- Power: a null CPU or system power (M4, 0939d91) shows "Unknown" in the dashboard, never 0 W; the menu bar text carries no power.

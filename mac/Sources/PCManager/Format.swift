@@ -21,7 +21,7 @@ enum Fmt {
     }
 
     static func watts(_ v: Double?) -> String {
-        guard let v = v, v.isFinite else { return "-" }
+        guard let v = v, v.isFinite else { return "Unknown" }
         return String(format: "%.1f W", v)
     }
 
