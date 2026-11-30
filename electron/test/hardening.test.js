@@ -158,9 +158,10 @@ test('installer: the nightly PCManager-Memory task is no longer registered, an o
 
 // ---- Windows Update pause state (review M5) ----
 test('Game Mode extras: the first saved pause values are kept and an expired pause is not "already paused"', () => {
-  const t = fs.readFileSync(path.join(__dirname, '..', '..', 'installer', 'payload', 'GameMode', 'GameModeExtras.ps1'), 'utf8');
-  assert.match(t, /if \(-not \$state\.Contains\('updates'\)\)/);
-  assert.match(t, /\$after = Get-State; if \(\$after -and \$after\.updates\)/, 'state written by the elevated child is merged, not overwritten');
+  const gmDir = path.join(__dirname, '..', '..', 'installer', 'payload', 'GameMode');
+  const t = fs.readFileSync(path.join(gmDir, 'GameModeExtras.ps1'), 'utf8');
+  const u = fs.readFileSync(path.join(gmDir, 'GameModeUpdates.ps1'), 'utf8');
+  assert.match(u, /if \(-not \(Test-Path -LiteralPath \$file\)\) \{ {3}# the first saved values/, 'the first saved pause values (admin-owned file) are never overwritten');
   assert.match(t, /-gt \(Get-Date\)\.ToUniversalTime\(\)/, 'an expired pause is not a pause');
 });
 

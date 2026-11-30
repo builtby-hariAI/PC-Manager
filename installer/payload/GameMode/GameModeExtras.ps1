@@ -5,9 +5,11 @@
     -Action Restore  put back exactly what Engage changed (read from -StateFile), then delete the state file
     -Action Status   what is in effect right now
     -DryRun          change nothing: report what would happen (use this for tests)
-  Everything is per-user except pausing Windows Update, which writes HKLM and so needs admin:
-    - not admin: that step is reported as "needs-admin" and skipped (no prompt, ever, unless -AllowElevate is given)
-    - -AllowElevate: re-runs only that step through the normal Windows UAC prompt (the user sees it and can decline)
+  Everything is per-user except pausing Windows Update, which writes HKLM and so needs admin. THIS script never elevates and never writes HKLM:
+    that step is reported as "needs-admin". The app (electron/api/gm-elevate.js) then runs the separate GameModeUpdates.ps1 through ONE UAC prompt,
+    from an admin-only, hash-verified copy; its "previous values" live in an admin-owned file, not in -StateFile.
+    -AllowElevate is accepted for compatibility and ignored here.
+  -StateFile lives in the user's profile, so it is treated as untrusted data: every value read from it is validated (GUID / 0-1 / marker only).
 #>
 param(
     [ValidateSet('Engage', 'Restore', 'Status')][string]$Action = 'Status',
@@ -24,7 +26,20 @@ $WuKey = 'HKLM:\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings'
 $WuNames = 'PauseUpdatesExpiryTime', 'PauseFeatureUpdatesEndTime', 'PauseQualityUpdatesEndTime', 'PauseUpdatesStartTime'
 
 function Test-Admin { try { ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) } catch { $false } }
-function Get-State { if (Test-Path -LiteralPath $StateFile) { try { return (Get-Content -LiteralPath $StateFile -Raw | ConvertFrom-Json) } catch { } }; return $null }
+$GuidRx = '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+function Get-State {
+    # Only known fields of a known shape survive: a forged state file cannot carry a powercfg argument or a registry value. The Windows Update values are NOT here at all
+    # (they are kept in an admin-owned file by GameModeUpdates.ps1); `updates` is only a marker that the pause was made.
+    if (-not (Test-Path -LiteralPath $StateFile)) { return $null }
+    try { $raw = Get-Content -LiteralPath $StateFile -Raw | ConvertFrom-Json } catch { return $null }
+    $s = [ordered]@{}
+    if (([string]$raw.startedAt) -match '^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$') { $s['startedAt'] = [string]$raw.startedAt }
+    if ($raw.power -and (([string]$raw.power.previous) -match $GuidRx)) { $s['power'] = [ordered]@{ previous = ([string]$raw.power.previous).ToLower() } }
+    if ($raw.toasts -and ($raw.toasts.previous -eq 0 -or $raw.toasts.previous -eq 1)) { $s['toasts'] = [ordered]@{ previous = [int]$raw.toasts.previous } }
+    if ($raw.updates) { $s['updates'] = [ordered]@{ adminHeld = $true } }
+    if ($s.Count -eq 0) { return $null }
+    return [pscustomobject]$s
+}
 function Save-State($s) { $d = Split-Path -Parent $StateFile; if (-not (Test-Path -LiteralPath $d)) { [void](New-Item -ItemType Directory -Path $d -Force) }; $s | ConvertTo-Json -Depth 6 | Set-Content -LiteralPath $StateFile -Encoding UTF8 }
 function Get-ActivePlan { $o = (& powercfg.exe /getactivescheme) 2>$null | Out-String; if ($o -match '([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})') { return $Matches[1].ToLower() }; return $null }
 function Get-ToastsOn { try { $v = (Get-ItemProperty -LiteralPath $ToastKey -Name ToastEnabled -ErrorAction Stop).ToastEnabled; return ($v -ne 0) } catch { return $true } }
@@ -68,25 +83,7 @@ try {
         if ($SkipUpdates) { Step 'windowsUpdate' 'skipped' 'Not asked to pause updates.' }
         elseif (Get-Paused) { Step 'windowsUpdate' 'already' 'Updates were already paused.' }
         elseif ($DryRun) { Step 'windowsUpdate' $(if (Test-Admin) { 'would-change' } else { 'needs-admin' }) 'Would pause Windows Update until Game Mode is turned off (writes HKLM, needs admin).' }
-        elseif (Test-Admin) {
-            $prev = [ordered]@{}; foreach ($n in $WuNames) { try { $prev[$n] = (Get-ItemProperty -LiteralPath $WuKey -Name $n -ErrorAction Stop).$n } catch { $prev[$n] = $null } }
-            if (-not (Test-Path -LiteralPath $WuKey)) { [void](New-Item -Path $WuKey -Force) }
-            $now = (Get-Date).ToUniversalTime(); $end = $now.AddHours(12).ToString("yyyy-MM-ddTHH:mm:ssZ"); $start = $now.ToString("yyyy-MM-ddTHH:mm:ssZ")
-            Set-ItemProperty -LiteralPath $WuKey -Name PauseUpdatesStartTime -Value $start
-            foreach ($n in 'PauseUpdatesExpiryTime', 'PauseFeatureUpdatesEndTime', 'PauseQualityUpdatesEndTime') { Set-ItemProperty -LiteralPath $WuKey -Name $n -Value $end }
-            if (-not $state.Contains('updates')) { $state['updates'] = [ordered]@{ previous = $prev } }   # keep the user's ORIGINAL values: a second pause (or the elevated child) must not overwrite them with our own
-            Step 'windowsUpdate' 'done' 'Windows Update paused for up to 12 hours (undone when Game Mode ends).'
-        }
-        elseif ($AllowElevate) {
-            $a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-Action', 'Engage', '-OnlyUpdates', '-StateFile', "`"$StateFile`"")
-            try {
-                Start-Process -FilePath powershell.exe -ArgumentList $a -Verb RunAs -WindowStyle Hidden -Wait
-                $after = Get-State; if ($after -and $after.updates) { $state['updates'] = $after.updates }   # the elevated child saved the previous values: merge them, do not overwrite them below
-                Step 'windowsUpdate' $(if (Get-Paused) { 'done' } else { 'declined' }) 'Asked Windows for permission.'
-            }
-            catch { Step 'windowsUpdate' 'declined' 'Permission was not given.' }
-        }
-        else { Step 'windowsUpdate' 'needs-admin' 'Pausing Windows Update needs admin, so it was skipped.' }
+        else { Step 'windowsUpdate' 'needs-admin' 'Pausing Windows Update needs admin: the app asks for it (one Windows prompt) when you allowed it in Settings.' }
         if (-not $DryRun) { Save-State $state }
     }
     else {   # Restore
@@ -102,18 +99,11 @@ try {
                 else { Set-ItemProperty -LiteralPath $ToastKey -Name ToastEnabled -Value ([int]$state.toasts.previous) -Type DWord; Step 'notifications' 'done' 'App notifications back on.' }
             }
             if ($state.updates) {
+                # the saved Windows Update values are in the admin-owned file; only the elevated GameModeUpdates.ps1 may put them back (the app runs it before this script)
                 if ($DryRun) { Step 'windowsUpdate' 'would-change' 'Would resume Windows Update.' }
-                elseif (Test-Admin) {
-                    foreach ($n in $WuNames) { $pv = $state.updates.previous.$n; if ($null -eq $pv -or $pv -eq '') { Remove-ItemProperty -LiteralPath $WuKey -Name $n -ErrorAction SilentlyContinue } else { Set-ItemProperty -LiteralPath $WuKey -Name $n -Value $pv } }
-                    Step 'windowsUpdate' 'done' 'Windows Update resumed.'
-                }
-                elseif ($AllowElevate) {
-                    $a = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-Action', 'Restore', '-StateFile', "`"$StateFile`"")
-                    try { Start-Process -FilePath powershell.exe -ArgumentList $a -Verb RunAs -WindowStyle Hidden -Wait; Step 'windowsUpdate' 'done' 'Windows Update resumed.' } catch { Step 'windowsUpdate' 'declined' 'Permission was not given; the pause ends by itself.' }
-                }
                 else { Step 'windowsUpdate' 'needs-admin' 'Windows Update resumes by itself when its pause runs out.' }
             }
-            if (-not $DryRun -and -not ($state.updates -and -not (Test-Admin) -and -not $AllowElevate)) { Remove-Item -LiteralPath $StateFile -Force -ErrorAction SilentlyContinue }
+            if (-not $DryRun -and -not $state.updates) { Remove-Item -LiteralPath $StateFile -Force -ErrorAction SilentlyContinue }
         }
     }
 }

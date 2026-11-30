@@ -164,7 +164,8 @@ test('retire for real (fake runner): backs up, removes, one elevated batch, data
   const imp = await m.importData(det, { dataDir });
   let elevations = 0;
   const elevate = async ({ commands, scriptPath }) => { elevations++; assert.ok(fs.existsSync(scriptPath)); for (const c of commands) await executeCommand(c, { schtasks: fk.run }); return { code: 0 }; };
-  const r = await m.retire(det, { backupDir, schtasks: fk.run, dryRun: false, importResult: imp, elevate });
+  const adminDir = path.join(t.root, 'adm', 'stage1');
+  const r = await m.retire(det, { backupDir, adminDir, schtasks: fk.run, dryRun: false, importResult: imp, elevate });
   assert.deepEqual(r.errors, []);
   assert.equal(elevations, 1);
   assert.equal(r.retired, true);
@@ -185,7 +186,7 @@ test('retire for real (fake runner): backs up, removes, one elevated batch, data
 
 test('failed elevated batch is reported and leaves things in place', async () => {
   const t = makeTree(); const fk = fakeSchtasks(TASKS); const det = await m.detect(envFor(t, fk));
-  const r = await m.retire(det, { backupDir: path.join(t.root, 'bk'), schtasks: fk.run, dryRun: false, importResult: { verified: true }, elevate: async () => ({ code: 1223 }) });
+  const r = await m.retire(det, { backupDir: path.join(t.root, 'bk'), adminDir: path.join(t.root, 'adm', 'x'), schtasks: fk.run, dryRun: false, importResult: { verified: true }, elevate: async () => ({ code: 1223 }) });
   assert.equal(r.retired, false);
   assert.match(r.errors.join(), /1223/);
   assert.equal(fk.tasks.size, TASKS.length);
@@ -215,7 +216,7 @@ test('shared task names: logon-trigger PCManager-Helper is old, on-demand PCMana
 
 test('elevation passes the script IN MEMORY (-EncodedCommand): no -File, no script on disk to swap; sha256 is streamed and exact', () => {
   const { elevateCommand, buildElevatedScript } = require('../retire');
-  const script = buildElevatedScript([{ type: 'task-delete', task: 'HarisGift-Sensors', text: 't' }], 'C:/Users/Ann Lee/AppData/Roaming/PC Manager/retire elevated.log');
+  const script = buildElevatedScript([{ type: 'task-delete', task: 'HarisGift-Sensors', text: 't' }], { adminDir: 'C:/Program Files/PCManager/migration/s 1' });
   const c = elevateCommand(script);
   assert.ok(/-EncodedCommand/.test(c) && !/'-File'/.test(c));
   const enc = /'-EncodedCommand','([A-Za-z0-9+/=]+)'/.exec(c)[1];
@@ -234,11 +235,55 @@ test('the elevated script refuses to write through a link in ANY path component 
   const mk = spawnSync('cmd.exe', ['/c', 'mklink', '/J', link, real], { encoding: 'utf8' });
   assert.equal(mk.status, 0, mk.stderr || mk.stdout);
   // the junction is an ANCESTOR of the backup destination, not the leaf
-  const script = buildElevatedScript([{ type: 'copy', src: path.join(root, 'src'), dest: path.join(link, 'deep', 'backup'), text: 'copy' }], path.join(root, 'ok', 'retire.log'));
+  const script = buildElevatedScript([{ type: 'copy', src: path.join(root, 'src'), dest: path.join(link, 'deep', 'backup'), text: 'copy' }], { adminDir: path.join(root, 'adm', 's1'), adminRoot: path.join(root, 'adm'), acl: false });
   fs.mkdirSync(path.join(root, 'src')); fs.writeFileSync(path.join(root, 'src', 'a.txt'), 'x');
   const f = path.join(root, 's.ps1'); fs.writeFileSync(f, '\ufeff' + script, 'utf8');
   const r = spawnSync(ps, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', f], { encoding: 'utf8' });
   assert.ok(!fs.existsSync(path.join(real, 'deep')), 'nothing was written through the junction');
-  const log = fs.existsSync(path.join(root, 'ok', 'retire.log')) ? fs.readFileSync(path.join(root, 'ok', 'retire.log'), 'utf8') : (r.stdout + r.stderr);
+  const log = fs.existsSync(path.join(root, 'adm', 's1', 'retire-elevated.log')) ? fs.readFileSync(path.join(root, 'adm', 's1', 'retire-elevated.log'), 'utf8') : '';
   assert.match(log + r.stdout + r.stderr, /refusing to write through a link/);
+});
+
+function runRetireScript(root, cmds, extra = {}) {
+  const { buildElevatedScript } = require('../retire');
+  const { spawnSync } = require('node:child_process');
+  const ps = path.join(process.env.WINDIR || 'C:/Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  const script = buildElevatedScript(cmds, { adminDir: path.join(root, 'adm', 's1'), adminRoot: path.join(root, 'adm'), acl: false, ...extra });
+  const f = path.join(root, 's.ps1'); fs.writeFileSync(f, '﻿' + script, 'utf8');
+  const r = spawnSync(ps, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', f], { encoding: 'utf8' });
+  const logf = path.join(root, 'adm', 's1', 'retire-elevated.log');
+  return r.stdout + r.stderr + (fs.existsSync(logf) ? fs.readFileSync(logf, 'utf8') : '');
+}
+
+test('retire (security review 3, MED 4): an elevated backup goes to the admin staging folder, never into the user backup folder; the user side copies it across', async () => {
+  const t = makeTree(); const fk = fakeSchtasks(TASKS); const det = await m.detect(envFor(t, fk));
+  const backupDir = path.join(t.root, 'bk'); const adminDir = path.join(t.root, 'adm', 'st');
+  const rep = await m.retire(det, { backupDir, adminDir, dryRun: true });
+  for (const c of rep.commands.filter((x) => x.elevated && (x.type === 'task-export' || x.type === 'copy'))) assert.ok(c.dest.startsWith(adminDir), 'elevated destination is in the admin folder: ' + c.dest);
+  assert.ok(!rep.script.includes(backupDir), 'the elevated script never names the user backup folder');
+  assert.throws(() => require('../retire').buildElevatedScript([], {}), /adminDir is required/);
+});
+
+test('the elevated retire script refuses a file symlink at the leaf, a pre-existing staging folder, a foreign task name and a path outside Program Files (real PowerShell)', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'leaf-'));
+  // staging folder already exists (somebody prepared it)
+  fs.mkdirSync(path.join(root, 'adm', 's1'), { recursive: true });
+  assert.match(runRetireScript(root, [{ type: 'task-delete', task: 'HarisGift-Sensors', text: 't' }]), /staging folder already exists/);
+  fs.rmSync(path.join(root, 'adm'), { recursive: true, force: true });
+  // foreign task name (not PCManager-/HarisGift-/HariAI-)
+  assert.match(runRetireScript(root, [{ type: 'task-export', task: 'Microsoft\Windows\Defrag', dest: path.join(root, 'adm', 's1', 'tasks', 'x.xml'), text: 't' }]), /refusing task name/);
+  fs.rmSync(path.join(root, 'adm'), { recursive: true, force: true });
+  // removal outside Program Files
+  fs.mkdirSync(path.join(root, 'victim')); fs.writeFileSync(path.join(root, 'victim', 'a.txt'), 'x');
+  assert.match(runRetireScript(root, [{ type: 'remove', path: path.join(root, 'victim'), text: 't' }]), /outside Program Files/);
+  assert.ok(fs.existsSync(path.join(root, 'victim', 'a.txt')));
+  fs.rmSync(path.join(root, 'adm'), { recursive: true, force: true });
+  // staging outside the allowed root
+  assert.match(runRetireScript(root, [], { adminDir: path.join(root, 'elsewhere', 's1') }), /staging folder is not under/);
+});
+
+test('retire script text: the leaf of every export is link-checked', () => {
+  const { buildElevatedScript } = require('../retire');
+  const s = buildElevatedScript([{ type: 'task-export', task: 'HarisGift-Sensors', dest: 'C:/Program Files/PCManager/migration/s/tasks/HarisGift-Sensors.xml', text: 't' }], { adminDir: 'C:/Program Files/PCManager/migration/s' });
+  assert.ok(s.includes("Assert-NoLink 'C:/Program Files/PCManager/migration/s/tasks/HarisGift-Sensors.xml'\r\nschtasks"), 'the leaf is checked right before the write');
 });

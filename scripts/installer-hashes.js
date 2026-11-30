@@ -2,8 +2,8 @@
 'use strict';
 // SHA-256 values for the files the ELEVATED part of the installer is allowed to run or copy into Program Files. The table is embedded in
 // installer/Install-PCManager.ps1 between BEGIN/END markers; the elevated bootstrap copies each file into an admin-only staging folder,
-// hashes the COPY and refuses to continue on any mismatch. Canonical hash: text files (.ps1 .md .json) are hashed with CR bytes removed,
-// so a CRLF/LF checkout does not matter.
+// hashes the COPY and refuses to continue on any mismatch. Canonical hash: text files (.ps1 .md .json) are hashed with only CR+LF pairs turned into LF,
+// so a CRLF/LF checkout does not matter but a lone CR (which changes how PowerShell parses a comment) does.
 //   node scripts/installer-hashes.js          rewrite the embedded table (run after editing any listed file)
 //   node scripts/installer-hashes.js --check  exit 1 when the table is stale (the test suite does this)
 const fs = require('node:fs');
@@ -19,7 +19,7 @@ const END = '# END-EMBEDDED-HASHES';
 
 function canon(file) {
   let b = fs.readFileSync(file);
-  if (TEXT.test(file)) b = Buffer.from(b.filter((x) => x !== 13));
+  if (TEXT.test(file)) b = Buffer.from(b.toString('latin1').replace(/\r\n/g, '\n'), 'latin1');
   return crypto.createHash('sha256').update(b).digest('hex').toUpperCase();
 }
 function entries() {

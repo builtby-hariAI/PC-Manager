@@ -55,7 +55,7 @@ test('fixture: confirm, import, AI data to the marked folder, ONE admin prompt, 
   const t = makeTree(); const fk = fakeSchtasks(['HarisGift-Sensors', 'PCManager-Helper']);
   let confirms = 0, elevations = 0, shown;
   const elevate = async ({ commands }) => { elevations++; for (const c of commands) await executeCommand(c, { schtasks: fk.run }); return { code: 0 }; };
-  const opts = { userData: t.userData, env: envFor(t, fk), elevate, confirm: async (v) => { confirms++; shown = v; return 'migrate'; } };
+  const opts = { userData: t.userData, adminDir: path.join(t.userData, 'adm', 'st'), env: envFor(t, fk), elevate, confirm: async (v) => { confirms++; shown = v; return 'migrate'; } };
 
   const r = await firstrun.run(opts);
   assert.equal(r.status, 'retired');
@@ -106,7 +106,7 @@ test('fixture: confirm, import, AI data to the marked folder, ONE admin prompt, 
 test('"Not now" changes nothing and asks again next launch', async () => {
   const t = makeTree(); const fk = fakeSchtasks(['HarisGift-Sensors']);
   const before = fingerprint(t.root);
-  const r = await firstrun.run({ userData: t.userData, env: envFor(t, fk), confirm: async () => 'later', elevate: async () => { throw new Error('must not elevate'); } });
+  const r = await firstrun.run({ userData: t.userData, adminDir: path.join(t.userData, 'adm', 'st'), env: envFor(t, fk), confirm: async () => 'later', elevate: async () => { throw new Error('must not elevate'); } });
   assert.equal(r.status, 'later');
   assert.deepEqual(fingerprint(t.root), before);
   assert.equal(firstrun.readState(t.userData), null);
@@ -117,14 +117,14 @@ test('no old install: nothing asked, state recorded', async () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'firstrun-empty-'));
   const t = { root, home: path.join(root, 'home'), pf: path.join(root, 'pf'), userData: path.join(root, 'ud') };
   fs.mkdirSync(t.home, { recursive: true });
-  const r = await firstrun.run({ userData: t.userData, env: envFor(t, fakeSchtasks([])), confirm: async () => { throw new Error('must not ask'); } });
+  const r = await firstrun.run({ userData: t.userData, adminDir: path.join(t.userData, 'adm', 'st'), env: envFor(t, fakeSchtasks([])), confirm: async () => { throw new Error('must not ask'); } });
   assert.equal(r.status, 'nothing-found');
   assert.equal(firstrun.readState(t.userData).migration, 'nothing-found');
 });
 
 test('a failed admin step is reported and the old files stay', async () => {
   const t = makeTree(); const fk = fakeSchtasks(['HarisGift-Sensors']);
-  const r = await firstrun.run({ userData: t.userData, env: envFor(t, fk), confirm: async () => 'migrate', elevate: async () => ({ code: 1223 }) });
+  const r = await firstrun.run({ userData: t.userData, adminDir: path.join(t.userData, 'adm', 'st'), env: envFor(t, fk), confirm: async () => 'migrate', elevate: async () => ({ code: 1223 }) });
   assert.equal(r.status, 'retired-with-issues');
   assert.ok(fs.existsSync(path.join(t.pf, 'HarisGift')));
   assert.equal(fk.tasks.size, 1);
@@ -134,7 +134,7 @@ test('a partial retire or failed import is NOT final: it is retried on the next 
   const t = makeTree(); const fk = fakeSchtasks(['HarisGift-Sensors']);
   let ok = false;
   const elevate = async ({ commands }) => { if (!ok) return { code: 1223 }; for (const c of commands) await executeCommand(c, { schtasks: fk.run }); return { code: 0 }; };
-  const opts = { userData: t.userData, env: envFor(t, fk), elevate, confirm: async () => 'migrate' };
+  const opts = { userData: t.userData, adminDir: path.join(t.userData, 'adm', 'st'), env: envFor(t, fk), elevate, confirm: async () => 'migrate' };
   const r1 = await firstrun.run(opts);
   assert.equal(r1.status, 'retired-with-issues');
   assert.equal(firstrun.readState(t.userData).migration, 'partial');
@@ -147,7 +147,7 @@ test('a partial retire or failed import is NOT final: it is retried on the next 
 
 test('gives up after 3 tries instead of nagging forever', async () => {
   const t = makeTree(); const fk = fakeSchtasks(['HarisGift-Sensors']);
-  const opts = { userData: t.userData, env: envFor(t, fk), elevate: async () => ({ code: 1 }), confirm: async () => 'migrate' };
+  const opts = { userData: t.userData, adminDir: path.join(t.userData, 'adm', 'st'), env: envFor(t, fk), elevate: async () => ({ code: 1 }), confirm: async () => 'migrate' };
   for (let i = 0; i < 3; i++) assert.equal((await firstrun.run(opts)).status, 'retired-with-issues');
   assert.equal((await firstrun.run(opts)).status, 'gave-up');
 });

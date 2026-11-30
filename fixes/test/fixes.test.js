@@ -162,7 +162,7 @@ test('default elevation: an in-memory -EncodedCommand (no -File, no batch file),
   assert.ok(script.includes(hashes['sfc-scan.ps1']) && script.includes(hashes['_common.ps1']), 'baked SHA-256 values are embedded');
   assert.match(script, /\.stage/); assert.match(script, /S-1-5-32-544/); assert.match(script, /hash mismatch/);
   assert.ok(!/\$env:TEMP|LOCALAPPDATA|fix-backups/.test(script), 'nothing from a user-writable location is used for the elevated run');
-  assert.match(script, /-BackupDir \(Join-Path \$run 'sfc-scan'\)/, 'undo/backup data lives in the admin-only run folder');
+  assert.match(script, /\$bd = \[IO\.Path\]::GetFullPath\(\(Join-Path \$run 'sfc-scan'\)\)[\s\S]*-BackupDir \$bd/, 'undo/backup data lives in the admin-only run folder');
 });
 
 test('baked fix hashes are up to date (run: node scripts/fix-hashes.js)', () => {

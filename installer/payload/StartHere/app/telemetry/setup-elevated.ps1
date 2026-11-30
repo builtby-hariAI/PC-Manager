@@ -1,3 +1,5 @@
+# DEAD (security review 3): nothing in the app calls this script any more (it was started elevated with -File by the legacy offline page). The installer
+# (installer\ElevatedInstall.ps1, admin-only hash-verified copy) is the only supported way to set the sensor task up. Kept for reference only.
 # PC Manager - ONE elevated setup for the sensor collector. Run via:
 #   Start-Process pwsh -Verb RunAs -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','<this file>'
 # Does: machine-wide PowerShell 7 (winget, official MSI) so the elevated task never runs a user-writable exe,

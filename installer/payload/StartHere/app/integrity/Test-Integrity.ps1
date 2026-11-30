@@ -148,7 +148,8 @@ try {
             if ($code.needsAdmin.Count -gt 0) {
                 $self = Join-Path $PSScriptRoot 'Test-Integrity.ps1'
                 $extra = $(if ($script:adminNeedsForce) { ' -Force' } else { '' })
-                $code.adminCommand = "Start-Process powershell.exe -Verb RunAs -ArgumentList '-NoProfile -ExecutionPolicy Bypass -NoExit -File `"$self`" -Repair -AdminOnly$extra'"
+                # no ready-made elevated command any more (security review 3): a -File line over a user-writable script is exactly what must not be offered. Admin repairs go through the installer.
+                $code.adminCommand = $null
             }
             $open = @($code.problems | Where-Object { $_.action -ne 'restored' })
             $code.status = $(if ($code.problems.Count -eq 0) { 'clean' } elseif ($open.Count -eq 0) { 'repaired' } else { 'problems' })
@@ -311,8 +312,7 @@ if ($code.status -ne 'skipped') {
     foreach ($p in $code.problems) { $lines.Add("  " + $p.group + ': ' + $p.file + ' - ' + $p.kind + ': ' + $p.reason + $(if ($p.action -ne 'none') { ' => ' + $p.action } else { '' })) }
     if ($code.newFiles.Count) { $lines.Add("  New code files not in the snapshot: " + $code.newFiles.Count + " (run Update-Snapshot.ps1 to include them)") }
     if ($code.needsAdmin.Count) {
-        $lines.Add("  Program Files code differs and needs admin to fix. Nothing was elevated. To put back the snapshot copy, run this in PowerShell:")
-        $lines.Add("    " + $code.adminCommand)
+        $lines.Add("  Program Files code differs and needs admin to fix. Nothing was elevated. Run the PC Manager installer again to put the checked copy back.")
         $lines.Add("  If the change was a deliberate sensor update, run Update-Snapshot.ps1 instead.")
     }
     if ($edited.Count -and -not $Force) { $lines.Add("  Edited files are kept. To accept them run Update-Snapshot.ps1; to undo them run Test-Integrity.ps1 -Repair -Force.") }

@@ -78,16 +78,50 @@ function browserPath(id, env = process.env) {
 const CHROMIUM = new Set(['chrome', 'edge', 'brave']);   // keep a process alive in the background after the last window closes
 function realLaunch(file, args = []) { const c = spawn(file, args, { detached: true, stdio: 'ignore' }); c.on('error', () => {}); c.unref(); }
 
-function realExtras(scriptDir) {
+// The PowerShell part (GameModeExtras.ps1) NEVER elevates and never writes HKLM. The one admin step (Windows Update pause/resume) is run by the app through
+// gm-elevate.js: an in-memory bootstrap that runs a hash-verified, admin-only copy of GameModeUpdates.ps1. The values to put back live in an admin-owned
+// file; gamemode-state.json (user-writable) only carries a marker that the pause was made.
+function extrasFlow({ runPs, elevateUpdates, readState, writeState }) {
+  return async (action, opts = {}) => {
+    const { dryRun = false, allowElevate = false, skipUpdates = false, stateFile } = opts;
+    const clearUpdatesMarker = () => { const s = readState(stateFile); if (s && s.updates) { delete s.updates; writeState(stateFile, s); } };
+    let resumed = false;
+    if (action === 'Restore' && !dryRun && allowElevate) {
+      const s = readState(stateFile);
+      if (s && s.updates) {
+        const r = await elevateUpdates('Resume');
+        if (r && r.ok) { clearUpdatesMarker(); resumed = true; }
+      }
+    }
+    const res = await runPs(action, { dryRun, skipUpdates, stateFile });
+    if (!res || !res.steps) return res;
+    if (resumed) res.steps.windowsUpdate = { status: 'done', detail: 'Windows Update resumed.' };
+    if (action === 'Engage' && !dryRun && allowElevate && !skipUpdates && res.steps.windowsUpdate && res.steps.windowsUpdate.status === 'needs-admin') {
+      const r = await elevateUpdates('Pause');
+      if (r && r.ok) {
+        const s = readState(stateFile) || {}; s.updates = { adminHeld: true }; writeState(stateFile, s);
+        res.steps.windowsUpdate = { status: 'done', detail: 'Windows Update paused for up to 12 hours (undone when Game Mode ends).' };
+      } else res.steps.windowsUpdate = { status: 'declined', detail: 'Permission was not given.' };
+    }
+    return res;
+  };
+}
+function realExtras(scriptDir, deps = {}) {
   const ps1 = path.join(scriptDir, 'GameModeExtras.ps1');
-  return (action, { dryRun = false, allowElevate = false, skipUpdates = false, stateFile } = {}) => new Promise((resolve) => {
+  const runPs = (action, { dryRun = false, skipUpdates = false, stateFile } = {}) => new Promise((resolve) => {
     if (!fs.existsSync(ps1)) return resolve({ ok: false, steps: {}, error: 'GameModeExtras.ps1 missing' });
     const args = ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', ps1, '-Action', action, '-StateFile', stateFile];
-    if (dryRun) args.push('-DryRun'); if (allowElevate) args.push('-AllowElevate'); if (skipUpdates) args.push('-SkipUpdates');
+    if (dryRun) args.push('-DryRun'); if (skipUpdates) args.push('-SkipUpdates');
     execFile(path.join(process.env.WINDIR || 'C:/Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'), args, { timeout: 120000, windowsHide: true, maxBuffer: 1024 * 1024 }, (err, out) => {
       const line = String(out || '').split(/\r?\n/).filter((l) => l.trim().startsWith('{')).pop();
       try { resolve(JSON.parse(line)); } catch { resolve({ ok: false, steps: {}, error: err ? 'The Windows part did not finish.' : 'No answer.' }); }
     });
+  });
+  return extrasFlow({
+    runPs,
+    elevateUpdates: deps.elevateUpdates || require('./gm-elevate').createElevator(scriptDir),
+    readState: (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } },
+    writeState: (f, s) => fs.writeFileSync(f, JSON.stringify(s, null, 2)),
   });
 }
 
@@ -261,4 +295,4 @@ function init({ userData, payload, settings, confirmBrowsers, log, onChange }) {
 }
 const engine = () => instance;
 
-module.exports = { create, init, engine, setEngine, BROWSERS, STAYS, realExtras, browserPath, summary };
+module.exports = { create, init, engine, setEngine, BROWSERS, STAYS, realExtras, extrasFlow, browserPath, summary };

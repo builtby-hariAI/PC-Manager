@@ -16,7 +16,9 @@ $LegacyProgramFiles = 'C:\Program Files\HarisGift'
 
 # ---- parameter validation: anything outside these shapes aborts before a single change is made ----
 function Fail([string]$m) { Write-Host "REFUSED: $m"; exit 3 }
-$pf = [IO.Path]::GetFullPath($env:ProgramFiles).TrimEnd('\')
+# NOT $env:*: an elevated process started through UAC inherits the USER's environment (HKCU\Environment can override most names), so the system folders come from the shell API.
+$pf = [IO.Path]::GetFullPath([Environment]::GetFolderPath('ProgramFiles')).TrimEnd('\')
+$winDir = [IO.Path]::GetFullPath([Environment]::GetFolderPath('Windows')).TrimEnd('\')
 $stageRoot = Join-Path $pf 'PCManager\.stage'
 if (-not ([IO.Path]::GetFullPath($Stage)).StartsWith($stageRoot + '\', [StringComparison]::OrdinalIgnoreCase)) { Fail 'stage folder is not under Program Files\PCManager\.stage' }
 if ($AppName -notmatch "^[A-Za-z0-9 '-]{1,40}$") { Fail 'app name' }
@@ -28,11 +30,14 @@ foreach ($pair in @(@('BackupDir', $BackupDir), @('LogPath', $LogPath))) {
 }
 # The sensor collector runs ELEVATED and writes live.json/history here, so its data folder must not be user-writable: it is created by this script under
 # ProgramData\PCManager (Administrators/SYSTEM full, Users read only). The app reads it; nothing the user controls is written through.
-$pd = [IO.Path]::GetFullPath($env:ProgramData).TrimEnd('\')
+$pd = [IO.Path]::GetFullPath([Environment]::GetFolderPath('CommonApplicationData')).TrimEnd('\')
 if (-not ([IO.Path]::GetFullPath($DataDir)).StartsWith($pd + '\PCManager\', [StringComparison]::OrdinalIgnoreCase)) { Fail 'DataDir must be under ProgramData\PCManager' }
+$SafePath = '^[A-Za-z0-9 _.:()\-]+$'   # these paths are written into a .cmd launcher and a task argument: no % ^ & " or other cmd metacharacters
+if ($DataDir -notmatch $SafePath) { Fail 'DataDir has characters that are not allowed' }
 if ($Pwsh) {   # an ABSOLUTE binary in an admin-only folder (Program Files) - never a PATH lookup, never a user-writable copy
     $full = [IO.Path]::GetFullPath($Pwsh)
     if (-not $full.StartsWith($pf + '\', [StringComparison]::OrdinalIgnoreCase) -or -not (Test-Path -LiteralPath $full -PathType Leaf) -or ((Split-Path $full -Leaf) -ne 'pwsh.exe')) { Fail 'pwsh.exe must be an existing file under Program Files' }
+    if ($full -notmatch $SafePath) { Fail 'pwsh.exe path has characters that are not allowed' }
     $Pwsh = $full
 }
 
@@ -50,6 +55,83 @@ function Test-LinkInChain([string]$Path) {
 foreach ($pair in @(@('DataDir', $DataDir), @('BackupDir', $BackupDir), @('LogPath', $LogPath), @('LogDir', (Split-Path $LogPath)))) {
     $hit = Test-LinkInChain $pair[1]
     if ($hit) { Fail "$($pair[0]) goes through a link: $hit" }
+}
+# ---- admin-owned folders (security review 3, HIGH 1) ----
+# C:\ProgramData lets any user create folders, so ProgramData\PCManager\telemetry may have been pre-created (or swapped later) by a non-admin. The elevated
+# collector writes there, so every folder of the chain is created or VERIFIED here: owner Administrators/SYSTEM, protected ACL (Administrators/SYSTEM full,
+# Users read+execute), no link anywhere in the tree. Anything else is moved aside (never deleted, never followed) and re-created; if it cannot be moved, refuse.
+$TrustedOwners = @('S-1-5-32-544', 'S-1-5-18')
+function Get-OwnerSid([string]$Path) { (Get-Acl -LiteralPath $Path).GetOwner([System.Security.Principal.SecurityIdentifier]).Value }
+function Test-TreeTrusted([string]$Root, [bool]$Deep) {
+    # $null = trusted, otherwise the reason. Any link is untrusted; every sub-folder must be admin-owned (files in an admin-owned, admin-writable-only folder are admin-created).
+    $stack = New-Object System.Collections.Stack; $stack.Push($Root); $seen = 0
+    while ($stack.Count) {
+        $d = $stack.Pop()
+        foreach ($e in ([IO.DirectoryInfo]$d).EnumerateFileSystemInfos()) {
+            if ((++$seen) -gt 100000) { return 'too many entries' }
+            if ($e.Attributes -band [IO.FileAttributes]::ReparsePoint) { return "link: $($e.FullName)" }
+            if ($e.Attributes -band [IO.FileAttributes]::Directory) {
+                if ($TrustedOwners -notcontains (Get-OwnerSid $e.FullName)) { return "folder not owned by an administrator: $($e.FullName)" }
+                if ($Deep) { $stack.Push($e.FullName) }
+            }
+        }
+    }
+    return $null
+}
+function Set-AdminOnlyAcl([string]$Path) {
+    icacls.exe $Path /setowner '*S-1-5-32-544' /C /Q | Out-Null          # enables the take-ownership privilege and makes Administrators the owner
+    $sec = New-Object System.Security.AccessControl.DirectorySecurity    # a FRESH ACL: planted entries cannot survive
+    $sec.SetAccessRuleProtection($true, $false)                          # inheritance off
+    foreach ($r in @(@('S-1-5-32-544', 'FullControl'), @('S-1-5-18', 'FullControl'), @('S-1-5-32-545', 'ReadAndExecute'))) {
+        $sec.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRule((New-Object System.Security.Principal.SecurityIdentifier($r[0])), $r[1], 'ContainerInherit,ObjectInherit', 'None', 'Allow')))
+    }
+    Set-Acl -LiteralPath $Path -AclObject $sec
+}
+function Initialize-AdminDir([string]$Path, [bool]$Deep) {
+    $full = [IO.Path]::GetFullPath($Path)
+    if (Test-Path -LiteralPath $full) {
+        $item = Get-Item -LiteralPath $full -Force
+        $bad = $null
+        if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { $bad = 'it is a link' }
+        elseif (-not $item.PSIsContainer) { $bad = 'it is a file' }
+        elseif ($TrustedOwners -notcontains (Get-OwnerSid $full)) { $bad = 'it is not owned by an administrator' }
+        else { $bad = Test-TreeTrusted $full $Deep }
+        if ($bad) {
+            $aside = "$full.untrusted-" + [guid]::NewGuid().ToString('N').Substring(0, 8)
+            try { Move-Item -LiteralPath $full -Destination $aside -ErrorAction Stop } catch { Fail "$full is not trustworthy ($bad) and could not be moved aside" }
+            L "moved $full aside to $aside ($bad)"
+        }
+    }
+    if (-not (Test-Path -LiteralPath $full)) { New-Item -ItemType Directory -Path $full | Out-Null }
+    Set-AdminOnlyAcl $full
+    $item = Get-Item -LiteralPath $full -Force
+    if (($item.Attributes -band [IO.FileAttributes]::ReparsePoint) -or ($TrustedOwners -notcontains (Get-OwnerSid $full))) { Fail "$full is not admin-owned after setup" }
+}
+# a backup target below the user's profile: re-checked right before every copy (and again once created), so a link planted after the start is refused
+function Copy-Backup([string]$From, [string]$To) {
+    $hit = Test-LinkInChain $To; if ($hit) { throw "backup target goes through a link: $hit" }
+    New-Item -ItemType Directory -Force -Path $To | Out-Null
+    $hit = Test-LinkInChain $To; if ($hit) { throw "backup target goes through a link: $hit" }
+    Copy-Item -Path (Join-Path $From '*') -Destination $To -Recurse -Force
+}
+# The collector's launcher, written into the admin-only code folder. The on-demand task runs as the USER (highest rights, no prompt), and a task starts with the
+# user's own environment (HKCU\Environment): DOTNET_STARTUP_HOOKS, CORECLR_PROFILER*, COMPlus_*, PSModulePath ... would then run inside the ELEVATED .NET process.
+# So the launcher first deletes EVERY inherited variable and then sets a small fixed environment (explicit PATH, PSModulePath of the machine only).
+function New-CollectorLauncher([string]$Pwsh, [string]$CodeDir, [string]$WinDir, [string]$PfDir, [string]$PdDir, [string]$TmpDir) {
+    $blocked = 'DOTNET_STARTUP_HOOKS', 'DOTNET_ADDITIONAL_DEPS', 'DOTNET_SHARED_STORE', 'DOTNET_ROOT', 'COR_ENABLE_PROFILING', 'COR_PROFILER', 'COR_PROFILER_PATH', 'CORECLR_ENABLE_PROFILING', 'CORECLR_PROFILER', 'CORECLR_PROFILER_PATH', 'CORECLR_PROFILER_PATH_32', 'CORECLR_PROFILER_PATH_64', 'COMPlus_ReadyToRun', 'COMPlus_EnableDiagnostics', 'PSModulePath', 'PATHEXT', 'PSExecutionPolicyPreference'
+    $L = @('@echo off', 'rem Built by Hari - MIT License. Written by ElevatedInstall.ps1 into the admin-only code folder; do not edit.',
+        'setlocal DisableDelayedExpansion',
+        'rem 1. drop the WHOLE inherited environment (the task runs with the user''s HKCU\Environment)',
+        'for /f "delims==" %%V in (''set'') do set "%%V="')
+    foreach ($b in $blocked) { $L += "set `"$b=`"" }
+    $L += @("set `"SystemRoot=$WinDir`"", "set `"windir=$WinDir`"", "set `"SystemDrive=$($WinDir.Substring(0, 2))`"", "set `"ComSpec=$WinDir\System32\cmd.exe`"",
+        "set `"PATH=$WinDir\System32;$WinDir;$WinDir\System32\Wbem;$WinDir\System32\WindowsPowerShell\v1.0;$([IO.Path]::GetDirectoryName($Pwsh))`"",
+        'set "PATHEXT=.COM;.EXE;.BAT;.CMD"',
+        "set `"PSModulePath=$PfDir\PowerShell\Modules;$([IO.Path]::GetDirectoryName($Pwsh))\Modules;$WinDir\System32\WindowsPowerShell\v1.0\Modules`"",
+        "set `"ProgramFiles=$PfDir`"", "set `"ProgramData=$PdDir`"", "set `"ALLUSERSPROFILE=$PdDir`"", "set `"TEMP=$TmpDir`"", "set `"TMP=$TmpDir`"",
+        'set "DOTNET_GCgen0size=0x400000"', 'set "DOTNET_CLI_TELEMETRY_OPTOUT=1"', 'set "POWERSHELL_TELEMETRY_OPTOUT=1"',
+        "`"$Pwsh`" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$CodeDir\collector.ps1`" %*", 'exit /b %ERRORLEVEL%')
+    return ($L -join "`r`n") + "`r`n"
 }
 $p = [pscustomobject]@{ User = $User; AppName = $AppName; DataDir = $DataDir; BackupDir = $BackupDir; LogPath = $LogPath; Pwsh = $Pwsh; TelemetrySrc = (Join-Path $Stage 'telemetry') }
 $log = $p.LogPath
@@ -71,8 +153,7 @@ try {
     $legacyCode = Join-Path $LegacyProgramFiles 'telemetry'
     if (Test-Path -LiteralPath $legacyCode) {
         $bk = Join-Path $p.BackupDir 'ProgramFiles-HarisGift-telemetry'
-        New-Item -ItemType Directory -Force -Path $bk | Out-Null
-        Copy-Item -Path (Join-Path $legacyCode '*') -Destination $bk -Recurse -Force
+        Copy-Backup $legacyCode $bk
         Remove-Item -LiteralPath $legacyCode -Recurse -Force -ErrorAction SilentlyContinue
         if (-not (Get-ChildItem -LiteralPath $LegacyProgramFiles -Force -ErrorAction SilentlyContinue)) { Remove-Item -LiteralPath $LegacyProgramFiles -Force -ErrorAction SilentlyContinue }
         L "moved legacy code $legacyCode to the backup $bk"
@@ -80,8 +161,7 @@ try {
     # back up existing code, then copy
     if (Test-Path -LiteralPath $code) {
         $bk = Join-Path $p.BackupDir 'ProgramFiles-PCManager-telemetry'
-        New-Item -ItemType Directory -Force -Path $bk | Out-Null
-        Copy-Item -Path (Join-Path $code '*') -Destination $bk -Recurse -Force
+        Copy-Backup $code $bk
         L "backed up old code to $bk"
     }
     New-Item -ItemType Directory -Force -Path (Join-Path $code 'lib') | Out-Null
@@ -90,6 +170,10 @@ try {
         if (Test-Path -LiteralPath (Join-Path $src $f)) { Copy-Item -LiteralPath (Join-Path $src $f) -Destination $code -Force }
     }
     Copy-Item -Path (Join-Path $src 'lib\*') -Destination (Join-Path $code 'lib') -Recurse -Force
+    $tmpDir = Join-Path $pf 'PCManager\tmp'
+    New-Item -ItemType Directory -Force -Path $tmpDir | Out-Null
+    $launcher = Join-Path $code 'run-collector.cmd'
+    if ($p.Pwsh) { [IO.File]::WriteAllText($launcher, (New-CollectorLauncher $p.Pwsh $code $winDir $pf $pd $tmpDir), [Text.Encoding]::ASCII) }
     icacls.exe 'C:\Program Files\PCManager' /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' /C /Q | Out-Null
     icacls.exe 'C:\Program Files\PCManager\*' /reset /T /C /Q | Out-Null
     icacls.exe 'C:\Program Files\PCManager' /setowner '*S-1-5-32-544' /T /C /Q | Out-Null
@@ -100,15 +184,21 @@ try {
     # `schtasks /run /tn PCManager-Sensors` while its window is open and ends it when the window is hidden or closed.
     Unregister-ScheduledTask -TaskName 'PCManager-Sensors' -Confirm:$false -ErrorAction SilentlyContinue
     if ($p.Pwsh) {
-        $arg = "--headless $env:WINDIR\System32\cmd.exe /d /c `"set DOTNET_GCgen0size=0x400000&& `"$($p.Pwsh)`" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$code\collector.ps1`" -DataDir `"$($p.DataDir)`"`""
-        $action    = New-ScheduledTaskAction -Execute "$env:WINDIR\System32\conhost.exe" -Argument $arg -WorkingDirectory $code
+        # the task never starts pwsh directly: it starts the admin-only launcher, which first replaces the inherited (user) environment with a fixed one
+        $arg = "--headless $winDir\System32\cmd.exe /d /c `"`"$launcher`" -DataDir `"$($p.DataDir)`"`""
+        $action    = New-ScheduledTaskAction -Execute "$winDir\System32\conhost.exe" -Argument $arg -WorkingDirectory $code
         $principal = New-ScheduledTaskPrincipal -UserId $p.User -LogonType Interactive -RunLevel Highest
         $settings  = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -Hidden -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -Priority 7
         Register-ScheduledTask -TaskName 'PCManager-Sensors' -Description "$($p.AppName) hardware telemetry collector (read-only sensors), on demand: started by the app while it is open. Code: $code. Data: $($p.DataDir)" -Action $action -Principal $principal -Settings $settings -Force | Out-Null
         L 'task PCManager-Sensors registered (on demand, no logon trigger; not started)'
-        New-Item -ItemType Directory -Force -Path $p.DataDir | Out-Null
-        icacls.exe $p.DataDir /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' /C /Q | Out-Null   # admin-owned: the elevated collector writes here
-        try { & $p.Pwsh -NoProfile -ExecutionPolicy Bypass -File (Join-Path $code 'collector.ps1') -Probe -DataDir $p.DataDir | Out-Null; L 'sensor probe done (probe.txt)' } catch { L "probe failed: $($_.Exception.Message)" }
+        # EVERY folder from ProgramData\PCManager down to the data folder is created or verified here (owner, ACL, no links); a pre-planted one is moved aside
+        $dd = [IO.Path]::GetFullPath($p.DataDir).TrimEnd('\')
+        Initialize-AdminDir (Join-Path $pd 'PCManager') $false
+        $rel = $dd.Substring((Join-Path $pd 'PCManager').Length).Trim('\')
+        $cur = Join-Path $pd 'PCManager'
+        foreach ($part in @($rel -split '\\' | Where-Object { $_ })) { $cur = Join-Path $cur $part; Initialize-AdminDir $cur ($cur -eq $dd) }
+        $probe = Start-Process -FilePath "$winDir\System32\cmd.exe" -ArgumentList ('/d /c ""' + $launcher + '" -Probe -DataDir "' + $dd + '""') -Wait -PassThru -WindowStyle Hidden
+        L "sensor probe done (probe.txt), exit $($probe.ExitCode)"
     } else {
         L 'PowerShell 7 not found: PCManager-Sensors NOT registered (install PowerShell 7 and run the installer again)'
     }

@@ -351,10 +351,15 @@ function Get-NewestMinidump([DateTime]$notBefore) {
         $dir = if ($script:DumpSettings -and $script:DumpSettings.minidumpDir) { $script:DumpSettings.minidumpDir } else { "$env:WINDIR\Minidump" }
         $f = Get-ChildItem -LiteralPath $dir -Filter '*.dmp' -File -ErrorAction Stop | Sort-Object LastWriteTime -Descending | Select-Object -First 1
         if (-not $f) { return $null }
-        $info = [ordered]@{ file = $f.Name; path = $f.FullName; time = $f.LastWriteTime.ToString('yyyy-MM-ddTHH:mm:sszzz'); sizeBytes = $f.Length; copiedTo = $null; matchesThisCrash = ($f.LastWriteTime -ge $notBefore) }
+        $info = [ordered]@{ file = $f.Name; path = $f.FullName; time = $f.LastWriteTime.ToString('yyyy-MM-ddTHH:mm:sszzz'); sizeBytes = $f.Length; copiedTo = $null; adminOnly = $true; matchesThisCrash = ($f.LastWriteTime -ge $notBefore) }
         if ($info.matchesThisCrash) {
             $dest = Join-Path $CrashDir $f.Name
-            if (-not (Test-Path -LiteralPath $dest)) { Copy-Item -LiteralPath $f.FullName -Destination $dest -Force }
+            if (-not (Test-Path -LiteralPath $dest)) {
+                # kernel memory: the copy is created EMPTY, locked to Administrators/SYSTEM, and only then filled (the data folder itself is readable by Users)
+                New-Item -ItemType File -Path $dest | Out-Null
+                icacls.exe $dest /inheritance:r /grant:r '*S-1-5-32-544:F' '*S-1-5-18:F' /C /Q | Out-Null
+                Copy-Item -LiteralPath $f.FullName -Destination $dest -Force
+            }
             $info.copiedTo = "crashes/$($f.Name)"
             $dumps = @(Get-ChildItem -LiteralPath $CrashDir -Filter '*.dmp' -File | Sort-Object LastWriteTime -Descending)
             if ($dumps.Count -gt $MaxDumpCopies) { Add-Type -AssemblyName Microsoft.VisualBasic; $dumps | Select-Object -Skip $MaxDumpCopies | ForEach-Object { [Microsoft.VisualBasic.FileIO.FileSystem]::DeleteFile($_.FullName, 'OnlyErrorDialogs', 'SendToRecycleBin') } }

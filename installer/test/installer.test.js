@@ -35,8 +35,8 @@ test('PowerShell 7 for the highest-privilege task: absolute Program Files path o
   assert.match(elevated, /GetFullPath\(\$Pwsh\)/);
   assert.match(elevated, /StartsWith\(\$pf \+ '\\'/);
   assert.match(elevated, /-ne 'pwsh\.exe'/);
-  assert.match(elevated, /New-ScheduledTaskAction -Execute "\$env:WINDIR\\System32\\conhost\.exe"/);
-  assert.match(elevated, /&& `"\$\(\$p\.Pwsh\)`"/, 'the task runs the validated absolute path');
+  assert.match(elevated, /New-ScheduledTaskAction -Execute "\$winDir\\System32\\conhost\.exe"/, 'the Windows folder comes from the shell API, not the environment');
+  assert.match(elevated, /-ExecutionPolicy Bypass -File `"\$CodeDir\\collector\.ps1`"/, 'the launcher runs the validated absolute path inside the admin-only code folder');
 });
 
 test('ElevatedInstall.ps1 validates every parameter and refuses links', () => {
@@ -101,7 +101,7 @@ test('ElevatedInstall: a link in ANY path component (not just the leaf) is refus
 
 test('sensors collector data folder is admin-owned (ProgramData), and the app reads it', () => {
   assert.ok(elevated.includes("DataDir must be under ProgramData"));
-  assert.ok(elevated.includes('icacls.exe $p.DataDir /inheritance:r'));
+  assert.ok(elevated.includes("Initialize-AdminDir (Join-Path $pd 'PCManager') $false"));
   assert.ok(installer.includes("DataDir = (Join-Path $env:ProgramData 'PCManager"));
   assert.ok(!installer.includes("DataDir = (Join-Path $AppDir"));
   const paths = fs.readFileSync(path.join(__dirname, '..', '..', 'electron', 'platform', 'win', 'paths.js'), 'utf8');

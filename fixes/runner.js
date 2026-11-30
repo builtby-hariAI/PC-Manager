@@ -14,6 +14,8 @@ const HASHES = require('./hashes.json');   // SHA-256 of every fix script, baked
 const OUT_MAX = 4000;
 const ID_RE = /^[a-z0-9-]+$/;
 const PARAM_RE = /^[^\r\n\0"`$;|&<>]*$/; // plain values only: paths, names
+const PARAM_NAME_RE = /^[A-Za-z][A-Za-z0-9]*$/;   // parameter NAMES come from the catalog only
+const RUN_RE = /^[0-9]{8}_[0-9]{6}$/;
 
 function defaultExec(file, args, ms) {
   return new Promise((resolve) => {
@@ -72,6 +74,8 @@ function createRunner(opts = {}) {
     return out;
   }
 
+  const pairsOf = (flat) => { const r = []; for (let i = 0; i < flat.length; i += 2) r.push([flat[i].slice(1), flat[i + 1]]); return r; };
+
   // sort ids into runnable steps and skipped (with a plain reason)
   async function plan(ids, params) {
     const steps = []; const skipped = [];
@@ -82,7 +86,7 @@ function createRunner(opts = {}) {
       if (fix.requires && !(await o.detect(fix.requires))) { skipped.push({ id, status: 'unavailable', message: 'Needs ' + fix.requires.replace(/-/g, ' ') + '.' }); continue; }
       const extra = paramArgs(fix, params && params[id]);
       if (!extra) { skipped.push({ id, status: 'needs-input', message: 'Needs: ' + fix.params.join(', ') + '.' }); continue; }
-      steps.push({ fix, script: fix.script, extra });
+      steps.push({ fix, script: fix.script, extra, pairs: pairsOf(extra) });
     }
     return { steps, skipped };
   }
@@ -105,8 +109,14 @@ function createRunner(opts = {}) {
   //  2. COPY each needed script (and _common.ps1) from the app into the stage, hash the COPIES against the baked SHA-256 table, refuse on mismatch,
   //  3. run only the staged copies; every BackupDir / undo data is inside the admin-only run folder (derived here, never taken from a manifest),
   //  4. write the result file, remove the stage.
-  function bootstrap(steps, runId, resultFile) {
+  //  Undo mode additionally requires every undo folder to exist, be NO link and be owned by Administrators/SYSTEM before a script may read it.
+  function bootstrap(steps, runId, resultFile, mode = 'run') {
+    if (!RUN_RE.test(String(runId))) throw new Error('bad run id');
     const q = (v) => `'${String(v).replace(/'/g, "''")}'`;
+    for (const s of steps) {
+      if (!ID_RE.test(String(s.id)) || !byId.has(s.id)) throw new Error('bad fix id');   // the id becomes a folder name: only catalog ids, never anything else
+      for (const [n] of s.pairs || []) if (!PARAM_NAME_RE.test(n)) throw new Error('bad parameter name');
+    }
     const need = [...new Set(['_common.ps1', ...steps.map((s) => s.script)])];
     const table = need.map((n) => { const h = o.hashes[n]; if (!h) throw new Error('No baked hash for ' + n + ': run node scripts/fix-hashes.js'); return `${q(n)} = ${q(h)}`; }).join('; ');
     const L = ['# Built by Hari - MIT License', "$ErrorActionPreference = 'Stop'",
@@ -116,19 +126,25 @@ function createRunner(opts = {}) {
       `$src = ${q(o.scriptDir)}`,
       `$want = @{ ${table} }`,
       "$res = @()",
+      "function Test-AdminDir($d) { $i = Get-Item -LiteralPath $d -Force -ErrorAction Stop; if (-not $i.PSIsContainer -or ($i.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return $false }; $sid = (Get-Acl -LiteralPath $d).GetOwner([Security.Principal.SecurityIdentifier]).Value; return (@('S-1-5-32-544', 'S-1-5-18') -contains $sid) }",
       "try {",
-      "  New-Item -ItemType Directory -Force -Path $stage, $run | Out-Null",
+      "  if (-not ([IO.Path]::GetFullPath($run)).StartsWith($pcm + '\\fix-runs\\', [StringComparison]::OrdinalIgnoreCase)) { throw 'run folder is outside fix-runs' }",
+      mode === 'undo' ? "  if (-not (Test-AdminDir $run)) { throw 'no admin-owned fix-run folder for this run: nothing was undone' }" : "  New-Item -ItemType Directory -Force -Path $run | Out-Null",
+      "  New-Item -ItemType Directory -Force -Path $stage | Out-Null",
       "  icacls.exe $stage /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' /C /Q | Out-Null",
-      "  icacls.exe $run /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' /C /Q | Out-Null",
+      mode === 'undo' ? '' : "  icacls.exe $run /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' /C /Q | Out-Null",
       "  foreach ($n in $want.Keys) {",
       "    $d = Join-Path $stage $n; Copy-Item -LiteralPath (Join-Path $src $n) -Destination $d -Force",
-      "    $b = [byte[]]@([IO.File]::ReadAllBytes($d) | Where-Object { $_ -ne 13 })",
+      "    $b = [IO.File]::ReadAllBytes($d); $lat = [Text.Encoding]::GetEncoding(28591); $b = $lat.GetBytes($lat.GetString($b).Replace([string][char]13 + [string][char]10, [string][char]10))",
       "    $h = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($b)).Replace('-', '')",
       "    if ($h -ne $want[$n]) { throw ('hash mismatch: ' + $n + ' (the script was changed); nothing was run') }",
       "  }"];
     for (const s of steps) {
-      const args = [`-BackupDir (Join-Path $run ${q(s.id)})`, ...s.args.map((a) => (a.startsWith('-') ? a : q(a)))].join(' ');
-      L.push(`  try { $o = & (Join-Path $stage ${q(s.script)}) ${args} *>&1 | Out-String; $res += [pscustomobject]@{ id = ${q(s.id)}; ok = $true; out = $o } }`,
+      // parameter names come from the catalog, values are ALWAYS quoted (a value that starts with '-' or holds '(' is never code)
+      const args = [`-BackupDir $bd`, ...(s.pairs || []).map(([n, v]) => `-${n} ${q(v)}`)].join(' ');
+      const guard = `$bd = [IO.Path]::GetFullPath((Join-Path $run ${q(s.id)})); if (-not $bd.StartsWith($run.TrimEnd('\\') + '\\', [StringComparison]::OrdinalIgnoreCase)) { throw 'undo folder is outside the run folder' }; ` +
+        (mode === 'undo' ? `if (-not (Test-AdminDir $bd)) { throw 'no admin-owned undo data for this fix' }; ` : '');
+      L.push(`  try { ${guard}$o = & (Join-Path $stage ${q(s.script)}) ${args} *>&1 | Out-String; $res += [pscustomobject]@{ id = ${q(s.id)}; ok = $true; out = $o } }`,
         `  catch { $res += [pscustomobject]@{ id = ${q(s.id)}; ok = $false; out = $_.Exception.Message } }`);
     }
     L.push("} catch { $res += [pscustomobject]@{ id = '*'; ok = $false; out = $_.Exception.Message } }",
@@ -136,9 +152,9 @@ function createRunner(opts = {}) {
     return L.join('\n') + '\n';
   }
 
-  async function runElevated(steps, runId, resultFile) {
+  async function runElevated(steps, runId, resultFile, mode = 'run') {
     const runDir = path.join(o.adminRoot, runId);
-    await elevate({ script: bootstrap(steps, runId, resultFile), runDir, runId, resultFile });
+    await elevate({ script: bootstrap(steps, runId, resultFile, mode), runDir, runId, resultFile });
     const rp = path.join(runDir, resultFile);
     let rows = null;
     try { rows = JSON.parse(String(o.fs.readFileSync(rp, 'utf8')).replace(/^\uFEFF/, '')); } catch { /* declined or crashed */ }
@@ -162,7 +178,7 @@ function createRunner(opts = {}) {
     }
     const adm = steps.filter((x) => x.fix.admin);
     if (adm.length) {
-      const er = await runElevated(adm.map((s) => ({ id: s.fix.id, script: s.script, args: s.extra })), runId, 'result.json');
+      const er = await runElevated(adm.map((s) => ({ id: s.fix.id, script: s.script, pairs: s.pairs })), runId, 'result.json');
       for (const s of adm) {
         const row = er && er.rows.find((x) => x.id === s.fix.id);
         if (!er) results.push({ id: s.fix.id, status: 'cancelled', admin: true, message: 'Administrator permission was not given. Nothing was changed.' });
@@ -178,23 +194,27 @@ function createRunner(opts = {}) {
     return { ok: results.every((r) => r.status === 'done'), runId, results };
   }
 
-  // undo = import the saved registry backups / power plan for fixes whose undo.type is 'script'
+  // undo = import the saved registry backups / power plan for fixes whose undo.type is 'script'.
+  // The manifest sits in a user-writable folder, so it is only an INDEX of which ids ran: an id counts only when it is a catalog id (strict regex), and
+  // admin / undo type / every path are taken from the catalog and derived here. The elevated side reads only the admin-owned fix-runs\<runId>\<id> folders.
   async function undo(runId, ids) {
-    if (!/^[0-9]{8}_[0-9]{6}$/.test(String(runId))) return { ok: false, message: 'Bad run id.' };
+    if (!RUN_RE.test(String(runId))) return { ok: false, message: 'Bad run id.' };
     const runDir = path.join(o.backupRoot, runId);
     let manifest;
     try { manifest = JSON.parse(o.fs.readFileSync(path.join(runDir, 'manifest.json'), 'utf8')); } catch { return { ok: false, message: 'No saved backup for that run.' }; }
-    const want = Object.keys(manifest.fixes).filter((id) => !ids || ids.includes(id));
+    const claimed = manifest && manifest.fixes && typeof manifest.fixes === 'object' ? Object.keys(manifest.fixes) : [];
+    const only = Array.isArray(ids) ? ids.map(String) : null;
+    const want = claimed.filter((id) => ID_RE.test(id) && byId.has(id) && (!only || only.includes(id)));
     const results = []; const adm = [];
     for (const id of want) {
-      const m = manifest.fixes[id];
-      if (m.undo !== 'script') { results.push({ id, status: 'manual', message: byId.get(id).undo.steps }); continue; }
-      if (m.admin) { adm.push({ id, script: 'undo-generic.ps1', args: [] }); continue; }   // its data is in adminRoot/<runId>/<id>, derived by the elevated side
-      const r = await o.exec(o.psPath, psArgs('undo-generic.ps1', ['-BackupDir', m.backupDir]), 120000);
+      const fix = byId.get(id);
+      if (fix.undo.type !== 'script') { results.push({ id, status: 'manual', message: fix.undo.steps }); continue; }
+      if (fix.admin) { adm.push({ id, script: 'undo-generic.ps1', pairs: [] }); continue; }   // its data is in adminRoot/<runId>/<id>, derived by the elevated side
+      const r = await o.exec(o.psPath, psArgs('undo-generic.ps1', ['-BackupDir', path.join(runDir, id)]), 120000);
       results.push({ id, status: r.exit === 0 ? 'undone' : 'failed', output: clip(r.out) });
     }
     if (adm.length) {
-      const er = await runElevated(adm, runId, 'result-undo.json');
+      const er = await runElevated(adm, runId, 'result-undo.json', 'undo');
       for (const s of adm) {
         const row = er && er.rows.find((x) => x.id === s.id);
         results.push({ id: s.id, status: !er ? 'cancelled' : row && row.ok ? 'undone' : 'failed', output: clip(String((row && row.out) || (er && er.batchError) || '')) });

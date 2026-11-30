@@ -23,11 +23,11 @@ const retireTargets = (det) => det.tasks.length + det.programFiles.length + det.
 const hasManifest = (dir) => { try { return fs.readdirSync(path.join(dir, 'migration')).some((n) => /^manifest-/.test(n)); } catch { return false; } };
 
 /**
- * run({ userData, env, confirm, elevate?, now?, log? }) -> { status, ... }
+ * run({ userData, env, confirm, elevate?, adminDir? (tests: a throw-away admin staging folder), now?, log? }) -> { status, ... }
  *   confirm(view) -> Promise<'migrate' | 'later'>   (the Hari Signature confirmation screen)
  * status: 'already-done' | 'nothing-found' | 'later' | 'import-failed' | 'retired' | 'retired-with-issues'
  */
-async function run({ userData, env, confirm, elevate, now = new Date(), log = () => {} }) {
+async function run({ userData, env, confirm, elevate, adminDir, now = new Date(), log = () => {} }) {
   const prev = readState(userData);
   // Final only when it really finished. A failed import or a partial retire is retried on later launches (idempotent), at most MAX_TRIES times.
   const final = prev && (prev.migration === 'nothing-found' || (prev.migration === 'done' && prev.retired === true));
@@ -61,7 +61,7 @@ async function run({ userData, env, confirm, elevate, now = new Date(), log = ()
 
   const sbh = setupByHari.write(userData, det);   // before retire removes the old folder: Hari's note, before/after and changelog for this friend
   const backupDir = path.join(userData, 'migration-backup-' + now.toISOString().replace(/[-:]/g, '').replace(/\..*/, '').replace('T', '_'));
-  const rep = await migrate.retire(det, { backupDir, importResult, schtasks: env.schtasks, elevate, dryRun: false, now });
+  const rep = await migrate.retire(det, { backupDir, importResult, schtasks: env.schtasks, elevate, adminDir, dryRun: false, now });
   const status = rep.retired ? 'retired' : 'retired-with-issues';
   writeState(userData, { migration: rep.retired ? 'done' : 'partial', attempts: rep.retired ? tries : tries + 1, at: now.toISOString(), retired: rep.retired, copied: importResult.copied, backupDir, handoffDir: ai.found ? handoffDir : null, uacPrompts: rep.uacPrompts, errors: rep.errors, setUpByHari: sbh.written });
   return { status, importResult, retire: rep, backupDir, handoffDir: ai.found ? handoffDir : null };
