@@ -30,22 +30,15 @@ final class SensorReader {
         let group: String
     }
     private var found: [Found] = []
-    /// GPU die key candidates. From the chip's family when the CPU brand is known (fixed, values checked on every read);
-    /// otherwise guessed from the keys that answer, and guessed again whenever none of them gives a valid reading.
-    private var gpuKeys: [String] = []
-    private var gpuFamilyKnown = false
+    /// GPU temperature from SMC keys on Apple Silicon chips without a GPU HID sensor (M4 and later).
+    private var gpuTracker: GPUTempTracker? = nil
     private var fanCount = 0
     private var fanNames: [String] = []
 
     init() {
         discoverSMC()
         if isAppleSilicon {
-            if let family = gpuKeyFamily(brand: sysctlString("machdep.cpu.brand_string") ?? "") {
-                gpuKeys = family
-                gpuFamilyKnown = true
-            } else {
-                gpuKeys = pickGPUKeys { valid(smc.getValue($0)) }
-            }
+            gpuTracker = GPUTempTracker(brand: sysctlString("machdep.cpu.brand_string") ?? "", valid: validSMC)
         }
         if let n = smc.getValue("FNum") { fanCount = max(0, min(Int(n), 10)) }
         for i in 0..<fanCount {
@@ -55,6 +48,12 @@ final class SensorReader {
             }
             fanNames.append(name!)
         }
+    }
+
+    /// An SMC key's value when it is a plausible temperature.
+    private func validSMC(_ key: String) -> Double? {
+        let v = smc.getValue(key)
+        return valid(v) ? v : nil
     }
 
     private func valid(_ v: Double?) -> Bool {
@@ -124,13 +123,7 @@ final class SensorReader {
         if let g = average(hid("GPU MTR Temp", hidTemps)) {
             out.gpuTemp = g
         } else {
-            var g = average(gpuKeys.compactMap { smc.getValue($0) }.filter { valid($0) })
-            if g == nil && !gpuFamilyKnown {
-                // Unknown chip and no usable key right now: probe the families again so the reading can recover.
-                gpuKeys = pickGPUKeys { valid(smc.getValue($0)) }
-                g = average(gpuKeys.compactMap { smc.getValue($0) }.filter { valid($0) })
-            }
-            out.gpuTemp = g
+            out.gpuTemp = gpuTracker?.read(valid: validSMC)
         }
         if let s = average(hid("SOC MTR Temp", hidTemps)) { out.temps["SoC"] = s }
         if let a = average(hid("ANE MTR Temp", hidTemps)) { out.temps["Neural Engine"] = a }

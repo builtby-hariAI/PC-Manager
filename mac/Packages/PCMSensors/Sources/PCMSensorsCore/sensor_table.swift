@@ -89,3 +89,30 @@ public func pickGPUKeys(present: (String) -> Bool) -> [String] {
     }
     return best
 }
+
+/// Apple Silicon GPU temperature from SMC keys, for chips without a "GPU MTR Temp" HID sensor.
+/// With a known chip the key family is fixed and every key is checked on each read, so readings recover by themselves.
+/// With an unknown chip the family is guessed from the keys that answer, and guessed again whenever none of the
+/// cached keys gives a valid reading.
+public struct GPUTempTracker {
+    public private(set) var keys: [String]
+    public let familyKnown: Bool
+
+    /// `valid` reads one key and returns its temperature only when it is plausible.
+    public init(brand: String, valid: (String) -> Double?) {
+        if let family = gpuKeyFamily(brand: brand) {
+            keys = family; familyKnown = true
+        } else {
+            keys = pickGPUKeys { valid($0) != nil }; familyKnown = false
+        }
+    }
+
+    public mutating func read(valid: (String) -> Double?) -> Double? {
+        if let t = Self.average(keys.compactMap(valid)) { return t }
+        guard !familyKnown else { return nil }
+        keys = pickGPUKeys { valid($0) != nil }
+        return Self.average(keys.compactMap(valid))
+    }
+
+    static func average(_ v: [Double]) -> Double? { v.isEmpty ? nil : v.reduce(0, +) / Double(v.count) }
+}

@@ -113,4 +113,30 @@ final class LightMathTests: XCTestCase {
         XCTAssertNil(LightMath.ramLoadPct(totalBytes: 0, pageSize: 1, active: 1, inactive: 0, speculative: 0, wired: 0,
                                           compressed: 0, purgeable: 0, external: 0))
     }
+
+    func testGPUTrackerKnownChipRecoversWhenKeysComeBack() {
+        var values: [String: Double] = [:]          // nothing answers at start-up
+        var t = GPUTempTracker(brand: "Apple M4", valid: { values[$0] })
+        XCTAssertTrue(t.familyKnown)
+        XCTAssertNil(t.read(valid: { values[$0] }))
+        values = ["Tg0G": 40, "Tg0H": 44]
+        XCTAssertEqual(t.read(valid: { values[$0] }), 42)
+    }
+
+    func testGPUTrackerUnknownChipReprobesWhenCachedKeysGoQuiet() {
+        var values: [String: Double] = ["Tg0G": 40]  // only one M4 key answers at start-up
+        var t = GPUTempTracker(brand: "", valid: { values[$0] })
+        XCTAssertFalse(t.familyKnown)
+        XCTAssertEqual(t.read(valid: { values[$0] }), 40)
+        values = ["Tg0H": 50]                        // the cached key goes quiet, another answers
+        XCTAssertEqual(t.read(valid: { values[$0] }), 50)
+    }
+
+    func testGPUTrackerUnknownChipEmptyAtStartRecovers() {
+        var values: [String: Double] = [:]
+        var t = GPUTempTracker(brand: "Intel", valid: { values[$0] })
+        XCTAssertNil(t.read(valid: { values[$0] }))
+        values = ["Tf14": 30, "Tf18": 34]           // M3 keys appear later
+        XCTAssertEqual(t.read(valid: { values[$0] }), 32)
+    }
 }
