@@ -8,7 +8,7 @@ A short welcome screen. It asks a few simple questions.
 - Where your games live (if you play games).
 - What Game Mode should keep open.
 
-You can change answers later in **Settings** (check) and, on the home screen, **Notifications and Game Mode settings**. The exact welcome questions are (check).
+You can change answers later in **Settings** and, on the home screen, **Notifications and Game Mode settings**. The exact welcome questions are (check).
 
 ## What PC-Manager does
 - Shows live CPU, graphics, memory and temperatures.

@@ -18,4 +18,4 @@
 Turn it off to go back to Stable.
 
 ## Check by hand
-There is no **Check now** button in the app yet (check). When an update is ready, an **Update ready** badge appears with **Install now**.
+There is no **Check now** button in the app yet. When an update is ready, an **Update ready** badge appears with **Install now**.
