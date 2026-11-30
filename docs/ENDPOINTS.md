@@ -46,15 +46,15 @@ Ported: `open-reliability`, `open-eventviewer`, `open-devmgr`, `open-diskcleanup
 | POST | `/api/settings` | validated partial update | yes | Node |
 | GET | `/api/sessions` | gaming sessions from the collector | yes | Node |
 | GET | `/api/records` | all-time records | yes | Node |
-| GET | `/api/crashes[?id=]` | black-box crash index / one report (+ event log) | yes | Node (index and report; event-log summary todo) |
+| GET | `/api/crashes[?id=]` | black-box crash index / one report (+ event log) | yes | Node (index, report and the 7-day Windows event-log summary) |
 | GET | `/api/components` | installed components | yes | child |
 | GET | `/api/history?range=&series=` | sensor history charts from CSV | yes | Node |
 | GET | `/api/journal` | auto timeline from event logs | yes | Node (event logs via one short read-only PowerShell call) |
 | GET | `/api/projects`, POST `/api/launch-project` | dev project launcher | yes | Node |
 | GET | `/api/updates` | Windows/driver updates | yes | Node (registry + local update history; offline) |
 | GET | `/api/cleanup` | cleanup candidates | yes | Node (sizes only; Recycle Bin emptying asks first in a native dialog: `POST /api/cleanup/empty-recycle`) |
-| GET | `/api/icons` | app icon choices | yes | todo |
-| GET | `/api/bench/status` | benchmark state | yes | todo |
+| GET | `/api/icons` | app icon choices | yes | Node (bundled icons) |
+| GET | `/api/bench/status` | benchmark state | yes | Node (saved results; running a benchmark is not ported) |
 | GET | `/api/storage[?refresh=1]` | disk usage scan (child + cache) | yes | Node (own walker, cached 30 min) |
 | GET | `/api/codestats` | code statistics (child + cache) | yes | Node (git, cached 5 min) |
 | GET | `/api/energy` | power/cost estimate | yes | Node |
@@ -63,7 +63,7 @@ Ported: `open-reliability`, `open-eventviewer`, `open-devmgr`, `open-diskcleanup
 
 ## Add-on modules (gift-modules, appended to the server when present)
 
-These belong to the AI / life / notes add-ons and moved to HariAI (a separate app). The shell answers `501 { notPorted:true, hariAI:true, card:{title:'Get HariAI', url} }` so the page can show a card. `/api/clips`, `/api/netstats` and `/api/ready` (the readiness card; its Home pill shows "Reconnecting..." until it is ported) stay todo.
+These belong to the AI / life / notes add-ons and moved to HariAI (a separate app). The shell answers `501 { notPorted:true, hariAI:true, card:{title:'Get HariAI', url} }` so the page can show a card. `/api/clips`, `/api/netstats` and `/api/ready` (the readiness card and the Home pill) are now Node (`clips.js`, `netstats.js`, `ready.js`).
 
 | Method | Paths | What |
 |---|---|---|
@@ -80,3 +80,21 @@ These belong to the AI / life / notes add-ons and moved to HariAI (a separate ap
 
 - Voice service on `127.0.0.1:48779` (separate process; CSP `connect-src` allows it).
 - Phone companion on port 48778 (`app/phone/phone-server.ps1`, separate program, started on demand only).
+
+## Beta features (Node, `electron/api/`)
+
+| Method | Path | What |
+|---|---|---|
+| GET | `/api/home` | live stats for the compact home (CPU, GPU, RAM, temps, fans, drives) + Game Mode state |
+| GET/POST | `/api/gamemode` `{active, browsers?, remember?, dryRun?}` | Game Mode on/off. Also the actions `game-mode-engage` / `game-mode-restore` |
+| POST | `/api/ready/fix` `{id}` | whitelist: `start-ollama`, `start-sensors` |
+| GET | `/api/help` | Report-a-problem issue URL (prefilled), Ask HariAI availability / Get HariAI card, Discord link |
+| POST | `/api/help/ask` `{question}` | forwards to HariAI `POST /v1/ask` with a small stats + health summary |
+| GET | `/api/setupbyhari`, POST `/api/setupbyhari/unlock` `{unlocked?}` | "Set up by Hari" note + before/after + changelog (hidden until 5 taps on the title; content: `<userData>/set-up-by-hari.json`) |
+| GET | `/home`, `/home/*` | the compact home page (not an API route) |
+
+### Kit local API (127.0.0.1, bearer token, discovery file `pcmanager.json`)
+
+`GET /v1/system_stats`, `GET /v1/game_mode`, `POST /v1/game_mode {active}`, `GET /v1/game_detect` (fullscreen app or a known game from games.json).
+A remote caller never closes browsers unless the user already chose "close". HariAI side (assumed routes, tolerate 404): `POST /v1/voice {active}` and `POST /v1/ask`.
+Settings keys (ui): `ui.gm.browsers` ask|close|keep, `ui.gm.elevate` (allow the UAC prompt for pausing Windows Update), `ui.gm.pauseUpdates`, `ui.gm.reloadAI`, `ui.gm.reopenBrowsers`, `ui.muted`, `ui.notify.temps|problems|update`, `ui.discordUrl`, `ui.startView` (compact|full), `ui.localApi`, `ui.setByHari`.

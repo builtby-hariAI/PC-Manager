@@ -1,0 +1,92 @@
+<!doctype html>
+<!-- Built by Hari - MIT License -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="hg-token" content="__HG_TOKEN__">
+<title>PC Manager</title>
+<link rel="stylesheet" href="/home/compact.css">
+<script>(function(){try{var r=document.documentElement,m=window.matchMedia("(prefers-color-scheme: dark)"),t=null;try{t=localStorage.getItem("hg-theme-v2")}catch(e){}
+r.setAttribute("data-theme",t==="light"||t==="dark"?t:(m.matches?"dark":"light"));
+if(!t&&m.addEventListener)m.addEventListener("change",function(){r.setAttribute("data-theme",m.matches?"dark":"light")})}catch(e){}})();</script>
+</head>
+<body>
+<main class="app" id="app">
+  <header class="top">
+    <div>
+      <h1 class="ttl" id="title" tabindex="0">PC Manager</h1>
+      <p class="sub" id="sub">Live from this PC</p>
+    </div>
+    <div class="tools">
+      <button class="icon-btn" id="mute" type="button" aria-pressed="false" title="Sound cues on. Click to mute everything"><svg class="ic" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="wave" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg><span class="sr">Sound</span></button>
+      <button class="icon-btn" id="theme" type="button" title="Switch light or dark"><svg class="ic" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg><span class="sr">Theme</span></button>
+    </div>
+  </header>
+
+  <div class="status-row">
+    <a class="pill wait" id="ready-pill" href="/#ready"><span class="dot"></span><span id="ready-text">Checking...</span></a>
+    <a class="btn2" id="full" href="/">Full dashboard<svg class="ic" viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></svg></a>
+  </div>
+
+  <div class="gm-banner" id="gm-banner" hidden role="status"><span class="ring"></span><b>Game Mode is on</b><span id="gm-since"></span></div>
+
+  <section class="tiles" aria-label="Live stats">
+    <div class="card tile" id="t-cpu"><span class="lab">CPU</span><span class="num" id="cpu-n">--</span><span class="dl" id="cpu-s">&nbsp;</span><svg class="spark" id="cpu-g" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true"><path class="ln"/></svg></div>
+    <div class="card tile" id="t-gpu"><span class="lab">GPU</span><span class="num" id="gpu-n">--</span><span class="dl" id="gpu-s">&nbsp;</span><svg class="spark" id="gpu-g" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true"><path class="ln"/></svg></div>
+    <div class="card tile" id="t-ram"><span class="lab">Memory</span><span class="num" id="ram-n">--</span><span class="dl" id="ram-s">&nbsp;</span><div class="bar"><i id="ram-b"></i></div></div>
+    <div class="card tile" id="t-temp"><span class="lab">Temperatures</span><span class="num" id="temp-n">--</span><span class="dl" id="temp-s">&nbsp;</span><span class="dl mu" id="temp-s2">&nbsp;</span></div>
+    <div class="card tile wide" id="t-fan"><span class="lab">Fans</span><span class="fans" id="fans">No fan readings yet</span></div>
+  </section>
+
+  <section class="quick" aria-label="Quick actions">
+    <div class="card qa" id="qa-gm"><span class="lab">Game Mode</span><span class="qa-s" id="gm-s">Off</span><button class="btn" id="gm-btn" type="button">Turn on</button><span class="qa-note" id="gm-note"></span></div>
+    <div class="card qa" id="qa-clean"><span class="lab">Cleanup</span><span class="qa-s" id="clean-s">Checking...</span><a class="btn2" href="/#cleanup">Open</a></div>
+    <div class="card qa" id="qa-health"><span class="lab">Health</span><span class="qa-s" id="health-s">One-tap check</span><a class="btn2" href="/#diag">Run check</a></div>
+  </section>
+
+  <section class="card panel" id="shb" hidden>
+    <div class="ch-h"><b>Set up by Hari</b><button class="link" id="shb-lock" type="button">Hide</button></div>
+    <p class="note" id="shb-note"></p>
+    <div id="shb-ba"></div>
+    <details id="shb-log"><summary>What Hari changed</summary><div class="cells"><table><thead><tr><th>Date</th><th>Area</th><th>What</th><th>Undo</th></tr></thead><tbody id="shb-rows"></tbody></table></div></details>
+  </section>
+
+  <details class="card panel" id="help">
+    <summary>Help</summary>
+    <div class="help">
+      <button class="btn2" id="h-report" type="button">Report a problem</button>
+      <div id="h-ask-wrap">
+        <div class="ask" id="h-ask" hidden><input id="h-q" type="text" maxlength="1000" placeholder="Ask HariAI about this PC" aria-label="Ask HariAI"><button class="btn2" id="h-send" type="button">Ask</button></div>
+        <p class="answer" id="h-ans" hidden></p>
+        <div class="card inner" id="h-get" hidden><b>Get HariAI</b><span class="dl mu" id="h-get-t"></span><button class="btn2" id="h-get-b" type="button">Get HariAI</button></div>
+      </div>
+      <button class="btn2" id="h-discord" type="button" hidden>Join the Discord</button>
+    </div>
+  </details>
+
+  <details class="card panel" id="prefs">
+    <summary>Notifications and Game Mode settings</summary>
+    <div class="form">
+      <label class="chk"><input type="checkbox" id="p-temps"> Tell me when temperatures are high</label>
+      <label class="chk"><input type="checkbox" id="p-problems"> Tell me about problems (low disk space, crashes)</label>
+      <label class="chk"><input type="checkbox" id="p-update"> Tell me when an update is ready</label>
+      <div class="row3">
+        <label>CPU limit (C)<input type="number" id="p-cpu" min="50" max="110"></label>
+        <label>GPU limit (C)<input type="number" id="p-gpu" min="50" max="110"></label>
+        <label>Disk free (%)<input type="number" id="p-disk" min="1" max="50"></label>
+      </div>
+      <label>Game Mode and browsers
+        <select id="p-browsers"><option value="ask">Ask me each time</option><option value="close">Close them</option><option value="keep">Leave them open</option></select>
+      </label>
+      <label>Discord invite link<input type="text" id="p-discord" maxlength="80" placeholder="https://discord.gg/your-invite"></label>
+      <p class="dl mu" id="p-msg">&nbsp;</p>
+    </div>
+  </details>
+
+  <footer class="foot">PC Manager v__VERSION__ &middot; Built by Hari</footer>
+</main>
+<script src="/home/cues.js"></script>
+<script src="/home/compact.js"></script>
+</body>
+</html>
