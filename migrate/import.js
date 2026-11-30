@@ -37,6 +37,7 @@ async function importData(det, { dataDir, dryRun = false, now = new Date() }) {
       if (sha256(dest) === sha256(c.src)) { res.skipped++; return { ...c, dest, hash: sha256(c.src) }; }
       res.conflicts.push(dest);
       dest += '.legacy';
+      if (exists(dest) && sha256(dest) === sha256(c.src)) { res.skipped++; return { ...c, dest, hash: sha256(c.src) }; }
     }
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     fs.copyFileSync(c.src, dest);
