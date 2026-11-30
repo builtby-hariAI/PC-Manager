@@ -10,7 +10,7 @@ const DAILY_MS = 24 * 60 * 60 * 1000;
 // PUBLIC_KEY: paste the Ed25519 PUBLIC key here (PEM, or 32 raw bytes in base64) once Hari has created the update-signing key with the kit's
 // scripts/gen-update-key.js (the private key stays on his PC / Mac keychain, never in the repo). While this is empty the updater is OFF: the kit refuses
 // to run without a key, so no update can be checked, downloaded or installed. Releases are signed by scripts/release.ps1 (kit sign-update.js).
-const PUBLIC_KEY = '';
+const PUBLIC_KEY = 'Y/rJhgXZYdwZXlD61wkPaMfRUDy1VGqJLb4DP7NfGF4=';   // Ed25519 public key made by Hari (30 Nov 2026); the private key never enters this repo
 const AUTO_INSTALL = !!PUBLIC_KEY;   // with signed manifests verified, install-on-next-launch applies again
 const BETA_KEY = 'ui.updateBeta';          // settings.json -> ui["ui.updateBeta"] (default off = Stable channel)
 

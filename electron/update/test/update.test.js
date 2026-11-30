@@ -42,7 +42,7 @@ test('start: checks on launch, daily interval, quiet defaults, stable channel', 
   const real = require('../../../vendor/hari-app-kit/packages/updater/src').createUpdater;
   const c = start({ settings: fakeSettings(), userData: dir, gameModeDir: dir, autoUpdater: au, env: {}, createUpdater: (o) => { opt = o; return real(o); } });
   assert.equal(opt.owner, 'builtby-hariAI'); assert.equal(opt.repo, 'PC-Manager'); assert.equal(opt.intervalMs, 86400000);
-  assert.equal(au.checks, 1); assert.equal(au.channel, 'latest'); assert.equal(au.autoDownload, false, 'signed mode: the kit downloads only after the manifest signature is verified'); assert.equal(au.autoInstallOnAppQuit, false, 'no install on its own until signed manifests are verified');
+  assert.equal(au.checks, 1); assert.equal(au.channel, 'latest'); assert.equal(au.autoDownload, false, 'signed mode: the kit downloads only after the manifest signature is verified'); assert.equal(au.autoInstallOnAppQuit, true, 'signed manifests are verified, so install-on-next-launch applies');
   c.stop();
 });
 
@@ -57,7 +57,7 @@ test('Game Mode on: no check, no install-on-quit; off: the deferred check runs',
   await sleep(120);
   assert.equal(c.state().paused, false);
   assert.equal(au.checks, 1, 'deferred check ran after Game Mode ended');
-  assert.equal(au.autoInstallOnAppQuit, false, 'auto-install stays off after Game Mode ends (Beta: Install now only)');
+  assert.equal(au.autoInstallOnAppQuit, true, 'install-on-quit returns after Game Mode ends');
   // and back on while running
   fs.writeFileSync(gameMode.flagPath(dir), 'x'); await sleep(120);
   assert.equal(au.autoInstallOnAppQuit, false);
@@ -96,10 +96,10 @@ test('logs: files older than 30 days are removed, newer logs and other files sta
   assert.equal(logs.cleanOldLogs(path.join(dir, 'nope')), 0);
 });
 
-test('auto-install is off by default; only the loopback dev feed + PCM_DEV_AUTO_INSTALL can turn it on', () => {
+test('auto-install follows the signing key: on with a key; with no key only the loopback dev feed + PCM_DEV_AUTO_INSTALL can turn it on', () => {
   const c = require('../config');
-  assert.equal(c.autoInstall({}, null), false);
-  assert.equal(c.autoInstall({ PCM_DEV: '1', PCM_DEV_AUTO_INSTALL: '1' }, null), false, 'needs the dev feed');
+  assert.equal(c.autoInstall({}, null), !!c.PUBLIC_KEY);
+  assert.equal(Buffer.from(c.PUBLIC_KEY, 'base64').length, 32, 'the embedded key is a raw 32-byte Ed25519 public key');
   assert.equal(c.autoInstall({ PCM_DEV: '1', PCM_DEV_AUTO_INSTALL: '1' }, 'http://127.0.0.1:1/'), true);
 });
 
@@ -116,9 +116,8 @@ test('Install now: refused while Game Mode is on, runs when ready', async () => 
 });
 
 test('no signing key yet: updates are OFF (nothing is checked, downloaded or installed)', () => {
-  assert.equal(updates.PUBLIC_KEY, '', 'the shipped key is empty until Hari creates it');
   const au = fakeAu(); const dir = tmp();
-  const c = updates.start({ settings: fakeSettings(), userData: dir, gameModeDir: dir, autoUpdater: au, env: {}, version: '0.2.0' });
+  const c = updates.start({ settings: fakeSettings(), userData: dir, gameModeDir: dir, autoUpdater: au, env: {}, version: '0.2.0', publicKey: '' });
   assert.equal(c.state().disabled, 'no update-signing key yet');
   assert.equal(au.checks, 0); assert.equal(c.installNow(), false);
   assert.match(fs.readFileSync(path.join(dir, 'logs', 'updater.log'), 'utf8'), /updates are off/);
