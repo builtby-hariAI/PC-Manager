@@ -1,0 +1,302 @@
+{
+ "cpu.temp": {
+ "term": "Processor temperature",
+ "text": "How hot the processor is. Idle 35-50 °C / 95-122 °F and gaming 60-80 °C / 140-176 °F are normal. It slows itself down near its limit (often 90 to 100 °C), so worry if it sits above 85 °C / 185 °F."
+ },
+ "cpu.tctl": {
+ "term": "Tctl",
+ "text": "AMD's control temperature for the processor, the number fans react to. On your processor it matches the real temperature. Same limits: worry above 85 °C / 185 °F."
+ },
+ "gpu.temp": {
+ "term": "Graphics card temperature",
+ "text": "The graphics card's main temperature. 30-50 °C / 86-122 °F idle and 60-80 °C / 140-176 °F gaming are normal. Above 85 °C / 185 °F, check fans and airflow."
+ },
+ "gpu.hotspot": {
+ "term": "GPU hotspot",
+ "text": "The hottest point on the graphics chip. Under 85 °C / 185 °F while gaming is great; above 100 °C / 212 °F means check fans and airflow."
+ },
+ "gpu.vram": {
+ "term": "VRAM",
+ "text": "Graphics card memory. Games and AI share it; if it's full, things stutter. Game Mode frees it."
+ },
+ "load": {
+ "term": "Load",
+ "text": "How busy the processor or graphics card is, from 0 to 100%. High while gaming is normal and good. High while you're doing nothing means something runs in the background: check Task Manager."
+ },
+ "cpu.clock": {
+ "term": "Clock speed",
+ "text": "How fast the processor is running right now, in GHz. It goes up and down by itself all the time, up to about 4.5 GHz on most processors. Low at idle is normal."
+ },
+ "cpu.power": {
+ "term": "Package power",
+ "text": "Electricity the whole processor uses, in watts. 20-35 W idle and 50-80 W gaming are normal for a typical gaming processor. Higher than that for long is unusual."
+ },
+ "power": {
+ "term": "Power",
+ "text": "Electricity used, in watts. A gaming graphics card uses roughly 100-450 W while gaming, depending on the model, and about 10-20 W idle; the processor 20-80 W. Sudden drops to zero during a game can mean a crash."
+ },
+ "gpu.fan": {
+ "term": "Graphics card fan",
+ "text": "How fast the graphics card's fans spin. They stop completely at idle (0 rpm is normal and quiet). While gaming 1000-2000 rpm is normal; always at maximum means it's too hot inside the case."
+ },
+ "fan.rpm": {
+ "term": "RPM",
+ "text": "Revolutions per minute: how fast a fan spins. Case fans 500-1500 rpm and the CPU fan 600-2000 rpm are normal. A fan that should spin but shows 0 rpm is unplugged or broken."
+ },
+ "ram.used": {
+ "term": "Memory (RAM)",
+ "text": "Short-term memory for open apps and games (32 GB on this PC). Under 70% used is comfortable. Above 90% for long, things slow down: close some apps or browser tabs."
+ },
+ "drive.temp": {
+ "term": "Drive temperature",
+ "text": "How hot a drive is. Under 60 °C / 140 °F is normal for the NVMe (C:) and under 50 °C / 122 °F for the SATA SSD ({{GAMES_DRIVE}}). Above 70 °C / 158 °F they slow down to protect themselves."
+ },
+ "drive.health": {
+ "term": "Drive health (SMART)",
+ "text": "The drive's own report card. Life left starts at 100% and drops slowly over years; below 10%, back up and plan a replacement. Any warning here is worth telling Hari."
+ },
+ "drive.tbw": {
+ "term": "TBW (written)",
+ "text": "Total terabytes ever written to the drive. Drives are rated for hundreds of TB (a typical 1 TB NVMe about 300 to 600 TB). Normal use adds maybe 10-20 TB a year, so it lasts many years."
+ },
+ "mb.v12": {
+ "term": "+12V",
+ "text": "The main voltage from the power supply. 11.4-12.6 V is normal. Readings outside that, or crashes together with drops, can point to the power supply. Motherboard readings are rough estimates."
+ },
+ "net.rate": {
+ "term": "Network up / down",
+ "text": "How much data is moving right now. Download is what comes in (games, videos), upload is what goes out (streams, cloud backups). Big numbers when idle usually mean a launcher is updating."
+ },
+ "sys.uptime": {
+ "term": "Uptime",
+ "text": "How long since the last restart. Restarting every few days keeps Windows fresh; more than a week, a restart can fix odd slowdowns."
+ },
+ "game.session": {
+ "term": "Gaming session",
+ "text": "Counted when the graphics card is busy above 60% for at least 3 minutes. The game is whatever app was in front. Short loading screens don't end a session."
+ },
+ "display.refresh": {
+ "term": "Refresh rate",
+ "text": "How many times a second the monitor redraws, in Hz. Set it to the highest your monitor offers (Settings > Display > Advanced display); 60 Hz or less makes games feel choppy."
+ },
+ "display.gsync": {
+ "term": "G-SYNC",
+ "text": "NVIDIA tech that matches the monitor to the game's frame rate, so there's no tearing or stutter. Turn it on in the NVIDIA Control Panel if your monitor supports G-SYNC or G-SYNC Compatible."
+ },
+ "display.hdr": {
+ "term": "HDR",
+ "text": "High dynamic range: brighter highlights and richer colour. Only for HDR-capable monitors. If HDR looks washed out, run the Windows HDR Calibration app or turn it off."
+ },
+ "app.gamemode": {
+ "term": "Game Mode",
+ "text": "Hari's Game Mode app: closes background apps (keeps Spotify, Discord, launchers, anti-cheat, FanControl, Razer, RGB and recorders) and stops the AI tools to free VRAM. The PC stays on the High performance power plan all the time."
+ },
+ "sys.powerplan": {
+ "term": "Power plan",
+ "text": "Windows' speed-versus-energy setting. This PC stays on High performance always, for steady gaming. Nothing in this app switches it."
+ },
+ "ai.chat": {
+ "term": "AI Chat (Ollama)",
+ "text": "A private ChatGPT-style chat that runs on your graphics card, no account or internet. It uses some VRAM while a model is loaded; Game Mode frees it."
+ },
+ "ai.studio": {
+ "term": "AI Studio (ComfyUI)",
+ "text": "Makes pictures, short videos and songs from text. It uses a lot of VRAM (often 6-11 GB), so stop it before gaming."
+ },
+ "ai.voice": {
+ "term": "Voice Studio",
+ "text": "Text to speech, voice cloning (only voices you have permission to use) and transcription with subtitles. Uses VRAM while running."
+ },
+ "ai.vram": {
+ "term": "VRAM used by AI",
+ "text": "How much graphics memory the AI tools hold right now. 0 when they're stopped. If it's high and you want to game, press Game Mode."
+ },
+ "app.dashboard": {
+ "term": "Dashboard",
+ "text": "Live widgets for your PC. Press Edit layout to hide, show or reorder them (drag, or use the arrows). The tiny line in each widget is the last 10 minutes."
+ },
+ "app.sparkline": {
+ "term": "Sparkline",
+ "text": "The small line in a widget: the last 10 minutes of that number, so you can see if it's rising or calm."
+ },
+ "crash.history": {
+ "term": "Crash history",
+ "text": "Every unexpected restart or freeze the PC noticed, with the likely cause and the black box: the 10 minutes of sensor data before it happened."
+ },
+ "crash.unexpectedShutdown": {
+ "term": "Unexpected shutdown",
+ "text": "The PC lost power or reset without shutting down (Kernel-Power 41). One after a power cut is fine. Several during games can be heat, power supply or unstable memory settings."
+ },
+ "crash.bugcheck": {
+ "term": "Blue screen",
+ "text": "Windows stopped to protect itself. The stop code names the reason; drivers are the usual cause. More than one in a week: send Hari the report."
+ },
+ "crash.whea": {
+ "term": "Hardware error (WHEA)",
+ "text": "The processor, memory or PCIe slot reported a problem. A rare corrected one is harmless; many can mean unstable memory (EXPO) settings."
+ },
+ "crash.gpuTdr": {
+ "term": "Graphics driver reset",
+ "text": "The graphics driver froze and Windows restarted it (screen goes black for a moment). Once is fine; repeats can mean a driver or graphics card problem."
+ },
+ "crash.app": {
+ "term": "App crash",
+ "text": "One app closed by itself. Windows keeps running. Repeats of the same app: update or reinstall that app."
+ },
+ "crash.blackbox": {
+ "term": "Black box",
+ "text": "The sensor service always keeps the last 10 minutes of temperatures, power and load. After a crash, that's what you see here, like a flight recorder."
+ },
+ "bench.run": {
+ "term": "Benchmark",
+ "text": "A 60-second test of the processor, graphics card and drive. Higher scores are faster. Run it every month or so: a steady line is good; a drop over 10% means something is slowing the PC down."
+ },
+ "bench.cpu": {
+ "term": "Processor score",
+ "text": "How fast the processor finished the test. Compare with your own earlier scores, not with other PCs."
+ },
+ "bench.gpu": {
+ "term": "Graphics score",
+ "text": "How fast the graphics card finished the test. A drop after a driver update can mean the update is the cause."
+ },
+ "bench.disk": {
+ "term": "Disk score",
+ "text": "How fast the drive reads and writes. It drops a little when the drive is nearly full; keep at least 10% free."
+ },
+ "app.journal": {
+ "term": "PC journal",
+ "text": "An automatic diary of this PC: installs, driver and Windows updates, crashes, big temperature changes, benchmark results and Game Mode runs."
+ },
+ "app.updates": {
+ "term": "Updates",
+ "text": "Versions of the important software on this PC. Update the graphics driver with the NVIDIA app and Windows with Windows Update. Nothing updates by itself from here."
+ },
+ "app.cleanup": {
+ "term": "Clean-up",
+ "text": "Places that fill up over time: temp files, Downloads, shader caches, the Recycle Bin and AI outputs. Shader caches rebuild themselves, so clearing them is safe but the next game launch is slower once."
+ },
+ "temps.history": {
+ "term": "Temperatures",
+ "text": "Processor and graphics card heat over time. Spikes while gaming are normal; a slow rise over weeks can mean dust in the fans."
+ },
+ "setting.appName": {
+ "term": "App name",
+ "text": "Rename this app to anything you like (1 to 40 letters, numbers, spaces, ' or -). The desktop icon is renamed too."
+ },
+ "setting.icon": {
+ "term": "App icon",
+ "text": "Choose the picture on the desktop shortcut. Built-in Windows icons, nothing downloaded."
+ },
+ "setting.accent": {
+ "term": "Accent colour",
+ "text": "The colour of buttons, links and the active tab. Pure looks; pick what you like."
+ },
+ "setting.theme": {
+ "term": "Theme",
+ "text": "Light or dark look for this app. Saved on this PC."
+ },
+ "setting.showNote": {
+ "term": "Note from Hari on start",
+ "text": "On: Hari's note pops up each time you open the app. Off: it stays as a small card on the dashboard."
+ },
+ "setting.widget": {
+ "term": "Mini widget",
+ "text": "A small always-on-top box with temperatures and load, handy while gaming. Turn it off any time; it uses almost no resources."
+ },
+ "setting.layoutReset": {
+ "term": "Reset layout",
+ "text": "Brings back every dashboard widget in the original order."
+ },
+ "setting.alerts": {
+ "term": "Alerts",
+ "text": "Windows notifications when something needs you: a part over its safe temperature, a drive under 10% free, or a crash. Recommended on."
+ },
+ "setting.historyDays": {
+ "term": "Stats history",
+ "text": "How long temperatures, sessions and so on are kept. 90 days uses very little space; Forever keeps it all (still small, a few hundred MB per year)."
+ },
+ "setting.phone": {
+ "term": "Phone pairing",
+ "text": "See this PC's status on your phone and run safe actions, only on your home Wi-Fi. Forget all phones if you lose one."
+ },
+ "setting.repair": {
+ "term": "Repair app",
+ "text": "Fixes the app itself if numbers stop updating: restarts the sensor service, rebuilds this page and checks that every part works."
+ },
+ "app.exportReport": {
+ "term": "Export report for Hari",
+ "text": "Saves a text report on your Desktop with health checks, crash reports and the PC journal. No passwords or personal files. Nothing is sent; you send it."
+ },
+ "dev.projects": {
+ "term": "Projects",
+ "text": "Code folders in Developer\\Playground and Developer\\Personal. The branch and 'changes' come from git: changes means you edited files since the last commit."
+ },
+ "dev.vscode": {
+ "term": "VS Code",
+ "text": "The main code editor, set up for C, C++, Java, Python, Jupyter and R, with a local AI helper (Continue)."
+ },
+ "dev.continue": {
+ "term": "Continue",
+ "text": "The AI helper inside VS Code, running on your own graphics card through Ollama. Pick 1 Smart for best answers; 5 Coder does Tab autocomplete. AI Chat must be running."
+ },
+ "dev.gcc": {
+ "term": "gcc / g++",
+ "text": "The C and C++ compilers: they turn your code into a.exe. -Wall shows warnings, -g adds debug info."
+ },
+ "dev.make": {
+ "term": "make",
+ "text": "Runs the build steps written in a Makefile, so one short command builds and runs your program."
+ },
+ "dev.cmake": {
+ "term": "CMake + Ninja",
+ "text": "CMake describes how to build a C/C++ project; Ninja runs the build fast. Used by most real-world C++ projects and by Visual Studio."
+ },
+ "dev.gdb": {
+ "term": "gdb",
+ "text": "The debugger: pause your program, step line by line and look at variables. In VS Code, F5 does this with buttons."
+ },
+ "dev.maven": {
+ "term": "Maven",
+ "text": "Java's build tool: downloads libraries, compiles and runs tests from the pom.xml file."
+ },
+ "dev.junit": {
+ "term": "JUnit 5",
+ "text": "Java's testing library. mvn test runs every test and shows pass or fail."
+ },
+ "dev.uv": {
+ "term": "uv",
+ "text": "A fast Python project manager. It makes a separate environment (.venv) per project so packages never clash."
+ },
+ "dev.jupyter": {
+ "term": "Jupyter",
+ "text": "Notebooks that mix code, charts and notes, great for data science classes. Opens right inside VS Code."
+ },
+ "dev.r": {
+ "term": "R",
+ "text": "A language for statistics and charts. RStudio is its own editor; Rscript runs a file from the terminal."
+ },
+ "dev.node": {
+ "term": "Node / npm",
+ "text": "Run JavaScript outside the browser. npm installs packages listed in package.json."
+ },
+ "dev.git": {
+ "term": "Git",
+ "text": "Saves snapshots (commits) of your code so you can go back. Every starter project is already a git repo."
+ },
+ "dev.gh": {
+ "term": "GitHub CLI (gh)",
+ "text": "Talks to GitHub from the terminal: log in, create repos, clone. Run gh auth login once after making a GitHub account."
+ },
+ "dev.todoVs": {
+ "term": "Visual Studio sign-in",
+ "text": "Visual Studio Community is free but needs a free Microsoft account sign-in within 30 days, or it asks again and stops opening projects."
+ },
+ "dev.todoGh": {
+ "term": "GitHub setup",
+ "text": "Your git email should match your GitHub account so commits show as yours. The SSH key lets you push without typing a password; it's already made, you just upload the.pub part."
+ },
+ "dev.todoExt": {
+ "term": "File extensions",
+ "text": "Explorer will show endings like.py and.java and hidden folders like.git after you sign out and back in once."
+ }
+}

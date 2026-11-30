@@ -1,0 +1,154 @@
+/* PC Manager: Jarvis orb (jarvis.js). Theme variables only, prefix hg-jv-.
+   Idle and thinking run on compositor-only CSS animations (no JS per frame). Only listening and speaking
+   drive --lvl from requestAnimationFrame, and everything pauses when the orb is off-screen or the tab is hidden. */
+.hg-jv {
+  --jv-size: clamp(200px, 22vw, 264px);
+  --jv-glow: .34; --jv-dim: .42;
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+  width: 100%; max-width: 360px; min-width: 0; margin: 0 auto; text-align: center; color: var(--ink);
+}
+:root:not([data-theme="dark"]) .hg-jv { --jv-glow: .18; }
+
+/* ---------- the orb ---------- */
+.hg-jv-orb {
+  --lvl: 0;
+  /* sized by its container: never wider than the column, never taller than --jv-size, always square */
+  position: relative; display: block; width: min(100%, var(--jv-size)); height: auto; aspect-ratio: 1 / 1; flex: none; padding: 0; margin: 2px 0 0;
+  overflow: hidden; contain: layout paint;
+  border: 0; border-radius: 50%; background: transparent; color: var(--accent); cursor: pointer;
+  -webkit-tap-highlight-color: transparent; isolation: isolate;
+  /* it is a hold-to-talk button: no scroll, zoom, text selection or long-press menu may steal the press */
+  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+/* caption inside the ring while listening: "tap to send" or "let go to send" */
+.hg-jv-orb > .hg-jv-cap {
+  inset: auto 0 15% 0; height: auto; text-align: center; font: 600 10.5px/1.2 var(--mono); letter-spacing: .08em; text-transform: uppercase;
+  color: var(--accent); opacity: 0; transition: opacity .12s ease; z-index: 2;
+}
+.hg-jv[data-state="listening"] .hg-jv-cap { opacity: .95; }
+/* tap mode: dashed listening ring (stays on); hold mode: solid, heavier ring (on while pressed) */
+.hg-jv[data-ptt="tap"] .hg-jv-svg .listen { stroke-dasharray: 4 3; stroke-width: 2.4; }
+.hg-jv[data-ptt="hold"] .hg-jv-svg .listen { stroke-dasharray: none; stroke-width: 3.4; }
+.hg-jv[data-state="listening"][data-ptt="hold"] .hg-jv-svg .listen { opacity: calc(.75 + var(--lvl) * .25); }
+.hg-jv-orb:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 50%; }
+.hg-jv-orb > * { position: absolute; inset: 0; pointer-events: none; }
+.hg-jv-glow {
+  inset: 0; border-radius: 50%; opacity: var(--jv-glow);
+  background: radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--accent) 70%, transparent) 0%, color-mix(in srgb, var(--accent) 22%, transparent) 40%, transparent 70%);
+  animation: hg-jv-breathe 5.6s ease-in-out infinite; will-change: transform, opacity;
+}
+.hg-jv-orb > .hg-jv-svg { inset: 14.645%; width: 70.71%; height: 70.71%; overflow: visible; }
+.hg-jv-svg .t { stroke: currentColor; stroke-width: .6; opacity: .32; }
+.hg-jv-svg .t.major { stroke-width: 1.1; opacity: .62; }
+.hg-jv-svg .hair { fill: none; stroke: currentColor; stroke-width: .5; opacity: .28; }
+.hg-jv-svg .grid { fill: none; stroke: currentColor; stroke-width: .45; opacity: .2; stroke-dasharray: 1 3.2; }
+.hg-jv-svg .arc { fill: none; stroke: currentColor; stroke-linecap: round; }
+.hg-jv-svg .a1 { stroke-width: 1.4; opacity: .75; stroke-dasharray: 46 14 8 14 90 26 4 300; }
+.hg-jv-svg .a2 { stroke-width: 2.4; opacity: .5; stroke-dasharray: 70 40 22 108; }
+.hg-jv-svg .a3 { stroke-width: .9; opacity: .55; stroke-dasharray: 2 4; }
+.hg-jv-svg .core-halo { fill: url(#hg-jv-core); opacity: .9; }
+.hg-jv-svg .core { fill: currentColor; opacity: .92; }
+.hg-jv-svg .listen { fill: none; stroke: currentColor; stroke-width: 2.2; opacity: 0; transition: opacity .12s ease; }
+.hg-jv-think .arc { stroke-width: 2.2; }
+.hg-jv-svg.hg-jv-think { opacity: 0; transition: opacity .2s ease; }
+.hg-jv-svg .glyph { fill: none; stroke: var(--accent-ink); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; opacity: .9; transition: opacity .15s; }
+.hg-jv-svg .glyph.pw { opacity: 0; }
+.hg-jv-svg { transform-origin: 50% 50%; }
+.hg-jv-rot1, .hg-jv-rot2, .hg-jv-rot3 { will-change: transform; }
+.hg-jv-rot1 { animation: hg-jv-spin 64s linear infinite; }
+.hg-jv-rot2 { animation: hg-jv-spin 96s linear infinite reverse; }
+.hg-jv-rot3 { animation: hg-jv-spin 140s linear infinite; }
+.hg-jv-coreg { transform: scale(calc(1 + var(--lvl) * .12)); }
+.hg-jv-cv { width: 100%; height: 100%; opacity: 0; transition: opacity .15s ease; }
+
+/* states */
+.hg-jv[data-state="listening"] .hg-jv-svg .listen { opacity: calc(.55 + var(--lvl) * .45); }
+.hg-jv[data-state="listening"] .hg-jv-glow, .hg-jv[data-state="speaking"] .hg-jv-glow {
+  animation: none; opacity: calc(var(--jv-glow) + var(--lvl) * .5); transform: scale(calc(.92 + var(--lvl) * .08));
+}
+.hg-jv[data-state="listening"] .hg-jv-cv, .hg-jv[data-state="speaking"] .hg-jv-cv { opacity: 1; }
+.hg-jv[data-state="listening"] .hg-jv-rot1 { animation-duration: 22s; }
+.hg-jv[data-state="thinking"] .hg-jv-svg.hg-jv-think { opacity: 1; }
+.hg-jv[data-state="thinking"] .hg-jv-think.o1 { animation: hg-jv-spin 1.5s cubic-bezier(.5,.1,.5,.9) infinite; }
+.hg-jv[data-state="thinking"] .hg-jv-think.o2 { animation: hg-jv-spin 2.3s linear infinite reverse; }
+.hg-jv[data-state="thinking"] .hg-jv-rot1 { animation-duration: 9s; }
+.hg-jv[data-state="thinking"] .hg-jv-glow { animation-duration: 1.8s; }
+.hg-jv[data-state="waking"] .hg-jv-glow { animation-duration: 2.4s; }
+.hg-jv[data-state="waking"] .hg-jv-orb { opacity: .72; }
+.hg-jv[data-state="offline"] .hg-jv-orb { opacity: var(--jv-dim); filter: saturate(.35); }
+.hg-jv[data-state="offline"] .hg-jv-glow { animation-duration: 9s; opacity: .12; }
+.hg-jv[data-state="offline"] .hg-jv-rot1, .hg-jv[data-state="offline"] .hg-jv-rot2, .hg-jv[data-state="offline"] .hg-jv-rot3 { animation-play-state: paused; }
+.hg-jv[data-state="offline"] .glyph.mic, .hg-jv[data-state="waking"] .glyph.mic { opacity: 0; }
+.hg-jv[data-state="offline"] .glyph.pw, .hg-jv[data-state="waking"] .glyph.pw { opacity: .9; }
+.hg-jv[data-state="offline"] .hg-jv-orb:hover { opacity: .62; }
+.hg-jv-orb:active { transform: scale(.985); }
+
+/* paused: off-screen or hidden tab */
+.hg-jv.hg-jv-paused *, .hg-jv.hg-jv-paused *::before { animation-play-state: paused !important; }
+
+@keyframes hg-jv-spin { to { transform: rotate(360deg); } }
+@keyframes hg-jv-breathe { 0%, 100% { opacity: calc(var(--jv-glow) * .65); transform: scale(.94); } 50% { opacity: var(--jv-glow); transform: scale(1); } }
+
+/* reduced motion (Windows setting with Animations on Auto, or Animations Off in Settings): no movement, state shown by light only */
+.hg-jv.hg-jv-still *, .hg-jv.hg-jv-still .hg-jv-glow { animation: none !important; }
+.hg-jv.hg-jv-still .hg-jv-coreg { transform: none; }
+.hg-jv.hg-jv-still[data-state="listening"] .hg-jv-glow, .hg-jv.hg-jv-still[data-state="speaking"] .hg-jv-glow { transform: none; }
+.hg-jv.hg-jv-still .hg-jv-cv { display: none; }
+.hg-jv.hg-jv-still[data-state="thinking"] .hg-jv-svg.hg-jv-think { opacity: .8; }
+.hg-jv.hg-jv-still[data-state="speaking"] .hg-jv-svg .listen { opacity: calc(.25 + var(--lvl) * .5); }
+
+/* ---------- text under the orb ---------- */
+.hg-jv-status { margin: 0; min-height: 1.45em; display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 14.5px; color: var(--muted); }
+.hg-jv-status b { color: var(--ink); font-weight: 600; }
+.hg-jv[data-state="listening"] .hg-jv-status b { color: var(--accent); }
+.hg-jv-ctrls { display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap; }
+.hg-jv-btn { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 5px 11px; border-radius: 999px; border: 1px solid var(--line);
+  background: var(--panel); color: var(--ink); font: 500 13px/1.2 var(--body); cursor: pointer; }
+.hg-jv-btn:hover { border-color: var(--accent-line); background: var(--accent-soft); }
+.hg-jv-btn svg { width: 15px; height: 15px; color: var(--accent); fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.hg-jv-btn[aria-pressed="true"] { border-color: var(--accent-line); background: var(--accent-soft); }
+.hg-jv-btn.icon { width: 32px; padding: 0; justify-content: center; }
+.hg-jv-ctrls button.info { margin-left: -2px; }
+
+.hg-jv-type { display: flex; gap: 6px; width: 100%; margin: 2px 0 0; }
+.hg-jv-type[hidden] { display: none; }
+.hg-jv-type input { flex: 1 1 auto; min-width: 0; font: inherit; font-size: 14px; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: var(--rb); padding: 7px 10px; }
+.hg-jv-type input:focus { outline: none; border-color: var(--accent-line); box-shadow: 0 0 0 3px var(--accent-soft); }
+.hg-jv-type button { flex: none; }
+
+.hg-jv-ans { width: 100%; text-align: left; padding: 10px 12px; border: 1px solid var(--line-soft); border-radius: var(--rb); background: var(--panel); }
+.hg-jv-ans[hidden] { display: none; }
+.hg-jv-q { margin: 0 0 4px; font-size: 12.5px; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hg-jv-a { margin: 0; font-size: 14px; line-height: 1.5; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.hg-jv-a.clamp { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.hg-jv-a .cur { display: inline-block; width: 7px; height: 1em; margin-left: 2px; vertical-align: -2px; background: var(--accent); opacity: .7; animation: hg-jv-blink 1s steps(2) infinite; }
+.hg-jv.hg-jv-still .hg-jv-a .cur { animation: none; }
+@keyframes hg-jv-blink { 50% { opacity: 0; } }
+.hg-jv-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+.hg-jv-chip { display: inline-block; max-width: 100%; padding: 1px 8px; border-radius: 999px; font: 500 11.5px/1.6 var(--mono); color: var(--accent); background: var(--accent-soft); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hg-jv-link { background: none; border: 0; padding: 2px; color: var(--accent); font: 600 12.5px/1.4 var(--body); cursor: pointer; }
+.hg-jv-link:hover { text-decoration: underline; }
+.hg-jv-meta .sp { flex: 1 1 auto; }
+.hg-jv-confirm { margin-top: 8px; padding: 8px 10px; border-radius: var(--rb); background: var(--accent-soft); border: 1px solid var(--accent-line); }
+.hg-jv-confirm p { margin: 0 0 8px; font-size: 13.5px; color: var(--ink); }
+.hg-jv-confirm .row { display: flex; gap: 6px; }
+.hg-jv-confirm .ok { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 600; }
+
+/* sizes: mount(el, ctx, { size: 'large' }) on the AI > Talk, 'small' for tight spots */
+.hg-jv.hg-jv-lg { --jv-size: clamp(240px, 30vw, 340px); max-width: 520px; }
+.hg-jv.hg-jv-sm { --jv-size: 150px; }
+
+/* wake word on: a small, always visible indicator while the mic waits for "Hey the owner" */
+.hg-jv-wakeb { margin: -4px 0 0; display: inline-flex; align-items: center; gap: 6px; font: 500 12px/1.4 var(--mono); color: var(--accent); }
+.hg-jv-wakeb[hidden] { display: none; }
+.hg-jv-wakeb .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 6px var(--accent); animation: hg-jv-blink 2s ease-in-out infinite; }
+.hg-jv.hg-jv-still .hg-jv-wakeb .dot { animation: none; }
+
+/* dev panel (only with ?jarvisdev=1) */
+.hg-jv-dev { width: 100%; text-align: left; font: 12px/1.4 var(--mono); color: var(--muted); border: 1px dashed var(--line); border-radius: var(--rb); padding: 8px; }
+.hg-jv-dev button { font: inherit; padding: 2px 7px; margin: 2px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); color: var(--ink); cursor: pointer; }
+.hg-jv-dev label { display: inline-flex; gap: 4px; align-items: center; margin: 2px 6px 2px 0; }
+
+@media (max-width: 500px) {
+  .hg-jv, .hg-jv.hg-jv-lg { --jv-size: 188px; max-width: 100%; }
+}

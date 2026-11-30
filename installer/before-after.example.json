@@ -1,0 +1,30 @@
+{
+  "_help": "Copy this file to before-after.json (same folder as the installer), fill it in for this PC, then run the installer. Each section is either a table (columns + rows) or two lists (before + after). Delete sections you don't need.",
+  "intro": "Side by side: how this PC was when Hari got it, and how it is now.",
+  "sections": [
+    {
+      "title": "Old PC to this PC",
+      "columns": ["Part", "Old PC", "This PC"],
+      "rows": [
+        ["CPU", "4 cores", "8 cores"],
+        ["Graphics", "Old card", "New card, 12 GB"],
+        ["RAM", "8 GB", "32 GB"],
+        ["System drive", "Hard drive, nearly full", "1 TB NVMe, plenty free"]
+      ]
+    },
+    {
+      "title": "Bloat removed",
+      "before": ["Trial antivirus", "Maker's update tool", "Start-menu ads"],
+      "after": ["Trial antivirus removed (Windows Security is on)", "Maker's update tool removed", "Start-menu suggestions off"]
+    },
+    {
+      "title": "Settings changed",
+      "columns": ["Setting", "Before", "After"],
+      "rows": [
+        ["Power plan", "Balanced", "High performance"],
+        ["Startup apps", "9", "3"],
+        ["Restore points", "Off", "On for C:"]
+      ]
+    }
+  ]
+}

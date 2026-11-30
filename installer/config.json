@@ -1,0 +1,32 @@
+{
+  "_help": "Fill this in per PC before running Install-PCManager.cmd. Empty values are asked for (or auto-detected). See README.md.",
+  "ownerName": "",
+  "appName": "PC Manager",
+  "noteEnabled": true,
+  "noteText": "",
+  "theme": "dark",
+  "accent": "#38d0ff",
+  "installPath": "",
+  "topGames": [
+    {
+      "name": "",
+      "launcher": "Steam",
+      "sizeGB": ""
+    }
+  ],
+  "gamesDrive": "",
+  "fastDrive": "C:",
+  "hardware": {
+    "cpu": "",
+    "gpu": "",
+    "gpuVramGB": "",
+    "ram": "",
+    "board": "",
+    "drives": []
+  },
+  "aiTools": "auto",
+  "hariAI": "auto",
+  "devStarters": "auto",
+  "mole": false,
+  "aiName": ""
+}

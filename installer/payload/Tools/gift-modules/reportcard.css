@@ -1,0 +1,24 @@
+/* PC Manager: weekly PC report card. Theme variables only. Prefix hg-rc- */
+.hg-rc-muted { margin: 0; color: var(--muted); font-size: 13.5px; }
+.hg-rc-head { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px; margin-bottom: 14px; }
+.hg-rc-overall { display: flex; align-items: center; gap: 12px; }
+.hg-rc-overall b { display: block; font-size: 15px; color: var(--ink); }
+.hg-rc-overall span { display: block; font-size: 12.5px; color: var(--muted); }
+.hg-rc-overall .hg-rc-grade { width: 52px; height: 52px; font-size: 26px; border-radius: 14px; }
+.hg-rc-tip { flex: 1 1 260px; margin: 0; padding: 10px 12px; border-radius: var(--rb); background: var(--accent-soft); border: 1px solid var(--line); color: var(--ink); font-size: 14px; }
+.hg-rc-grade { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 34px; height: 34px; border-radius: 10px;
+  font: 700 17px/1 var(--display); border: 1px solid var(--line); background: var(--panel-2); color: var(--muted); }
+.hg-rc-grade[data-g="A"] { color: var(--ok); background: var(--ok-soft); }
+.hg-rc-grade[data-g="B"] { color: var(--accent); background: var(--accent-soft); }
+.hg-rc-grade[data-g="C"] { color: var(--warn); background: var(--warn-soft); }
+.hg-rc-grade[data-g="D"], .hg-rc-grade[data-g="F"] { color: var(--bad); background: var(--bad-soft); }
+.hg-rc-grade[data-g="na"] { font-size: 11px; }
+.hg-rc-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.hg-rc-row { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line-soft); border-radius: var(--rb); background: var(--panel); }
+.hg-rc-row.weak { border-color: var(--accent-line); }
+.hg-rc-row b { display: flex; align-items: center; gap: 6px; color: var(--ink); font-size: 14.5px; }
+.hg-rc-row span { display: block; color: var(--muted); font-size: 13.5px; }
+.hg-rc-warranty { margin: 0 0 12px; color: var(--muted); font-size: 13.5px; }
+.hg-rc-warranty.remind { padding: 8px 10px; border-radius: var(--rb); background: var(--warn-soft); border: 1px solid var(--line); color: var(--ink); font-weight: 600; }
+.hg-rc-foot { margin: 12px 0 0; color: var(--faint); font-size: 12.5px; }
+.hg-rc-w .hg-rc-head { margin-bottom: 6px; }

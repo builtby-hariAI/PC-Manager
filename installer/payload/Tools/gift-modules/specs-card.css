@@ -1,0 +1,14 @@
+/* PC Manager: "Share my specs" card */
+.hg-specs { display: flex; flex-direction: column; gap: 12px; }
+.hg-specs-frame { border-radius: var(--radius, 12px); overflow: hidden; border: 1px solid var(--line, rgba(127,127,127,.2)); line-height: 0; background: #0a0d12; }
+.hg-specs-frame canvas { display: block; width: 100%; height: auto; aspect-ratio: 1200 / 630; }
+.hg-specs-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.hg-specs-seg { display: inline-flex; border: 1px solid var(--line, rgba(127,127,127,.25)); border-radius: 999px; padding: 2px; }
+.hg-specs-seg button { font: inherit; font-size: 13px; border: 0; background: transparent; color: var(--muted, #8d98a8); padding: 5px 14px; border-radius: 999px; cursor: pointer; }
+.hg-specs-seg button[aria-pressed="true"] { background: var(--accent, #6cc4ff); color: var(--accent-ink, #fff); }
+.hg-specs-actions { display: inline-flex; gap: 8px; }
+.hg-specs-btn { font: inherit; font-size: 14px; font-weight: 600; padding: 8px 16px; border-radius: 10px; cursor: pointer; border: 1px solid var(--line, rgba(127,127,127,.25)); background: var(--card, transparent); color: var(--text, inherit); }
+.hg-specs-btn:hover { border-color: var(--accent, #6cc4ff); }
+.hg-specs-primary { background: var(--accent, #6cc4ff); border-color: var(--accent, #6cc4ff); color: var(--accent-ink, #fff); }
+.hg-specs-btn:focus-visible, .hg-specs-seg button:focus-visible { outline: 2px solid var(--accent, #6cc4ff); outline-offset: 2px; }
+.hg-specs-status { margin: 0; min-height: 1.2em; font-size: 13px; color: var(--muted, #8d98a8); font-variant-numeric: tabular-nums; }

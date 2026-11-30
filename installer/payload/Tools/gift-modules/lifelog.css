@@ -1,0 +1,33 @@
+/* PC Manager: Home "Log today" check-in card. Theme variables only. Prefix hg-ll- */
+.hg-ll { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.hg-ll-muted { margin: 0; color: var(--muted); font-size: 13.5px; }
+.hg-ll .hg-life-ic { width: 14px; height: 14px; flex: none; display: inline-block; vertical-align: -2px; }
+.hg-ll-top { display: flex; align-items: center; gap: 6px; }
+.hg-ll-state { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--muted); padding: 3px 10px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line); transition: color .2s, background-color .2s, border-color .2s; }
+.hg-ll-state.on { color: var(--ok); background: var(--ok-soft); border-color: color-mix(in srgb, var(--ok) 35%, transparent); }
+.hg-ll-row { display: grid; grid-template-columns: 54px minmax(0, 1fr); align-items: center; gap: 10px; }
+.hg-ll-hrow { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.hg-ll-k { font-size: 13px; color: var(--muted); font-weight: 600; }
+.hg-ll-moods { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+.hg-ll-moods button { font: 650 15px/1 var(--display); height: 36px; min-width: 0; border-radius: 9px; border: 1px solid var(--line); background: var(--panel-2); color: var(--ink); cursor: pointer; transition: background-color .12s, border-color .12s, transform .08s; }
+.hg-ll-moods button:hover { border-color: var(--accent-line); }
+.hg-ll-moods button:active, .hg-ll-chip:active, .hg-ll-step:active { transform: scale(.96); }
+.hg-ll-moods button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.hg-ll-sleep { display: inline-flex; align-items: center; gap: 8px; }
+.hg-ll-step { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 8px; border: 1px solid var(--line); background: var(--panel-2); color: var(--ink); cursor: pointer; }
+.hg-ll-step:hover { border-color: var(--accent-line); color: var(--accent); }
+.hg-ll-sleep output { font: 650 17px/1 var(--display); min-width: 52px; text-align: center; font-variant-numeric: tabular-nums; }
+.hg-ll-sleep output.none { color: var(--faint); }
+.hg-ll-chips { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.hg-ll-chip { font: 500 12.5px/1.2 var(--body); display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 4px 10px 4px 7px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel-2); color: var(--ink); cursor: pointer; max-width: 100%; transition: background-color .14s, border-color .14s, transform .08s; }
+.hg-ll-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hg-ll-chip .hg-life-ic { width: 14px; height: 14px; padding: 1px; border-radius: 50%; border: 1px solid var(--line); color: transparent; }
+.hg-ll-chip:hover { border-color: var(--accent-line); }
+.hg-ll-chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+.hg-ll-chip[aria-pressed="true"] .hg-life-ic { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); }
+.hg-ll-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 2px; }
+.hg-ll-hint { font-size: 12.5px; color: var(--faint); }
+.hg-ll-skel { display: grid; gap: 10px; padding: 4px 0; }
+.hg-ll-skel span { height: 34px; border-radius: 8px; background: var(--panel-2); animation: hg-ll-pulse 1.4s ease-in-out infinite; }
+@keyframes hg-ll-pulse { 50% { opacity: .5; } }
+@media (prefers-reduced-motion: reduce) { .hg-ll-skel span { animation: none; } .hg-ll-moods button, .hg-ll-chip { transition: none; } }

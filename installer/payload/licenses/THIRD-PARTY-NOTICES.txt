@@ -1,0 +1,22 @@
+Third-party components shipped with PC Manager (telemetry\lib)
+===============================================================
+
+These libraries are included unmodified, as published on NuGet. They read hardware sensors
+for the local telemetry collector. Nothing is sent anywhere.
+
+LibreHardwareMonitorLib 0.9.6   License: MPL-2.0 (LICENSE-MPL-2.0.txt)
+    Source code: https://github.com/LibreHardwareMonitor/LibreHardwareMonitor
+BlackSharp.Core 1.0.7           License: MPL-2.0 (LICENSE-MPL-2.0.txt)
+    Source code: https://github.com/Blacktempel/BlackSharp
+DiskInfoToolkit 1.1.2           License: MPL-2.0 (LICENSE-MPL-2.0.txt)
+    Source code: https://github.com/Blacktempel/DiskInfoToolkit
+RAMSPDToolkit-NDD 1.4.2         License: MPL-2.0 (LICENSE-MPL-2.0.txt)
+    Source code: https://github.com/Blacktempel/RAMSPDToolkit
+HidSharp 2.6.4                  License: Apache-2.0 (LICENSE-HidSharp-Apache-2.0.txt)
+    Source code: https://software.seekye.com/hidsharp
+
+Under MPL-2.0 the Source Code Form of these files is available at the links above.
+The MPL-2.0 text is also at https://mozilla.org/MPL/2.0/
+
+Sensor access on newer LibreHardwareMonitor versions uses the PawnIO driver, which is NOT
+included here. If FanControl or LibreHardwareMonitor is installed, PawnIO is usually already present.

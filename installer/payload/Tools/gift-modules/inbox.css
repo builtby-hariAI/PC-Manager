@@ -1,0 +1,59 @@
+/* PC Manager - Inbox view. Only CSS vars from the shell; every class starts with hg-inbox- */
+.hg-inbox-root { color: var(--ink); display: flex; flex-direction: column; gap: 16px; min-width: 0; max-width: 1280px; margin: 0 auto; font-variant-numeric: tabular-nums; }
+.hg-inbox-root *, .hg-inbox-root *::before, .hg-inbox-root *::after { box-sizing: border-box; }
+.hg-inbox-root [hidden] { display: none !important; }
+.hg-inbox-ico { display: inline-flex; width: 16px; height: 16px; flex: none; }
+.hg-inbox-ico svg { width: 100%; height: 100%; }
+.hg-inbox-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 16px; padding: 0 2px 4px; }
+.hg-inbox-head-text { min-width: 0; flex: 1 1 280px; }
+.hg-inbox-h1 { font-family: var(--display, inherit); font-size: 22px; font-weight: 600; margin: 0; letter-spacing: -0.015em; }
+.hg-inbox-sub { margin: 6px 0 0; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.hg-inbox-path { font-family: var(--mono, monospace); color: var(--ink); }
+.hg-inbox-tools { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.hg-inbox-btn { font: inherit; font-size: 13px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; white-space: nowrap; }
+.hg-inbox-btn:hover { background: var(--panel-2); }
+.hg-inbox-btn:focus-visible, .hg-inbox-zone:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hg-inbox-btn:disabled { opacity: .45; cursor: default; }
+.hg-inbox-primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 600; }
+.hg-inbox-primary:hover { background: var(--accent); filter: brightness(1.08); }
+.hg-inbox-ghost { background: transparent; border-color: transparent; color: var(--muted); }
+.hg-inbox-ghost:hover { color: var(--ink); }
+.hg-inbox-danger { background: var(--bad); color: #fff; border-color: transparent; font-weight: 600; }
+
+.hg-inbox-zone { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 230px; padding: 28px 16px; text-align: center; border: 2px dashed var(--accent-line, var(--line)); border-radius: 14px; background: var(--panel); cursor: pointer; transition: background .15s, border-color .15s, transform .15s; }
+.hg-inbox-zone:hover { background: var(--panel-2); }
+.hg-inbox-zone.hg-inbox-over { border-color: var(--accent); background: var(--accent-soft); transform: scale(1.005); }
+.hg-inbox-big { width: 44px; height: 44px; color: var(--accent); }
+.hg-inbox-zone-t { font-size: 20px; font-weight: 600; }
+.hg-inbox-zone-s { color: var(--muted); font-size: 13px; }
+.hg-inbox-zone .hg-inbox-btn { margin: 6px 0 2px; height: 38px; padding: 0 18px; font-size: 14px; }
+
+.hg-inbox-card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.hg-inbox-card-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.hg-inbox-h3 { margin: 0; font-size: 15px; font-weight: 600; }
+.hg-inbox-count, .hg-inbox-note { color: var(--muted); font-size: 12.5px; margin: 0; }
+.hg-inbox-empty { color: var(--muted); font-size: 13.5px; margin: 10px 2px; }
+
+.hg-inbox-row, .hg-inbox-job { display: flex; align-items: center; gap: 12px; padding: 9px 2px; border-top: 1px solid var(--line-soft, var(--line)); min-width: 0; }
+.hg-inbox-list > .hg-inbox-row:first-child, .hg-inbox-jobs > .hg-inbox-job:first-child { border-top: 0; }
+.hg-inbox-type { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 9px; background: var(--panel-2); color: var(--muted); flex: none; }
+.hg-inbox-type .hg-inbox-ico { width: 18px; height: 18px; }
+.hg-inbox-t-image, .hg-inbox-t-video { color: var(--accent); }
+.hg-inbox-t-app { color: var(--warn, var(--muted)); }
+.hg-inbox-txt { flex: 1 1 auto; min-width: 0; }
+.hg-inbox-name { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hg-inbox-meta { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+.hg-inbox-acts { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 6px; flex: none; }
+.hg-inbox-ask { font-size: 13px; font-weight: 500; margin-right: 4px; }
+
+.hg-inbox-bar { height: 6px; border-radius: 6px; background: var(--panel-2); overflow: hidden; margin-top: 6px; }
+.hg-inbox-fill { height: 100%; width: 0; background: var(--accent); transition: width .2s; }
+.hg-inbox-done .hg-inbox-fill { background: var(--ok, var(--accent)); }
+.hg-inbox-bad .hg-inbox-fill { background: var(--bad); }
+.hg-inbox-bad .hg-inbox-meta { color: var(--bad); }
+
+@media (max-width: 700px) {
+  .hg-inbox-row { flex-wrap: wrap; }
+  .hg-inbox-acts { width: 100%; justify-content: flex-start; padding-left: 46px; }
+}

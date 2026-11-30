@@ -1,0 +1,4 @@
+[
+  { "date": "2026-12-01", "area": "Windows", "what": "Turned on restore points for C:", "where": "System Properties > System Protection", "undo": "System Protection > Configure > Turn off" },
+  { "date": "2026-12-01", "area": "Startup", "what": "Turned off 6 startup apps", "where": "Settings > Apps > Startup", "undo": "Switch them back on in the same place" }
+]

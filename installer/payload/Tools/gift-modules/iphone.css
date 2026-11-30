@@ -1,0 +1,33 @@
+/* PC Manager: the AI > iPhone (iphone.js). Uses the shell's theme tokens; fallbacks are the dark theme. */
+.hg-ip { max-width: 920px; color: var(--ink, #e5edf5); --ip-ok: var(--ok, #4ade80); --ip-warn: var(--warn, #fbbf24); --ip-bad: var(--bad, #f87171); --ip-muted: var(--muted, #94a3b8); --ip-line: var(--line, rgba(148,163,184,.18)); --ip-card: var(--card, #111a24); --ip-accent: var(--accent, #6cc4ff); }
+.hg-ip-title { margin: 0 0 4px; font-size: 22px; }
+.hg-ip-lede { margin: 0 0 14px; color: var(--ip-muted); font-size: 14px; }
+.hg-ip-card { padding: 14px 16px; margin-bottom: 14px; border-radius: 12px; border: 1px solid var(--ip-line); background: var(--ip-card); }
+.hg-ip-card h3 { margin: 0 0 10px; font-size: 15px; display: flex; align-items: center; gap: 8px; }
+.hg-ip-status { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.hg-ip-stbody { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 200px; }
+.hg-ip-stsub { color: var(--ip-muted); font-size: 13px; }
+.hg-ip-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--ip-muted); }
+.hg-ip-s-ok .hg-ip-dot { background: var(--ip-ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ip-ok) 18%, transparent); }
+.hg-ip-s-warn .hg-ip-dot { background: var(--ip-warn); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ip-warn) 18%, transparent); }
+.hg-ip-s-bad .hg-ip-dot { background: var(--ip-bad); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ip-bad) 18%, transparent); }
+.hg-ip-steps { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 14px; }
+.hg-ip-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.hg-ip-lab { font-size: 13px; color: var(--ip-muted); }
+.hg-ip-dev { min-width: 220px; max-width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--ip-line); background: var(--panel, #0d151e); color: inherit; font: inherit; }
+.hg-ip-stage { position: relative; border-radius: 10px; overflow: hidden; background: #000; min-height: 160px; display: flex; align-items: center; justify-content: center; }
+.hg-ip-video { display: block; max-width: 100%; max-height: 420px; width: auto; height: auto; }
+.hg-ip-empty { padding: 28px 16px; text-align: center; color: #94a3b8; font-size: 14px; }
+.hg-ip-msg { margin: 10px 0 0; min-height: 1.2em; font-size: 13px; color: var(--ip-muted); }
+.hg-ip-msg.hg-ip-bad, .hg-ip-answer.hg-ip-bad { color: var(--ip-bad); }
+.hg-ip-drop { border: 2px dashed var(--ip-line); border-radius: 10px; padding: 18px; text-align: center; cursor: pointer; color: var(--ip-muted); }
+.hg-ip-drop:hover, .hg-ip-drop:focus-visible, .hg-ip-over { border-color: var(--ip-accent); color: var(--ink, #e5edf5); outline: none; }
+.hg-ip-shotimg { display: block; max-width: 100%; max-height: 260px; margin: 0 auto; border-radius: 8px; }
+.hg-ip-shotbar { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 13px; color: var(--ip-muted); }
+.hg-ip-q { width: 100%; box-sizing: border-box; margin: 4px 0 10px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--ip-line); background: var(--panel, #0d151e); color: inherit; font: inherit; resize: vertical; }
+.hg-ip-askhint { font-size: 12px; color: var(--ip-muted); }
+.hg-ip-answer { margin-top: 12px; display: flex; gap: 12px; align-items: flex-start; flex-wrap: wrap; }
+.hg-ip-thumb { width: 120px; max-height: 160px; object-fit: contain; border-radius: 6px; border: 1px solid var(--ip-line); background: #000; }
+.hg-ip-anstext { flex: 1; min-width: 200px; white-space: pre-wrap; font-size: 15px; line-height: 1.5; }
+.hg-ip button:disabled { opacity: .5; cursor: not-allowed; }
+@media (max-width: 560px) { .hg-ip-dev { min-width: 0; width: 100%; } .hg-ip-thumb { width: 90px; } }

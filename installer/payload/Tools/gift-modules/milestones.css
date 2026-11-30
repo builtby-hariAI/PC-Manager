@@ -1,0 +1,67 @@
+/* PC Manager - Milestones widget. Only CSS vars from the shell; every class starts with hg-ms- */
+.hg-ms-root { color: var(--ink, var(--text)); font-variant-numeric: tabular-nums; min-width: 0; }
+.hg-ms-root *, .hg-ms-root *::before, .hg-ms-root *::after { box-sizing: border-box; }
+.hg-ms-head { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; min-height: 24px; }
+.hg-ms-title { font-size: 13px; font-weight: 600; color: var(--ink, var(--text)); letter-spacing: -.005em; }
+.hg-ms-count { margin-left: auto; font-size: 12px; color: var(--muted); display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+.hg-ms-count b { color: var(--ink, var(--text)); font-weight: 600; }
+.hg-ms-meter { width: 56px; height: 4px; border-radius: 4px; background: var(--line-soft, var(--line)); overflow: hidden; display: inline-block; }
+.hg-ms-meter i { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
+
+.hg-ms-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 10px; }
+.hg-ms-empty { grid-column: 1 / -1; color: var(--muted); font-size: 13px; padding: 16px 4px; }
+
+.hg-ms-item { position: relative; display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px 14px 14px; min-width: 0;
+  background: var(--card, var(--panel)); border: 1px solid var(--line); border-radius: 12px;
+  transition: border-color .15s ease, background-color .15s ease; }
+.hg-ms-item:hover { border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); }
+
+/* badge: a line icon in a soft circle */
+.hg-ms-badge { position: relative; flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%;
+  color: var(--faint, var(--muted)); background: var(--panel-2, var(--line-soft));
+  box-shadow: inset 0 0 0 1px var(--line-soft, var(--line)); }
+.hg-ms-badge svg { width: 18px; height: 18px; display: block; }
+.hg-ms-earned .hg-ms-badge { color: var(--accent); background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 22%, transparent); }
+.hg-ms-lock { position: absolute; right: 0; bottom: 0; width: 15px; height: 15px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--card, var(--panel)); color: var(--muted); box-shadow: 0 0 0 1px var(--line); }
+.hg-ms-lock svg { width: 10px; height: 10px; }
+
+.hg-ms-body { flex: 1; min-width: 0; }
+.hg-ms-top { display: flex; align-items: center; gap: 8px; min-height: 16px; }
+.hg-ms-name { font-size: 12px; font-weight: 500; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* tier dots */
+.hg-ms-dots { margin-left: auto; display: inline-flex; gap: 3px; flex: none; }
+.hg-ms-dots i { width: 5px; height: 5px; border-radius: 50%; background: var(--line); }
+.hg-ms-dots i.on { background: var(--accent); }
+.hg-ms-locked .hg-ms-dots i.on { background: var(--muted); }
+
+/* Stat and its comment wrap onto two lines when they do not fit (e.g. "35 °C / 95 °F" plus "Cool and calm"). */
+.hg-ms-stat { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 8px; margin-top: 3px; min-width: 0; }
+.hg-ms-stat strong { font-size: 18px; line-height: 1.25; font-weight: 600; letter-spacing: -.01em; color: var(--ink, var(--text));
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; max-width: 100%; }
+.hg-ms-stat span { font-size: 11px; color: var(--faint, var(--muted)); white-space: nowrap; flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+.hg-ms-inwidget .hg-ms-title { display: none; }
+.hg-ms-inwidget .hg-ms-head { margin-bottom: 10px; min-height: 0; }
+
+/* thin progress bar */
+.hg-ms-bar { height: 4px; margin: 9px 0 8px; border-radius: 4px; background: var(--line-soft, var(--line)); overflow: hidden; }
+.hg-ms-bar span { display: block; height: 100%; border-radius: 4px; background: var(--accent); transition: width .6s cubic-bezier(.2, .7, .2, 1); }
+.hg-ms-text { font-size: 12px; line-height: 1.45; color: var(--muted); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+
+/* locked: same layout, lower contrast */
+.hg-ms-locked { background: transparent; border-style: dashed; }
+.hg-ms-locked .hg-ms-stat strong { color: var(--muted); }
+.hg-ms-locked .hg-ms-bar span { background: var(--faint, var(--muted)); }
+.hg-ms-locked .hg-ms-text { color: var(--faint, var(--muted)); }
+
+/* status tones are only used for the GPU heat record, and only on the bar and badge */
+.hg-ms-tone-ok .hg-ms-bar span { background: var(--accent); }
+.hg-ms-tone-warn .hg-ms-bar span { background: var(--warn); }
+.hg-ms-tone-bad .hg-ms-bar span { background: var(--bad); }
+.hg-ms-tone-warn .hg-ms-badge { color: var(--warn); background: color-mix(in srgb, var(--warn) 10%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--warn) 22%, transparent); }
+.hg-ms-tone-bad .hg-ms-badge { color: var(--bad); background: color-mix(in srgb, var(--bad) 10%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--bad) 22%, transparent); }
+
+@media (max-width: 520px) { .hg-ms-list { grid-template-columns: 1fr; gap: 8px; } .hg-ms-item { padding: 12px 14px 12px 12px; } }
+@media (prefers-reduced-motion: reduce) { .hg-ms-bar span, .hg-ms-item { transition: none; } }

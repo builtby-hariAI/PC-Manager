@@ -1,0 +1,19 @@
+/* PC Manager: "Ask my local AI" card and links. Shell CSS variables only. */
+.hg-askai { background: var(--panel); border: 1px solid var(--accent-line); border-left: 3px solid var(--accent); border-radius: var(--r, 12px); padding: 16px 18px; margin: 0 0 16px; box-shadow: var(--shadow); min-width: 0; }
+.hg-askai-head { display: flex; align-items: center; gap: 6px; }
+.hg-askai-head h3 { margin: 0; font-size: 17px; }
+.hg-askai-p { margin: 8px 0 12px; color: var(--muted); font-size: 14px; line-height: 1.55; max-width: 70ch; }
+.hg-askai-p code, .hg-askai-tip code { font: 500 12.5px/1.4 var(--mono, monospace); background: var(--panel-2); border: 1px solid var(--line); border-radius: 5px; padding: 0 5px; }
+.hg-askai kbd { font: 600 11.5px/1 var(--mono, monospace); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 2px 5px; background: var(--panel-2); color: var(--ink); }
+.hg-askai-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.hg-askai-status { margin: 10px 0 0; min-height: 1.2em; font-size: 13.5px; color: var(--accent); }
+.hg-askai-status:empty { display: none; }
+.hg-askai-tip { margin: 12px 0 0; font-size: 12.5px; color: var(--faint, var(--muted)); line-height: 1.6; }
+.hg-askai-i { font: inherit; font-size: 13px; line-height: 1; color: var(--muted); background: none; border: 0; padding: 2px; cursor: help; }
+.hg-askai-linkwrap { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; margin: 8px 0 0; }
+.hg-askai-link { font: inherit; font-size: 13.5px; color: var(--accent); background: none; border: 0; padding: 2px 0; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--accent-line); }
+.hg-askai-link:hover { text-decoration-color: var(--accent); }
+.hg-askai-link::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border: 1.5px solid var(--accent); transform: rotate(45deg); vertical-align: 1px; }
+.hg-askai-mini { font-size: 12.5px; color: var(--muted); }
+.crash-detail .hg-askai-linkwrap { display: flex; margin-top: 10px; }
+@media (max-width: 560px) { .hg-askai { padding: 14px; } .hg-askai-row .act { flex: 1 1 100%; justify-content: center; } }

@@ -1,0 +1,61 @@
+/* PC Manager - "Your PC" hero module. Theme vars only (dark default, light via :root without data-theme="dark"). */
+.hg-pc { display: grid; gap: 14px; max-width: none; min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r, 12px); padding: 16px 18px; color: var(--ink); box-shadow: var(--shadow); }
+.hg-pc-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.hg-pc-kicker { color: var(--muted); font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; }
+.hg-pc-model { margin: 2px 0 0; font-family: var(--display); font-size: 1.5rem; font-weight: 650; color: var(--ink); }
+.hg-pc-temps { display: flex; gap: 8px; flex-wrap: wrap; }
+.hg-pc-temp { background: var(--panel-2); border: 1px solid var(--line-soft); border-radius: var(--rb, 8px); padding: 6px 10px; min-width: 120px; }
+.hg-pc-temp span { display: block; color: var(--muted); font-size: .75rem; }
+.hg-pc-temp b { font-family: var(--mono); font-size: .95rem; color: var(--ink); font-weight: 600; }
+
+.hg-pc-stage { position: relative; overflow: hidden; border-radius: var(--rb, 8px); background: var(--panel-2); border: 1px solid var(--line-soft); touch-action: pan-y; user-select: none; outline: none; }
+.hg-pc-stage:focus-visible { box-shadow: 0 0 0 2px var(--accent-line); }
+.hg-pc-track { display: flex; transition: transform .35s ease; will-change: transform; }
+.hg-pc-track.hg-pc-drag { transition: none; }
+.hg-pc-slide { flex: 0 0 100%; margin: 0; display: flex; align-items: center; justify-content: center; aspect-ratio: 16 / 10; max-height: 460px; }
+/* Product shots are on white: keep a light mat so they look intentional in both themes. */
+.hg-pc-slide img { max-width: 100%; max-height: 100%; height: 100%; object-fit: contain; display: block; background: #fff; border-radius: 6px; }
+.hg-pc-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); color: var(--ink); display: grid; place-items: center; cursor: pointer; opacity: .9; box-shadow: var(--shadow); }
+.hg-pc-nav:hover { border-color: var(--accent-line); color: var(--accent); opacity: 1; }
+.hg-pc-nav:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hg-pc-prev { left: 10px; }
+.hg-pc-next { right: 10px; }
+
+.hg-pc-under { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 20px; }
+.hg-pc-cap { color: var(--muted); font-size: .85rem; }
+.hg-pc-dots { display: flex; gap: 6px; }
+.hg-pc-dot { width: 9px; height: 9px; padding: 0; border-radius: 50%; border: 0; background: var(--line); cursor: pointer; }
+.hg-pc-dot.hg-pc-on { background: var(--accent); width: 22px; border-radius: 5px; }
+.hg-pc-dot:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.hg-pc-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.hg-pc-chip { display: inline-flex; align-items: baseline; gap: 6px; background: var(--accent-soft); border: 1px solid var(--accent-line); color: var(--ink); border-radius: 999px; padding: 5px 11px; font-size: .88rem; }
+.hg-pc-chip i { font-style: normal; color: var(--muted); font-size: .75rem; }
+.hg-pc-credit { color: var(--faint); font-size: .75rem; text-align: right; }
+.hg-pc-empty { color: var(--muted); padding: 24px; text-align: center; background: var(--panel-2); border-radius: var(--rb, 8px); }
+
+/* Dark theme: no hard white mat. Dim the white product shot a touch and give it a soft, cool grey card. */
+:root[data-theme="dark"] .hg-pc-slide img,
+:root[data-theme="dark"] #mypc-hero .hg-pc-slide img { background: #e9edf2; filter: brightness(.93); border-radius: 14px; padding: 10px; box-shadow: 0 0 0 1px rgba(255, 255, 255, .06); }
+#mypc-hero .hg-pc-slide img { border-radius: 14px; }
+
+/* Compact dashboard widget: no panel chrome of its own (the widget is the card), photo + two temps. */
+.hg-pc.hg-pc-compact { background: none; border: 0; box-shadow: none; padding: 0; gap: 10px; }
+.hg-pc-compact .hg-pc-temps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.hg-pc-compact .hg-pc-temp { min-width: 0; padding: 6px 10px; }
+.hg-pc-compact .hg-pc-temp b { font-size: .88rem; white-space: nowrap; }
+.hg-pc-compact .hg-pc-slide { aspect-ratio: 4 / 3; max-height: 220px; padding: 8px; }
+.hg-pc-compact .hg-pc-slide img { padding: 6px; border-radius: 10px; }
+.hg-pc-compact .hg-pc-under { justify-content: center; }
+.hg-pc-compact .hg-pc-cap { display: none; }
+.hg-pc-compact .hg-pc-dots { align-items: center; gap: 8px; }
+.hg-pc-compact .hg-pc-nav { position: static; transform: none; width: 28px; height: 28px; box-shadow: none; background: var(--panel-2); }
+.hg-pc-compact .hg-pc-nav svg { width: 16px; height: 16px; }
+.hg-pc-compact .hg-pc-credit { text-align: center; }
+
+@media (max-width: 560px) {
+  .hg-pc { padding: 12px; }
+  .hg-pc-model { font-size: 1.25rem; }
+  .hg-pc-nav { width: 34px; height: 34px; }
+}
+@media (prefers-reduced-motion: reduce) { .hg-pc-track { transition: none; } }

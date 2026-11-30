@@ -1,0 +1,14 @@
+# Forget-Phones.ps1 - unpairs every phone: clears keys.json, stops and disables the PCManager-Phone task.
+$ErrorActionPreference = 'Continue'
+$KeysFile = Join-Path $PSScriptRoot 'keys.json'
+function Save-PhoneKeysAtomic([string]$path, [string]$text) { $tmp = "$path.tmp-$PID"; [IO.File]::WriteAllText($tmp, $text, (New-Object Text.UTF8Encoding($true))); if ([IO.File]::Exists($path)) { [IO.File]::Replace($tmp, $path, [NullString]::Value) } else { [IO.File]::Move($tmp, $path) } }   # atomic: temp file + replace
+Save-PhoneKeysAtomic $KeysFile '{ "keys": [], "pairing": [] }'
+# the Health Shortcut key goes too (it is only valid while a phone is paired)
+$hkf = Join-Path $PSScriptRoot 'health-keys.json'
+if (Test-Path -LiteralPath $hkf) { Save-PhoneKeysAtomic $hkf '{ "hash": "", "created": "" }' }
+$t = Get-ScheduledTask -TaskName 'PCManager-Phone' -ErrorAction SilentlyContinue
+if ($t) { Stop-ScheduledTask -TaskName 'PCManager-Phone' -ErrorAction SilentlyContinue; Disable-ScheduledTask -TaskName 'PCManager-Phone' | Out-Null }
+# stop a server that was started another way
+Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $_.CommandLine -like '*phone-server*.ps1*' } |
+    ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+[ordered]@{ ok = $true; message = 'All phones forgotten. Phone access is off until you pair again.' } | ConvertTo-Json -Compress

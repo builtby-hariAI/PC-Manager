@@ -1,0 +1,22 @@
+/* PC Manager: post-game summary card + Gaming sessions list. Theme variables only. Prefix hg-gr- */
+.hg-gr { display: flex; flex-direction: column; gap: 8px; }
+.hg-gr-when { margin: 0; color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 6px; }
+.hg-gr-text { margin: 0; font-size: 15.5px; line-height: 1.55; color: var(--ink); }
+.hg-gr-warm { margin: 0; padding: 8px 10px; border-radius: var(--rb); background: var(--warn-soft); border: 1px solid var(--line); color: var(--ink); font-size: 13.5px; }
+.hg-gr-muted { margin: 0; color: var(--muted); font-size: 13.5px; }
+.hg-gr-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
+.hg-gr-actions .act { text-decoration: none; }
+
+.hg-gr-sub { margin: 0 0 10px; color: var(--muted); }
+.hg-gr-tablewrap { overflow-x: auto; }
+.hg-gr-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.hg-gr-table th { text-align: left; font-weight: 600; color: var(--muted); font-size: 12.5px; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.hg-gr-table td { padding: 9px 10px; border-bottom: 1px solid var(--line-soft); color: var(--ink); white-space: nowrap; }
+.hg-gr-table tbody tr:hover td { background: var(--panel-2); }
+.hg-gr-table td.hg-gr-hot { color: var(--warn); font-weight: 600; }
+@media (max-width: 720px) {
+  .hg-gr-table thead { display: none; }
+  .hg-gr-table tr { display: block; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .hg-gr-table td { display: flex; justify-content: space-between; gap: 12px; border: 0; padding: 3px 4px; white-space: normal; }
+  .hg-gr-table td::before { content: attr(data-label); color: var(--muted); }
+}

@@ -1,0 +1,84 @@
+/* PC Manager: tour and shortcut sheet styles. Shell CSS variables only, every class prefixed hg-tour-. */
+.hg-tour {
+  --ht-card: var(--card, var(--panel));
+  --ht-ink: var(--text, var(--ink));
+  position: fixed; inset: 0; z-index: 10000; pointer-events: none; color: var(--ht-ink);
+  font-variant-numeric: tabular-nums;
+}
+.hg-tour * { box-sizing: border-box; }
+.hg-tour-shade { position: absolute; inset: 0; pointer-events: auto; background: transparent; }
+.hg-tour-nospot .hg-tour-shade { background: rgba(0,0,0,.55); animation: hg-tour-fade .2s ease both; }
+.hg-tour-spot {
+  position: absolute; pointer-events: none;
+  border-radius: 12px;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 70%, transparent), 0 0 0 5px var(--accent-soft), 0 0 0 9999px rgba(0,0,0,.55);
+  transition: left .3s cubic-bezier(.3,.7,.4,1), top .3s cubic-bezier(.3,.7,.4,1), width .3s cubic-bezier(.3,.7,.4,1), height .3s cubic-bezier(.3,.7,.4,1);
+}
+.hg-tour-spot[hidden] { display: none; }
+.hg-tour-card {
+  position: absolute; pointer-events: auto;
+  width: 360px; max-width: calc(100vw - 32px);
+  background: var(--ht-card); color: var(--ht-ink);
+  border: 1px solid var(--line); border-radius: 12px;
+  padding: 18px 20px 16px;
+  box-shadow: 0 1px 2px rgba(0,0,0,.12), 0 16px 40px rgba(0,0,0,.28);
+  font-size: 14px; line-height: 1.55;
+  transition: left .3s cubic-bezier(.3,.7,.4,1), top .3s cubic-bezier(.3,.7,.4,1);
+  animation: hg-tour-rise .22s ease both;
+}
+@keyframes hg-tour-fade { from { opacity: 0; } }
+@keyframes hg-tour-rise { from { opacity: 0; transform: translateY(4px); } }
+.hg-tour-card:focus { outline: none; }
+.hg-tour-still .hg-tour-spot, .hg-tour-still .hg-tour-card, .hg-tour-still .hg-tour-shade { transition: none; animation: none; }
+@media (prefers-reduced-motion: reduce) { .hg-tour-spot, .hg-tour-card, .hg-tour-shade { transition: none; animation: none; } }
+
+.hg-tour-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: -2px -6px 6px 0; }
+.hg-tour-count { font-size: 12px; font-weight: 500; color: var(--muted); letter-spacing: .02em; }
+.hg-tour-close {
+  display: grid; place-items: center; width: 26px; height: 26px;
+  border: 0; background: none; color: var(--faint); cursor: pointer;
+  font: inherit; font-size: 18px; line-height: 1; padding: 0; border-radius: 6px;
+  transition: color .15s, background .15s;
+}
+.hg-tour-close:hover { color: var(--ht-ink); background: var(--panel-2); }
+.hg-tour-title { font: 600 16px/1.35 var(--display, inherit); letter-spacing: -.005em; margin: 0 0 6px; color: var(--ht-ink); }
+.hg-tour-body { margin: 0 0 18px; color: var(--muted); font-size: 13.5px; }
+.hg-tour-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.hg-tour-dots { display: flex; align-items: center; gap: 5px; }
+.hg-tour-dot { width: 6px; height: 6px; border-radius: 999px; background: color-mix(in srgb, var(--faint) 45%, transparent); transition: background .2s, width .25s ease; }
+.hg-tour-dot-on { width: 16px; background: var(--accent); }
+.hg-tour-actions { display: flex; gap: 6px; margin-left: auto; flex-wrap: wrap; }
+.hg-tour-actions-end { justify-content: flex-end; margin-top: 8px; }
+.hg-tour-btn {
+  display: inline-flex; align-items: center; height: 32px;
+  font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
+  color: var(--ht-ink); background: transparent;
+  border: 1px solid var(--line); border-radius: 8px;
+  padding: 0 12px; transition: border-color .15s, background .15s, color .15s;
+}
+.hg-tour-btn:hover:not(:disabled) { border-color: var(--faint); background: var(--panel-2); }
+.hg-tour-btn:disabled { opacity: .4; cursor: default; }
+.hg-tour-btn[hidden] { display: none; }
+.hg-tour-skip { border-color: transparent; color: var(--muted); padding: 0 8px; }
+.hg-tour-skip:hover:not(:disabled) { color: var(--ht-ink); border-color: transparent; background: transparent; }
+.hg-tour-primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); padding: 0 16px; }
+.hg-tour-primary:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); filter: brightness(1.06); }
+.hg-tour-btn:focus-visible, .hg-tour-close:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.hg-tour-primary:focus-visible { outline-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+.hg-tour-hint { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line-soft); font-size: 11.5px; color: var(--faint); }
+
+/* Shortcut sheet */
+.hg-tour-sheet { width: 420px; }
+.hg-tour-sheet .hg-tour-body { margin-bottom: 14px; }
+.hg-tour-keys { display: grid; grid-template-columns: auto 1fr; gap: 0 20px; margin: 0 0 8px; align-items: center; }
+.hg-tour-keys dt, .hg-tour-keys dd { padding: 9px 0; border-top: 1px solid var(--line-soft); }
+.hg-tour-keys dt:first-of-type, .hg-tour-keys dt:first-of-type + dd { border-top: 0; }
+.hg-tour-keys dt { white-space: nowrap; color: var(--faint); font-size: 12px; }
+.hg-tour-keys dd { margin: 0; font-size: 13.5px; }
+.hg-tour-kbd {
+  display: inline-block; min-width: 22px; text-align: center;
+  font: 500 12px/1.2 var(--mono, ui-monospace, Consolas, monospace);
+  color: var(--ht-ink); background: var(--panel-2);
+  border: 1px solid var(--line); box-shadow: inset 0 -1px 0 var(--line);
+  border-radius: 5px; padding: 3px 6px;
+}

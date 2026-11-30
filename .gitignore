@@ -1,0 +1,50 @@
+# backups and snapshots
+*.bak
+*.bak*
+*.bak-*
+before-*
+!installer/before-after.example.json
+pkg-bak-*/
+
+# Python
+__pycache__/
+*.pyc
+
+# logs and test output
+*.log
+logs/
+last-result.json
+**/selftest/last-result.json
+
+# per-PC / user data written by the app or installer (never commit)
+installer/before-after.json
+installer/changes.json
+**/app/token.dat
+**/app/settings.json
+**/app/pc-info.json
+**/app/gift-config.json
+**/app/telemetry/*.json
+**/app/telemetry/*.csv
+**/app/telemetry/history/
+**/app/telemetry/crashes/
+**/app/telemetry/blackbox/
+**/app/phone/keys.json
+**/app/integrity/snapshot/
+**/app/integrity/manifest*.json
+**/bench/results.json
+data/
+Data/
+history/
+crashes/
+blackbox/
+snapshot/
+
+# Obsidian Smart Second Brain plugin bundle (third-party build output)
+**/.obsidian/plugins/smart-second-brain/main.js
+
+# built output
+dist/
+build/
+out/
+*.zip
+**/PCManager-WhatIf/

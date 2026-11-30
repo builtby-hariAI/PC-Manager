@@ -1,0 +1,1962 @@
+{
+ "cpu.temp": {
+ "term": "CPU temperature",
+ "short": "How hot your processor (the PC's main brain) is right now.",
+ "normal": "Idle or browsing: about 40-55 °C / 104-131 °F. Gaming: 70-85 °C / 158-185 °F is normal for this chip. X3D chips run warm on purpose because the extra cache layer sits on top of the cores.",
+ "worry": "Only worry if it sits at 89 °C / 192 °F for long stretches, or idles above 65 °C / 149 °F. Check that the CPU fan is spinning in FanControl, clean dust from the cooler, then run Health Check.",
+ "category": "Temps"
+ },
+ "cpu.temp.ccd": {
+ "term": "CPU core-die temperature (CCD)",
+ "short": "The temperature of the part of the chip that holds the 6 cores, read from a sensor inside it.",
+ "normal": "Tracks close to the main CPU temperature: about 40-55 °C / 104-131 °F idle and 70-85 °C / 158-185 °F in games. Short jumps of a few degrees are normal.",
+ "worry": "Same as CPU temperature: long stretches at 89 °C / 192 °F mean the cooler is not keeping up. Check fans and dust, then run Health Check.",
+ "category": "Temps"
+ },
+ "cpu.tjmax": {
+ "term": "Tjmax (CPU temperature limit)",
+ "short": "The hottest your CPU is allowed to get before it slows itself down to stay safe.",
+ "normal": "Most current desktop processors have a limit around 90 to 100 °C / 194 to 212 °F. Touching it briefly during a heavy load is the chip working as designed, not damage.",
+ "worry": "If you hit it during normal gaming every session, cooling needs attention: dust, a fan that stopped, or a fan curve set too quiet in FanControl.",
+ "category": "Temps"
+ },
+ "gpu.temp": {
+ "term": "GPU temperature",
+ "short": "How hot the main chip on your graphics card is.",
+ "normal": "Idle: about 30-50 °C / 86-122 °F (the fans may even be stopped). Gaming: 60-80 °C / 140-176 °F. Under 83 °C / 181 °F is typical.",
+ "worry": "If it goes above 85 °C / 185 °F in games often, check the case has airflow, the GPU fans spin, and dust is cleaned out. Health Check flags this for you.",
+ "category": "Temps"
+ },
+ "gpu.hotspot": {
+ "term": "GPU hotspot",
+ "short": "The single hottest point measured across the graphics chip, always a bit higher than the normal GPU temperature.",
+ "normal": "Usually 10-20 °C / 18-36 °F above the GPU temperature. Anything under 100 °C / 212 °F is OK. Some RTX 50 drivers do not report this sensor at all, so a blank value is fine.",
+ "worry": "If it stays above 100 °C / 212 °F, or is more than 30 °C / 54 °F above the GPU temperature, the card's cooling may need a look. Note it in the PC Journal and ask Hari.",
+ "category": "Temps"
+ },
+ "gpu.memtemp": {
+ "term": "GPU memory temperature",
+ "short": "How hot the 12 GB of GDDR7 video memory chips on the graphics card are.",
+ "normal": "Under about 90 °C / 194 °F in games is fine. Many drivers do not show this sensor, so a blank value is normal.",
+ "worry": "Sustained readings above 95 °C / 203 °F mean poor airflow around the card. Check case fans and dust.",
+ "category": "Temps"
+ },
+ "mb.temp": {
+ "term": "Motherboard temperature",
+ "short": "The general temperature inside the case, read from a sensor on the motherboard.",
+ "normal": "About 30-50 °C / 86-122 °F. It rises slowly when you game for a long time.",
+ "worry": "Above 60 °C / 140 °F means hot air is trapped in the case. Make sure case fans are spinning and nothing blocks the vents.",
+ "category": "Temps"
+ },
+ "chipset.temp": {
+ "term": "Chipset temperature",
+ "short": "The temperature of the chipset, a helper chip on the motherboard that handles USB, drives and networking.",
+ "normal": "About 40-70 °C / 104-158 °F. Chipsets run warm even at idle, that is normal.",
+ "worry": "Above 80 °C / 176 °F for long periods points to poor case airflow near the bottom of the board.",
+ "category": "Temps"
+ },
+ "vrm.temp": {
+ "term": "VRM temperature",
+ "short": "The temperature of the power parts on the motherboard that feed clean electricity to the CPU.",
+ "normal": "Usually 40-80 °C / 104-176 °F under load. Your 6-core chip is easy on these parts.",
+ "worry": "Above 100 °C / 212 °F would be unusual on this PC. Check case airflow and ask Hari.",
+ "category": "Temps"
+ },
+ "drive.temp.nvme": {
+ "term": "NVMe drive temperature (C:)",
+ "short": "How hot your main drive (C:) is.",
+ "normal": "Idle: about 30-50 °C / 86-122 °F. During big installs or copies, up to 70 °C / 158 °F is fine.",
+ "worry": "Above about 75 °C / 167 °F the drive slows itself down to cool off. If that happens a lot, make sure its heatsink is fitted and case fans are running.",
+ "category": "Temps"
+ },
+ "drive.temp.sata": {
+ "term": "SATA SSD temperature ({{GAMES_DRIVE}})",
+ "short": "How hot your Gaming SSD ({{GAMES_DRIVE}}) is.",
+ "normal": "About 25-50 °C / 77-122 °F. SATA SSDs stay cool.",
+ "worry": "Above 65 °C / 149 °F is unusual. Check it is not sitting in a spot with no airflow.",
+ "category": "Temps"
+ },
+ "ram.temp": {
+ "term": "RAM temperature",
+ "short": "How hot your memory sticks are. DDR5 sticks have their own small sensor.",
+ "normal": "About 30-55 °C / 86-131 °F. They warm up a little in long gaming or AI sessions.",
+ "worry": "Above 70 °C / 158 °F can cause random crashes with fast memory settings (EXPO). Improve airflow and run Health Check.",
+ "category": "Temps"
+ },
+ "temp.throttle": {
+ "term": "Thermal throttling",
+ "short": "When a part gets too hot and deliberately slows itself down to protect itself.",
+ "normal": "Should almost never happen on this PC. A brief touch of the limit during a heavy job is fine.",
+ "worry": "If your games suddenly get choppy and temps are at the limit (CPU 89 °C / 192 °F, GPU above 85 °C / 185 °F), clean dust and check fans in FanControl.",
+ "category": "Temps"
+ },
+ "temp.units": {
+ "term": "°C and °F",
+ "short": "Celsius and Fahrenheit, two scales for temperature. PC Manager shows both.",
+ "normal": "PC parts are usually talked about in Celsius. For reference, 50 °C / 122 °F is warm bath territory for a chip, and 85 °C / 185 °F is a busy gaming chip.",
+ "worry": "Nothing to worry about here, it is just a reading aid.",
+ "category": "Temps"
+ },
+ "fan.rpm": {
+ "term": "Fan speed (RPM)",
+ "short": "How fast a fan is spinning, in rotations per minute.",
+ "normal": "Case and CPU fans usually spin around 500-1,500 RPM at idle and faster under load. Higher RPM means more cooling and more noise.",
+ "worry": "A fan showing 0 RPM while things are hot means it stopped or is unplugged. Check FanControl and look inside the case.",
+ "category": "Fans"
+ },
+ "fan.cpu": {
+ "term": "CPU fan",
+ "short": "The fan on the CPU cooler that pulls heat away from the processor.",
+ "normal": "Speeds up as the CPU warms up, quieter when idle. It should never sit at 0 RPM.",
+ "worry": "If it reads 0 RPM, or the CPU climbs to 89 °C / 192 °F quickly, shut down and check that it is plugged into the CPU_FAN header.",
+ "category": "Fans"
+ },
+ "fan.gpu": {
+ "term": "GPU fans",
+ "short": "The fans built into your graphics card.",
+ "normal": "They often stop completely at idle (shown as 0 RPM) and spin up once the GPU passes about 50-60 °C / 122-140 °F. That is a quiet-mode feature.",
+ "worry": "Worry only if they show 0 RPM while the GPU is above 70 °C / 158 °F in a game.",
+ "category": "Fans"
+ },
+ "fan.case": {
+ "term": "Case fans",
+ "short": "The fans on the front, top or back of the case that move air through the whole PC.",
+ "normal": "Steady, fairly quiet speeds. They follow the curves set in FanControl.",
+ "worry": "A case fan at 0 RPM means it is stopped or unplugged. Warm motherboard and drive temps are the usual sign.",
+ "category": "Fans"
+ },
+ "fan.percent": {
+ "term": "Fan duty (%)",
+ "short": "How hard a fan is being told to spin, as a percentage of its maximum.",
+ "normal": "Low percentages at idle (around 20-40 %) and higher in games is normal.",
+ "worry": "Fans at 100 % all the time, even at idle, usually means a fan curve was changed by mistake. Check FanControl.",
+ "category": "Fans"
+ },
+ "fan.zero-rpm": {
+ "term": "Zero RPM mode",
+ "short": "A feature that lets fans stop completely when the part is cool, for silence.",
+ "normal": "Common on the graphics card at idle. Totally normal.",
+ "worry": "Only a problem if a fan stays stopped while that part is hot.",
+ "category": "Fans"
+ },
+ "fan.curve": {
+ "term": "Fan curve",
+ "short": "A rule that says how fast a fan should spin at each temperature.",
+ "normal": "If FanControl is installed, its fan curves keep the PC quiet at idle and cool when gaming.",
+ "worry": "If the PC gets louder or hotter after changing it, open FanControl and switch back to the saved profile.",
+ "category": "Fans"
+ },
+ "fan.stopped": {
+ "term": "Fan stopped alert",
+ "short": "PC Manager warns you when a fan that should spin shows 0 RPM.",
+ "normal": "GPU fans at 0 RPM while cool are normal and not flagged.",
+ "worry": "If this alert shows for the CPU fan, save your work and shut down, then check the fan's cable.",
+ "category": "Fans"
+ },
+ "power.cpu": {
+ "term": "CPU power",
+ "short": "How much electricity the processor is using right now, in watts (W).",
+ "normal": "About 20-40 W at idle and roughly 40-80 W in games. Desktop processors usually top out somewhere between 65 W and 250 W.",
+ "worry": "High power at idle with nothing open often means a background program is busy. Check Top processes in Health Check.",
+ "category": "Power"
+ },
+ "power.gpu": {
+ "term": "GPU power",
+ "short": "How much electricity the graphics card is using right now, in watts (W).",
+ "normal": "Roughly 10-30 W at idle and up to about 250 W in demanding games.",
+ "worry": "Constant high power with no game open means something is using the GPU, often an AI model still loaded. Close Ollama or ComfyUI when done.",
+ "category": "Power"
+ },
+ "power.gpu.limit": {
+ "term": "GPU power limit",
+ "short": "The most power the graphics card is allowed to draw, set by the card's maker (often 150 to 450 W).",
+ "normal": "Hitting the limit in a heavy game is normal. The card simply holds its speed there.",
+ "worry": "Nothing to do unless someone raised the limit for overclocking and you see crashes. Then set it back to default in the NVIDIA app.",
+ "category": "Power"
+ },
+ "power.total": {
+ "term": "Estimated system power",
+ "short": "A rough total of what the main parts are using. The real wall draw is a bit higher.",
+ "normal": "Around 60-120 W browsing and about 300-400 W while gaming hard.",
+ "worry": "It is an estimate. Use it to compare sessions, not as an exact number.",
+ "category": "Power"
+ },
+ "volt.12v": {
+ "term": "+12 V rail",
+ "short": "The main power line from the power supply that feeds the graphics card and CPU.",
+ "normal": "Between 11.4 and 12.6 V is within spec. Motherboard sensors are not perfectly accurate, so small wobbles are normal.",
+ "worry": "Readings outside that range, together with sudden shutdowns, can point to a power supply issue. Check Crash Black Box and ask Hari.",
+ "category": "Power"
+ },
+ "volt.5v": {
+ "term": "+5 V rail",
+ "short": "A power line used by USB devices and some drives.",
+ "normal": "Between 4.75 and 5.25 V is within spec.",
+ "worry": "Out-of-range readings with USB devices disconnecting can hint at a power problem. Ask Hari.",
+ "category": "Power"
+ },
+ "volt.3v3": {
+ "term": "+3.3 V rail",
+ "short": "A power line used by small chips on the motherboard and drives.",
+ "normal": "Between 3.14 and 3.47 V is within spec.",
+ "worry": "Out-of-range readings alone are often a sensor quirk. Only act if there are crashes too.",
+ "category": "Power"
+ },
+ "volt.vcore": {
+ "term": "CPU core voltage (Vcore)",
+ "short": "The voltage the CPU cores are running at. It changes many times a second.",
+ "normal": "Usually somewhere between about 0.9 and 1.3 V, lower at idle and higher during bursts. Jumping around is normal.",
+ "worry": "Readings that stay well above 1.35 V are unusual for this chip. Do not change voltages yourself, ask Hari.",
+ "category": "Power"
+ },
+ "volt.soc": {
+ "term": "SoC voltage",
+ "short": "The voltage for the part of the CPU that talks to the RAM. EXPO raises it a little.",
+ "normal": "With EXPO at DDR5-6000 it is usually about 1.1-1.3 V.",
+ "worry": "Above 1.3 V is more than this chip should get. If you ever see that, ask Hari to check the BIOS.",
+ "category": "Power"
+ },
+ "volt.dram": {
+ "term": "RAM voltage (VDD)",
+ "short": "The voltage your memory sticks run at.",
+ "normal": "With the EXPO profile on, about 1.25-1.40 V is normal for DDR5-6000.",
+ "worry": "If it shows about 1.1 V, EXPO is off and your RAM is running slower. See EXPO.",
+ "category": "Power"
+ },
+ "clock.cpu": {
+ "term": "CPU clock speed",
+ "short": "How many billions of steps per second (GHz) the CPU cores are running at.",
+ "normal": "It changes constantly. Low at idle, and up to roughly 4.5 GHz when busy.",
+ "worry": "Clocks stuck low while gaming, together with high temperatures, mean throttling. See Thermal throttling.",
+ "category": "Power"
+ },
+ "clock.gpu": {
+ "term": "GPU clock speed",
+ "short": "How fast the graphics chip is running, in MHz or GHz.",
+ "normal": "Low at idle. In games it usually sits somewhere in the 2.3-2.9 GHz range, depending on load and temperature.",
+ "worry": "Clocks dropping sharply mid-game alongside high GPU temperature means it is too hot. Check fans and dust.",
+ "category": "Power"
+ },
+ "clock.mem": {
+ "term": "RAM speed",
+ "short": "How fast your memory runs. Yours is DDR5-6000, often shown as 6000 MT/s or 3000 MHz (both mean the same).",
+ "normal": "6000 MT/s (or 3000 MHz) means the EXPO profile is on and working.",
+ "worry": "If it shows 4800 MT/s or 2400 MHz, EXPO got switched off, which can happen after a BIOS update. Ask Hari to turn it back on.",
+ "category": "Power"
+ },
+ "cpu.load": {
+ "term": "CPU load",
+ "short": "How busy your processor is, as a percentage of its full power.",
+ "normal": "Under 10 % at idle, 30-70 % in most games. Short spikes to 100 % when opening apps are fine.",
+ "worry": "Above 80 % for minutes with nothing open means a program is stuck or busy. Check Top processes in Health Check.",
+ "category": "Performance"
+ },
+ "cpu.load.thread": {
+ "term": "Per-thread load",
+ "short": "The load on each of the 12 threads (lanes of work) of your CPU.",
+ "normal": "Games often keep one or two threads busy while the others relax. Uneven bars are normal.",
+ "worry": "One thread pinned at 100 % with low FPS can mean the game is CPU-limited. That is a game limit, not a fault.",
+ "category": "Performance"
+ },
+ "cpu.cores": {
+ "term": "Cores and threads",
+ "short": "Your CPU has 6 physical cores and 12 threads, so it can juggle 12 streams of work at once.",
+ "normal": "Plenty for gaming, coding and everyday use.",
+ "worry": "Nothing to worry about. It is just a fact about your chip.",
+ "category": "Performance"
+ },
+ "cpu.vcache": {
+ "term": "3D V-Cache",
+ "short": "Extra super-fast memory stacked right on top of your CPU (the X3D part). Games love it.",
+ "normal": "It is why this chip games so well. It also means the CPU runs a little warmer and has a lower temperature limit.",
+ "worry": "Nothing to do. It works automatically.",
+ "category": "Performance"
+ },
+ "gpu.load": {
+ "term": "GPU load",
+ "short": "How busy your graphics card is, as a percentage.",
+ "normal": "Near 0-5 % at idle and 90-99 % in demanding games, which means you are getting full use of the card.",
+ "worry": "High GPU load with no game or AI open means something is using it in the background. Check Top processes.",
+ "category": "Performance"
+ },
+ "gpu.vram": {
+ "term": "VRAM (video memory)",
+ "short": "The graphics card's own fast memory. Yours has 12 GB of GDDR7.",
+ "normal": "Games at 1440p usually use 6-10 GB. AI models also load into VRAM. Using most of it is fine, that is what it is for.",
+ "worry": "If it is full and games stutter, lower the texture setting one notch, or close Ollama and ComfyUI before gaming.",
+ "category": "Performance"
+ },
+ "ram.used": {
+ "term": "RAM used",
+ "short": "How much of your 32 GB of system memory is in use.",
+ "normal": "8-16 GB in normal use and gaming. Windows also uses spare RAM as a cache, so a higher number is not bad.",
+ "worry": "Above 90 % for long periods slows things down. Close big programs, especially AI tools, and check Top processes.",
+ "category": "Performance"
+ },
+ "ram.committed": {
+ "term": "Committed memory",
+ "short": "All the memory programs have asked for, including the overflow Windows keeps on the drive (the page file).",
+ "normal": "Usually a bit higher than RAM used. Fine as long as it stays below the limit shown.",
+ "worry": "Near the limit means you might see 'out of memory' errors. Close big programs or restart.",
+ "category": "Performance"
+ },
+ "disk.activity": {
+ "term": "Disk activity",
+ "short": "How busy a drive is reading or writing, as a percentage of the time.",
+ "normal": "Short bursts during loading and updates. Usually low.",
+ "worry": "100 % for many minutes with nothing happening can mean an update or antivirus scan is running. If it never stops, run Health Check.",
+ "category": "Performance"
+ },
+ "disk.speed": {
+ "term": "Disk read and write speed",
+ "short": "How much data is moving to or from a drive each second, in MB/s.",
+ "normal": "Your NVMe C: can move several thousand MB/s. The games drive tops out around 500 MB/s, which is still fast for games.",
+ "worry": "Speeds far below normal during copies can mean the drive is hot or very full. Check Disk space.",
+ "category": "Performance"
+ },
+ "process.top": {
+ "term": "Top processes",
+ "short": "The programs using the most CPU, RAM or GPU right now.",
+ "normal": "Your game, browser, or AI tools at the top is expected.",
+ "worry": "Something you do not recognise using a lot for a long time is worth a look. Search the name or ask Hari before ending it.",
+ "category": "Performance"
+ },
+ "perf.bottleneck": {
+ "term": "Bottleneck",
+ "short": "The part holding performance back in a given moment, usually either the CPU or the GPU.",
+ "normal": "In most modern games your GPU will be the busiest part, which is ideal.",
+ "worry": "If the GPU is far below 90 % and FPS is low, the game is CPU-limited. Lowering settings will not help much then.",
+ "category": "Performance"
+ },
+ "perf.idle": {
+ "term": "Idle",
+ "short": "The PC sitting with nothing demanding open.",
+ "normal": "Low load, quiet fans, CPU around 40-55 °C / 104-131 °F.",
+ "worry": "If idle numbers creep up over days, something new is running in the background. Check Startup apps.",
+ "category": "Performance"
+ },
+ "drive.c": {
+ "term": "C: Main Drive",
+ "short": "Your main drive, where Windows, apps and your files live.",
+ "normal": "Keeping at least 15-20 % free keeps it fast and leaves room for updates.",
+ "worry": "Under 10 % free, run the Cleanup panel or move big files to {{GAMES_DRIVE}}.",
+ "category": "Storage"
+ },
+ "drive.g": {
+ "term": "D: Data drive",
+ "short": "Your SATA SSD called 'Data', used for game installs, clips and the AI.",
+ "normal": "Fine to fill quite full with games. Keep at least 10 % free for game updates.",
+ "worry": "If a game update fails with 'not enough space', uninstall a game you no longer play or check WizTree.",
+ "category": "Storage"
+ },
+ "drive.space": {
+ "term": "Free space",
+ "short": "How much room is left on a drive.",
+ "normal": "More than 15 % free on C: and 10 % on {{GAMES_DRIVE}} is comfortable.",
+ "worry": "Low space causes failed updates and slowdowns. Use Cleanup, WizTree, or move files.",
+ "category": "Storage"
+ },
+ "drive.nvme": {
+ "term": "NVMe",
+ "short": "A very fast type of SSD that plugs straight into the motherboard. Your C: drive is NVMe.",
+ "normal": "Boots Windows in seconds and loads apps quickly.",
+ "worry": "Nothing to worry about. See SMART for drive health.",
+ "category": "Storage"
+ },
+ "drive.sata": {
+ "term": "SATA SSD",
+ "short": "An older, slower (but still fast) type of SSD connected by a cable. Your {{GAMES_DRIVE}} drive is SATA.",
+ "normal": "About 500 MB/s, which is plenty for loading games.",
+ "worry": "Nothing to worry about. See SMART for drive health.",
+ "category": "Storage"
+ },
+ "drive.smart": {
+ "term": "SMART drive health",
+ "short": "A self-report every drive keeps about its own health, like a car's service log.",
+ "normal": "Status 'OK' or 'Good' with no warnings.",
+ "worry": "'Caution' or 'Bad' means back up important files today and ask Hari. PC Manager shows this in Health Check.",
+ "category": "Storage"
+ },
+ "drive.life": {
+ "term": "Drive life remaining",
+ "short": "An estimate of how much of the drive's write lifespan is left, as a percentage.",
+ "normal": "New drives show 95-100 %. It drops very slowly, usually a few percent per year for home use.",
+ "worry": "Below 10 % means plan a replacement and keep backups.",
+ "category": "Storage"
+ },
+ "drive.tbw": {
+ "term": "TBW (total bytes written)",
+ "short": "How much data has been written to the drive over its lifetime, in terabytes. Drives are rated for a certain amount.",
+ "normal": "Home users usually write a few to a few dozen terabytes a year, far below typical ratings of hundreds of TB.",
+ "worry": "Only a concern near the drive's rated limit. PC Manager shows life remaining for an easier view.",
+ "category": "Storage"
+ },
+ "drive.poh": {
+ "term": "Power-on hours",
+ "short": "How many hours the drive has been switched on in total.",
+ "normal": "Goes up about 24 per day if the PC stays on. It is just an age counter.",
+ "worry": "No worry on its own.",
+ "category": "Storage"
+ },
+ "drive.unsafe": {
+ "term": "Unsafe shutdowns",
+ "short": "How many times the drive lost power without Windows shutting down properly first.",
+ "normal": "A small number is normal (power cuts, holding the power button).",
+ "worry": "If it climbs quickly, the PC is crashing or losing power. Check Crash Black Box.",
+ "category": "Storage"
+ },
+ "drive.errors": {
+ "term": "Media errors",
+ "short": "Spots on the drive that could not be read or written properly.",
+ "normal": "Should be 0.",
+ "worry": "Any number above 0 that keeps rising: back up now and ask Hari.",
+ "category": "Storage"
+ },
+ "drive.reallocated": {
+ "term": "Reallocated sectors",
+ "short": "Worn-out spots the SATA drive has swapped for spare ones.",
+ "normal": "0, or a small number that never changes.",
+ "worry": "If it keeps growing, back up the {{GAMES_DRIVE}} drive's saves and plan a replacement.",
+ "category": "Storage"
+ },
+ "drive.trim": {
+ "term": "TRIM",
+ "short": "A Windows feature that tells the SSD which data is deleted so it stays fast.",
+ "normal": "On by default for SSDs. Nothing to do.",
+ "worry": "Nothing. Windows handles it automatically once a week.",
+ "category": "Storage"
+ },
+ "drive.backup": {
+ "term": "Backup",
+ "short": "A second copy of your important files somewhere else, like an external drive or cloud.",
+ "normal": "Your documents, photos and Obsidian notes should have a copy outside this PC.",
+ "worry": "If you have no backup, ask Hari to set one up. Drives can fail without warning.",
+ "category": "Storage"
+ },
+ "net.down": {
+ "term": "Download speed",
+ "short": "How fast data is coming into your PC from the internet right now.",
+ "normal": "Near zero when idle. Jumps during downloads and game updates.",
+ "worry": "Constant high download with nothing open is usually Windows Update or Steam. Check Top processes if unsure.",
+ "category": "Network"
+ },
+ "net.up": {
+ "term": "Upload speed",
+ "short": "How fast data is leaving your PC to the internet right now.",
+ "normal": "Low most of the time. Higher during video calls or uploading clips.",
+ "worry": "Constant high upload you did not start is worth checking in Top processes.",
+ "category": "Network"
+ },
+ "net.ping": {
+ "term": "Ping (latency)",
+ "short": "How long a tiny message takes to reach a server and come back, in milliseconds (ms).",
+ "normal": "Under 30 ms is great, under 60 ms is fine for online games.",
+ "worry": "Above 100 ms or jumping around means lag. Try a wired connection or restart your router.",
+ "category": "Network"
+ },
+ "net.packetloss": {
+ "term": "Packet loss",
+ "short": "Bits of data that never arrive. Games feel jumpy or rubber-band when this happens.",
+ "normal": "0 %.",
+ "worry": "Anything above 1-2 % regularly points to Wi-Fi interference or a router problem. Move closer, use a cable, or restart the router.",
+ "category": "Network"
+ },
+ "net.wifi": {
+ "term": "Wi-Fi",
+ "short": "Wireless internet. Many gaming boards have Wi-Fi built in.",
+ "normal": "Strong signal and stable speeds near the router.",
+ "worry": "If it drops often, check the antennas on the back of the PC are attached. A cable is always more stable for gaming.",
+ "category": "Network"
+ },
+ "net.signal": {
+ "term": "Wi-Fi signal strength",
+ "short": "How strong the wireless signal is where the PC sits.",
+ "normal": "3-4 bars, or above about -65 dBm, is good.",
+ "worry": "Weaker than -75 dBm causes slowdowns. Move the router or PC, or use a cable.",
+ "category": "Network"
+ },
+ "net.ethernet": {
+ "term": "Ethernet (wired)",
+ "short": "Internet through a cable plugged into the back of the PC.",
+ "normal": "The most stable option for gaming.",
+ "worry": "If it shows 'disconnected', check the cable at both ends.",
+ "category": "Network"
+ },
+ "net.localip": {
+ "term": "Local IP address",
+ "short": "Your PC's address inside your home network, usually starting with 192.168.",
+ "normal": "It is private and only matters inside your home. Phone pairing uses it.",
+ "worry": "If it starts with 169.254, the PC could not get an address from the router. Restart the router or use Repair.",
+ "category": "Network"
+ },
+ "net.vpn": {
+ "term": "VPN / Tor",
+ "short": "Tools that route your internet through other servers for privacy.",
+ "normal": "Off for normal use and gaming.",
+ "worry": "If the internet feels slow, check a VPN or Tor Browser is not still running.",
+ "category": "Network"
+ },
+ "win.version": {
+ "term": "Windows 11 Home 26H2",
+ "short": "The version of Windows on your PC. '26H2' means the second big update of 2026.",
+ "normal": "Fully supported and receiving security updates.",
+ "worry": "Nothing to do. Windows Update keeps it current.",
+ "category": "Windows"
+ },
+ "win.update": {
+ "term": "Windows Update",
+ "short": "Microsoft's built-in way of installing security fixes and improvements.",
+ "normal": "Small updates a few times a month and a big one once a year.",
+ "worry": "If updates fail repeatedly, run Health Check, then Repair. See the Updates panel.",
+ "category": "Windows"
+ },
+ "win.driver": {
+ "term": "Driver",
+ "short": "A small program that lets Windows talk to a piece of hardware, like the graphics card or Wi-Fi.",
+ "normal": "Up-to-date graphics drivers matter most for gaming. Others rarely need attention.",
+ "worry": "After a driver update causes crashes, roll it back or reinstall the previous version. Note it in the PC Journal.",
+ "category": "Windows"
+ },
+ "win.event-viewer": {
+ "term": "Event Viewer",
+ "short": "A Windows log of everything notable that happens, including crashes and warnings.",
+ "normal": "It always has some warnings and errors. Most are harmless.",
+ "worry": "You do not need to read it. Crash Black Box picks out the events that actually matter.",
+ "category": "Windows"
+ },
+ "win.restore-point": {
+ "term": "Restore point",
+ "short": "A saved snapshot of Windows settings and drivers you can go back to if something breaks.",
+ "normal": "Created automatically before big updates, and by Repair before it changes anything.",
+ "worry": "If the PC breaks after an install, ask Hari about going back to a restore point.",
+ "category": "Windows"
+ },
+ "win.game-mode": {
+ "term": "Windows Game Mode",
+ "short": "A Windows setting that gives games priority and holds back background work.",
+ "normal": "On is fine and recommended.",
+ "worry": "Nothing to do.",
+ "category": "Windows"
+ },
+ "win.fast-startup": {
+ "term": "Fast Startup",
+ "short": "A Windows feature that half-hibernates instead of fully shutting down, so boot is quicker.",
+ "normal": "It can make uptime look longer than expected because 'Shut down' is not a full restart.",
+ "worry": "If a fix says 'restart', use Restart, not Shut down, so it fully applies.",
+ "category": "Windows"
+ },
+ "win.sleep": {
+ "term": "Sleep",
+ "short": "A low-power pause that keeps your work open and wakes up in seconds.",
+ "normal": "Fine to use every day.",
+ "worry": "If the PC crashes on waking, see bugcheck 0x9F in Crash Black Box.",
+ "category": "Windows"
+ },
+ "win.defender": {
+ "term": "Microsoft Defender",
+ "short": "The antivirus built into Windows. It is all you need.",
+ "normal": "Real-time protection on and virus definitions updated within the last day or two.",
+ "worry": "If Health Check says it is off, open Windows Security and turn it back on.",
+ "category": "Windows"
+ },
+ "win.uac": {
+ "term": "Admin prompt (UAC)",
+ "short": "The 'Do you want to allow this app to make changes?' pop-up.",
+ "normal": "Appears when installing apps or changing system settings.",
+ "worry": "If it pops up when you did not do anything, click No and ask Hari.",
+ "category": "Windows"
+ },
+ "win.task-manager": {
+ "term": "Task Manager",
+ "short": "Windows' own tool for seeing and closing running programs. Open it with Ctrl + Shift + Esc.",
+ "normal": "Handy for closing a frozen app.",
+ "worry": "Avoid ending processes you do not recognise. Some are part of Windows.",
+ "category": "Windows"
+ },
+ "win.safe-mode": {
+ "term": "Safe Mode",
+ "short": "A way to start Windows with only the bare minimum, used for fixing problems.",
+ "normal": "You should never need it in normal use.",
+ "worry": "If the PC will not start normally, Hari can guide you through it.",
+ "category": "Windows"
+ },
+ "health.status": {
+ "term": "Check result (OK / Warning / Problem)",
+ "short": "Each Health Check line shows green for OK, amber for something to keep an eye on, and red for something to fix.",
+ "normal": "Mostly green. One or two ambers are common and not urgent.",
+ "worry": "Red items have a short 'what to do' next to them. Start at the top.",
+ "category": "Health checks"
+ },
+ "health.gpu-temp": {
+ "term": "GPU temperature check",
+ "short": "Checks the graphics card's current temperature.",
+ "normal": "Under 83 °C / 181 °F is OK.",
+ "worry": "Above 85 °C / 185 °F flags a warning. Check fans and dust, and make sure nothing blocks the case vents.",
+ "category": "Health checks"
+ },
+ "health.gpu-driver": {
+ "term": "GPU driver check",
+ "short": "Checks the NVIDIA graphics driver is installed and reasonably recent.",
+ "normal": "A driver from the last few months is OK.",
+ "worry": "If it is missing or very old, use the Updates panel or the NVIDIA app to install the latest one.",
+ "category": "Health checks"
+ },
+ "health.nvidia-smi": {
+ "term": "nvidia-smi check",
+ "short": "Checks that NVIDIA's own status tool answers. PC Manager uses it to read GPU sensors.",
+ "normal": "It should respond instantly.",
+ "worry": "If it fails, the GPU driver may be broken. Restart, then reinstall the driver from the Updates panel.",
+ "category": "Health checks"
+ },
+ "health.cpu-load": {
+ "term": "CPU load check",
+ "short": "Checks the processor is not stuck at a high load.",
+ "normal": "Under about 30 % when you are not gaming.",
+ "worry": "High load at rest means a busy background program. See Top processes.",
+ "category": "Health checks"
+ },
+ "health.disk-c": {
+ "term": "C: free space check",
+ "short": "Checks your main drive has enough room.",
+ "normal": "15 % or more free is OK.",
+ "worry": "Under 10 % flags a warning. Run Cleanup, or check WizTree to find big folders.",
+ "category": "Health checks"
+ },
+ "health.disk-g": {
+ "term": "{{GAMES_DRIVE}} free space check",
+ "short": "Checks your Gaming drive has room for updates.",
+ "normal": "10 % or more free is OK.",
+ "worry": "Uninstall games you no longer play, or check WizTree.",
+ "category": "Health checks"
+ },
+ "health.ram": {
+ "term": "RAM check",
+ "short": "Checks memory use and that all 32 GB is detected at the right speed.",
+ "normal": "32 GB seen, running at 6000 MT/s, and use under about 85 %.",
+ "worry": "If less than 32 GB shows, a stick may have come loose. If speed is 4800, EXPO is off. Ask Hari.",
+ "category": "Health checks"
+ },
+ "health.ai-ports": {
+ "term": "AI ports check",
+ "short": "Checks your local AI tools answer on their usual addresses: Ollama on port 11434 and ComfyUI on port 8188.",
+ "normal": "OK while the tools are running. If you have not opened them, 'not running' is fine.",
+ "worry": "If a tool is open but the check fails, close and reopen it, or use Repair.",
+ "category": "Health checks"
+ },
+ "health.internet": {
+ "term": "Internet check",
+ "short": "Checks the PC can reach the internet.",
+ "normal": "Connected.",
+ "worry": "If it fails, check the cable or Wi-Fi, restart the router, then try Repair (network reset).",
+ "category": "Health checks"
+ },
+ "health.dns": {
+ "term": "DNS check",
+ "short": "Checks the PC can turn website names into addresses (like a phone book for the internet).",
+ "normal": "OK and quick.",
+ "worry": "If the internet works by number but not by name, run Repair to flush DNS, or restart the router.",
+ "category": "Health checks"
+ },
+ "health.pending-reboot": {
+ "term": "Pending reboot",
+ "short": "Windows has finished installing something and is waiting for a restart to complete it.",
+ "normal": "No pending reboot, or one that clears after your next restart.",
+ "worry": "Restart when convenient. Updates are not finished until you do.",
+ "category": "Health checks"
+ },
+ "health.defender-realtime": {
+ "term": "Defender real-time protection",
+ "short": "Checks Windows' built-in antivirus is actively watching for threats.",
+ "normal": "On.",
+ "worry": "If it is off, open Windows Security and switch Real-time protection back on.",
+ "category": "Health checks"
+ },
+ "health.defender-signatures": {
+ "term": "Defender signature age",
+ "short": "How old Defender's list of known threats is. It normally updates itself daily.",
+ "normal": "Less than 1-2 days old.",
+ "worry": "Older than about 3 days: open Windows Security and click 'Check for updates', or see the Updates panel.",
+ "category": "Health checks"
+ },
+ "health.uptime": {
+ "term": "Uptime",
+ "short": "How long the PC has been running since its last full restart.",
+ "normal": "Under a week is ideal.",
+ "worry": "Over 7-14 days, restart. It clears memory leaks and finishes updates. Shut down is not always a full restart, see Fast Startup.",
+ "category": "Health checks"
+ },
+ "health.kernel-power-41": {
+ "term": "Kernel-Power 41 events",
+ "short": "Windows logged that the PC restarted without shutting down properly, such as a power cut, a freeze, or holding the power button.",
+ "normal": "0 in the last 30 days. One from a power cut is fine.",
+ "worry": "Several, especially during gaming, point to an instability or power problem. Open Crash Black Box and ask Hari.",
+ "category": "Health checks"
+ },
+ "health.whea": {
+ "term": "WHEA events",
+ "short": "Windows Hardware Error Architecture: the hardware itself reported an error to Windows.",
+ "normal": "0 in the last 30 days.",
+ "worry": "Any WHEA events are worth telling Hari about. Often fixed by a BIOS update or turning EXPO off for testing.",
+ "category": "Health checks"
+ },
+ "health.display-4101": {
+ "term": "Display driver reset (event 4101)",
+ "short": "The graphics driver stopped responding for a moment and Windows restarted it. The screen may have blinked black.",
+ "normal": "0, or a rare one.",
+ "worry": "Repeated ones mean the GPU driver or a game is unstable. Reinstall the driver from the Updates panel and check GPU temperature.",
+ "category": "Health checks"
+ },
+ "health.app-crash-1000": {
+ "term": "App crash (event 1000)",
+ "short": "Windows logged that a program crashed.",
+ "normal": "A few per month across all apps is normal.",
+ "worry": "The same app crashing over and over: update or reinstall it. Crash Black Box lists the app's name.",
+ "category": "Health checks"
+ },
+ "health.app-crash-1001": {
+ "term": "Error report (event 1001)",
+ "short": "Windows sent or saved a report about a crash or hang. It usually follows an event 1000.",
+ "normal": "A few per month is normal.",
+ "worry": "Only matters if the same app keeps showing up. Check Crash Black Box.",
+ "category": "Health checks"
+ },
+ "health.top-processes": {
+ "term": "Top processes check",
+ "short": "Lists what is using the most CPU, memory and GPU right now.",
+ "normal": "Things you opened yourself at the top.",
+ "worry": "Unknown names using a lot for a long time: ask Hari before ending them.",
+ "category": "Health checks"
+ },
+ "health.startup-apps": {
+ "term": "Startup apps check",
+ "short": "Lists programs that launch automatically when Windows starts. Fewer means faster boot.",
+ "normal": "Hari left only Windows Security, Segra and FanControl on.",
+ "worry": "New entries that you did not add can be switched off in Task Manager, Startup apps tab.",
+ "category": "Health checks"
+ },
+ "health.secure-boot": {
+ "term": "Secure Boot",
+ "short": "A startup protection that only lets trusted software load before Windows. Some games' anti-cheat requires it.",
+ "normal": "On.",
+ "worry": "If it shows off, do not change BIOS settings yourself. Ask Hari.",
+ "category": "Health checks"
+ },
+ "health.tpm": {
+ "term": "TPM",
+ "short": "A small security chip (built into your Ryzen CPU) that Windows 11 needs for encryption and sign-in.",
+ "normal": "TPM 2.0 present and ready.",
+ "worry": "If it shows missing after a BIOS update, the setting may have reset. Ask Hari.",
+ "category": "Health checks"
+ },
+ "health.refresh-rate": {
+ "term": "Refresh rate check",
+ "short": "Checks your monitor is running at its full speed (Hz) instead of a default 60 Hz.",
+ "normal": "On your 1440p monitor: 2560x1440 at 144 Hz or more, the highest number Windows offers.",
+ "worry": "If it shows 60 Hz, use the DisplayPort cable plugged into the graphics card, then open Settings, System, Display, Advanced display and choose the highest number. The guide 'Get the most from your 144 Hz monitor' walks you through it.",
+ "category": "Health checks"
+ },
+ "health.power-plan": {
+ "term": "Power plan check",
+ "short": "Checks which Windows power plan is active.",
+ "normal": "High performance (what Hari set) or Balanced are both fine for this PC.",
+ "worry": "Power saver will slow games down. Switch back in Control Panel, Power Options.",
+ "category": "Health checks"
+ },
+ "health.smart": {
+ "term": "Drive health check",
+ "short": "Reads each drive's SMART self-report.",
+ "normal": "OK on both C: and {{GAMES_DRIVE}}.",
+ "worry": "Any warning: back up important files and ask Hari.",
+ "category": "Health checks"
+ },
+ "health.run": {
+ "term": "Run Health Check",
+ "short": "Runs all the checks above in a few seconds. It only looks, it changes nothing.",
+ "normal": "Run it whenever something feels off, or once a week.",
+ "worry": "If it shows red items, follow the tip next to each one, or open Repair.",
+ "category": "Health checks"
+ },
+ "crash.type.hard-reset": {
+ "term": "Hard reset",
+ "short": "The PC switched off or restarted instantly with no blue screen, as if the plug was pulled.",
+ "normal": "Should not happen, except during power cuts.",
+ "worry": "Usually power-related (power supply, loose cable) or severe instability. Note what you were doing in the PC Journal and ask Hari.",
+ "category": "Crashes"
+ },
+ "crash.type.bsod": {
+ "term": "Blue screen (BSOD)",
+ "short": "Windows hit an error it could not recover from, showed a blue screen with a code, and restarted.",
+ "normal": "None. A single one after a new driver can happen.",
+ "worry": "Look up the code in Crash Black Box. Two or more in a week is worth telling Hari.",
+ "category": "Crashes"
+ },
+ "crash.type.tdr": {
+ "term": "Driver reset (TDR)",
+ "short": "The graphics driver froze and Windows restarted it. The screen blinks black, then usually recovers.",
+ "normal": "Rare or never.",
+ "worry": "Repeated ones: update or clean-reinstall the GPU driver, check GPU temperature, and undo any overclocks.",
+ "category": "Crashes"
+ },
+ "crash.type.app": {
+ "term": "App crash",
+ "short": "A single program closed unexpectedly. Windows and other apps keep running.",
+ "normal": "Happens now and then with any software.",
+ "worry": "If the same app crashes repeatedly, update or reinstall it. Games can also be repaired in Steam via Verify files.",
+ "category": "Crashes"
+ },
+ "crash.type.whea": {
+ "term": "WHEA hardware error",
+ "short": "The CPU, memory or another part reported an error. Sometimes Windows fixes it quietly, sometimes it crashes.",
+ "normal": "None.",
+ "worry": "Tell Hari. Common fixes are a BIOS update or testing with EXPO turned off.",
+ "category": "Crashes"
+ },
+ "crash.bugcheck": {
+ "term": "Bugcheck code",
+ "short": "The code on a blue screen, like 0x116, that says what kind of error happened.",
+ "normal": "Crash Black Box translates each code into plain English.",
+ "worry": "Hover the code for what it means and what to try.",
+ "category": "Crashes"
+ },
+ "crash.minidump": {
+ "term": "Minidump",
+ "short": "A small file Windows saves after a blue screen, recording what was happening.",
+ "normal": "Kept in C:\\Windows\\Minidump. Safe to leave there.",
+ "worry": "Hari can read these to find which driver caused a crash. Do not delete them until the problem is solved.",
+ "category": "Crashes"
+ },
+ "crash.0x124": {
+ "term": "0x124 WHEA_UNCORRECTABLE_ERROR",
+ "short": "The hardware reported an error it could not fix, so Windows stopped to protect your data.",
+ "normal": "Should never appear on a healthy, stock PC.",
+ "worry": "Most often caused by unstable memory settings (EXPO) or CPU tuning. Ask Hari to test with EXPO off and update the BIOS.",
+ "category": "Crashes"
+ },
+ "crash.0x116": {
+ "term": "0x116 VIDEO_TDR_FAILURE",
+ "short": "The graphics driver stopped responding and Windows could not restart it.",
+ "normal": "Should be rare or never.",
+ "worry": "Clean-reinstall the NVIDIA driver from the Updates panel, check GPU temperatures, and remove any GPU overclock.",
+ "category": "Crashes"
+ },
+ "crash.0x117": {
+ "term": "0x117 VIDEO_TDR_TIMEOUT_DETECTED",
+ "short": "The graphics driver timed out but Windows recovered it. Usually logged without a blue screen.",
+ "normal": "Rare or never.",
+ "worry": "If it repeats, treat it like 0x116: reinstall the GPU driver and check temperatures.",
+ "category": "Crashes"
+ },
+ "crash.0x1a": {
+ "term": "0x1A MEMORY_MANAGEMENT",
+ "short": "Windows found something wrong with how memory was being used.",
+ "normal": "Should never appear.",
+ "worry": "Often RAM settings or a faulty stick, sometimes a driver. Ask Hari to run a memory test.",
+ "category": "Crashes"
+ },
+ "crash.0x50": {
+ "term": "0x50 PAGE_FAULT_IN_NONPAGED_AREA",
+ "short": "A program or driver tried to read memory that was not there.",
+ "normal": "Should never appear.",
+ "worry": "Usually a bad driver or unstable RAM. Note what you installed recently in the PC Journal and ask Hari.",
+ "category": "Crashes"
+ },
+ "crash.0x3b": {
+ "term": "0x3B SYSTEM_SERVICE_EXCEPTION",
+ "short": "A driver or Windows component made an error while doing system work.",
+ "normal": "Should never appear.",
+ "worry": "Often the graphics driver or a game's anti-cheat driver. Update the GPU driver and the game, then run Repair.",
+ "category": "Crashes"
+ },
+ "crash.0x7e": {
+ "term": "0x7E SYSTEM_THREAD_EXCEPTION_NOT_HANDLED",
+ "short": "A driver crashed in a way Windows could not catch.",
+ "normal": "Should never appear.",
+ "worry": "Usually a recently installed or updated driver. Roll it back, and tell Hari which one if the crash screen named a file.",
+ "category": "Crashes"
+ },
+ "crash.0xd1": {
+ "term": "0xD1 DRIVER_IRQL_NOT_LESS_OR_EQUAL",
+ "short": "A driver tried to use memory it was not allowed to touch.",
+ "normal": "Should never appear.",
+ "worry": "Often a network, Wi-Fi or USB driver. Update the chipset and Wi-Fi drivers from the Updates panel.",
+ "category": "Crashes"
+ },
+ "crash.0x133": {
+ "term": "0x133 DPC_WATCHDOG_VIOLATION",
+ "short": "A driver took too long to finish a task and Windows gave up waiting.",
+ "normal": "Should never appear.",
+ "worry": "Often storage drivers or drive firmware, sometimes the GPU driver. Check the Updates panel for driver and firmware updates.",
+ "category": "Crashes"
+ },
+ "crash.0x9f": {
+ "term": "0x9F DRIVER_POWER_STATE_FAILURE",
+ "short": "A driver did not handle going to sleep or waking up properly.",
+ "normal": "Should never appear.",
+ "worry": "Happens around sleep and wake. Update drivers, or avoid Sleep until Hari takes a look.",
+ "category": "Crashes"
+ },
+ "crash.0xef": {
+ "term": "0xEF CRITICAL_PROCESS_DIED",
+ "short": "A core part of Windows stopped running, so Windows had to stop too.",
+ "normal": "Should never appear.",
+ "worry": "Often damaged system files. Run Repair (it checks and fixes Windows files), then check drive health.",
+ "category": "Crashes"
+ },
+ "crash.0x139": {
+ "term": "0x139 KERNEL_SECURITY_CHECK_FAILURE",
+ "short": "Windows found corrupted data in its core and stopped for safety.",
+ "normal": "Should never appear.",
+ "worry": "Usually a driver that does not match Windows, sometimes RAM. Update drivers and run Repair.",
+ "category": "Crashes"
+ },
+ "crash.0xa": {
+ "term": "0xA IRQL_NOT_LESS_OR_EQUAL",
+ "short": "A driver or Windows component accessed memory at the wrong moment.",
+ "normal": "Should never appear.",
+ "worry": "Usually a driver, sometimes unstable RAM. Update drivers, and ask Hari if it repeats.",
+ "category": "Crashes"
+ },
+ "crash.0x1e": {
+ "term": "0x1E KMODE_EXCEPTION_NOT_HANDLED",
+ "short": "A driver made an error that nothing caught.",
+ "normal": "Should never appear.",
+ "worry": "Note any new hardware or software you added and roll it back. Ask Hari if it repeats.",
+ "category": "Crashes"
+ },
+ "game.fps": {
+ "term": "FPS (frames per second)",
+ "short": "How many new pictures your PC draws every second. Higher means smoother.",
+ "normal": "60 FPS feels smooth. Matching your monitor's refresh rate (like 144) feels great. ",
+ "worry": "Sudden drops compared with your Records may mean heat, a background program, or a new driver. Run Health Check.",
+ "category": "Gaming"
+ },
+ "game.frametime": {
+ "term": "Frame time",
+ "short": "How long each frame takes to draw, in milliseconds. It is FPS turned around: 60 FPS is about 16.7 ms.",
+ "normal": "A flat, steady line is the goal. Small wiggles are normal.",
+ "worry": "Tall spikes in the line feel like stutter even if average FPS is high. See Stutter.",
+ "category": "Gaming"
+ },
+ "game.1low": {
+ "term": "1% low FPS",
+ "short": "The FPS during the slowest 1 % of moments. It shows how smooth a game feels, not just how fast.",
+ "normal": "Ideally at least half your average FPS.",
+ "worry": "Far below average means stutter. Try lowering textures, closing background apps, or letting shader caches build.",
+ "category": "Gaming"
+ },
+ "game.stutter": {
+ "term": "Stutter",
+ "short": "Short freezes or hitches during play, even when FPS looks fine.",
+ "normal": "A few hitches the first time you load a new area is normal (shaders being built).",
+ "worry": "Constant stutter: close AI tools and recorders you are not using, check VRAM use, and update the GPU driver.",
+ "category": "Gaming"
+ },
+ "game.refresh": {
+ "term": "Refresh rate (Hz)",
+ "short": "How many times per second your monitor updates its picture.",
+ "normal": "Your monitor: 144 Hz or more at 2560x1440. Set it to the highest number listed. Health Check shows what it is using now.",
+ "worry": "If it is stuck at 60 Hz, use the DisplayPort cable (into the graphics card, not the motherboard) and pick the highest number in Settings, System, Display, Advanced display.",
+ "category": "Gaming"
+ },
+ "game.vrr": {
+ "term": "VRR (variable refresh rate)",
+ "short": "Lets the monitor match its timing to the game's FPS so the picture stays smooth without tearing.",
+ "normal": "On, if your monitor supports it.",
+ "worry": "If you see flicker in menus or loading screens, that is a known VRR quirk, not a fault.",
+ "category": "Gaming"
+ },
+ "game.gsync": {
+ "term": "G-SYNC",
+ "short": "NVIDIA's name for variable refresh rate. Works with G-SYNC and most 'G-SYNC Compatible' monitors.",
+ "normal": "On in the NVIDIA app for a smooth, tear-free picture.",
+ "worry": "Nothing to fix. If a game looks torn, check G-SYNC is enabled for full-screen and windowed modes.",
+ "category": "Gaming"
+ },
+ "game.vsync": {
+ "term": "V-Sync",
+ "short": "Locks FPS to the monitor's refresh rate to stop tearing, at the cost of a little delay.",
+ "normal": "With G-SYNC, many people turn V-Sync on in the NVIDIA settings and off in the game.",
+ "worry": "If controls feel laggy, try turning it off in the game.",
+ "category": "Gaming"
+ },
+ "game.hdr": {
+ "term": "HDR",
+ "short": "High Dynamic Range: brighter highlights and richer colours, if your monitor supports it.",
+ "normal": "Looks best on monitors built for HDR. On basic monitors it can look washed out.",
+ "worry": "If colours look grey, turn HDR off in Windows display settings.",
+ "category": "Gaming"
+ },
+ "game.dlss": {
+ "term": "DLSS",
+ "short": "NVIDIA's AI upscaling: the game draws a smaller picture and AI sharpens it up, so you get more FPS.",
+ "normal": "'Quality' mode usually looks close to native with a nice FPS boost.",
+ "worry": "If the image looks blurry or smeary, try a higher DLSS mode or DLAA.",
+ "category": "Gaming"
+ },
+ "game.framegen": {
+ "term": "Frame Generation",
+ "short": "A DLSS feature on RTX 50 cards where AI creates extra frames between real ones for smoother motion.",
+ "normal": "Great when you already get 50-60 FPS or more. Needs HAGS on.",
+ "worry": "Below about 50 FPS it can feel laggy. Turn it off for fast competitive games.",
+ "category": "Gaming"
+ },
+ "game.reflex": {
+ "term": "NVIDIA Reflex",
+ "short": "Reduces the delay between clicking and seeing it happen on screen.",
+ "normal": "On (or 'On + Boost') in games that offer it. No downside.",
+ "worry": "Nothing to worry about.",
+ "category": "Gaming"
+ },
+ "game.vram": {
+ "term": "VRAM in games",
+ "short": "How much of your 12 GB of graphics memory the game is using.",
+ "normal": "Most games at 1440p fit comfortably.",
+ "worry": "If the game warns about VRAM or stutters badly, lower Textures one step. Also close Ollama or ComfyUI, which can hold VRAM.",
+ "category": "Gaming"
+ },
+ "game.shader-cache": {
+ "term": "Shader cache",
+ "short": "Graphics instructions a game saves after building them once, so later loads are smoother.",
+ "normal": "First launch after an update may be slower or stutter while this rebuilds.",
+ "worry": "Stutter that never improves after a few sessions: clear the cache in the Cleanup panel, then let it rebuild.",
+ "category": "Gaming"
+ },
+ "game.hags": {
+ "term": "HAGS",
+ "short": "Hardware-accelerated GPU scheduling: lets the graphics card manage its own work queue.",
+ "normal": "On. DLSS Frame Generation needs it.",
+ "worry": "Only turn it off if Hari asks while troubleshooting.",
+ "category": "Gaming"
+ },
+ "game.rebar": {
+ "term": "Resizable BAR",
+ "short": "Lets the CPU see all of the graphics card's memory at once, which helps some games.",
+ "normal": "Enabled in the BIOS. Most current boards and graphics cards support it.",
+ "worry": "If it shows off after a BIOS update, ask Hari to turn it back on.",
+ "category": "Gaming"
+ },
+ "game.expo": {
+ "term": "EXPO",
+ "short": "AMD's one-click memory profile that runs your RAM at its rated DDR5-6000 speed instead of a slower default.",
+ "normal": "On, showing 6000 MT/s. This gives the CPU a nice boost.",
+ "worry": "If you get WHEA errors or 0x124 blue screens, Hari may test with EXPO off for a while.",
+ "category": "Gaming"
+ },
+ "game.xmp": {
+ "term": "XMP",
+ "short": "Intel's version of EXPO. Same idea: a saved memory speed profile.",
+ "normal": "On your AMD PC, EXPO is the one used. Some boards list both.",
+ "worry": "Nothing to do.",
+ "category": "Gaming"
+ },
+ "game.resolution": {
+ "term": "Resolution",
+ "short": "How many pixels the game draws, like 1920 x 1080 (1080p) or 2560 x 1440 (1440p).",
+ "normal": "Match your monitor's native resolution for the sharpest picture.",
+ "worry": "If FPS is too low, use DLSS rather than lowering resolution.",
+ "category": "Gaming"
+ },
+ "game.overlay": {
+ "term": "In-game overlay",
+ "short": "A small panel shown on top of a game, like the NVIDIA, Steam or Medal overlays.",
+ "normal": "One overlay is fine. Several at once can cause stutter or crashes.",
+ "worry": "If a game misbehaves, turn off overlays you do not use.",
+ "category": "Gaming"
+ },
+ "game.anticheat": {
+ "term": "Anti-cheat",
+ "short": "Software some online games install to stop cheaters. Some need Secure Boot and TPM on.",
+ "normal": "Runs only with its game.",
+ "worry": "If a game says anti-cheat failed, restart the PC and check Secure Boot in Health Check.",
+ "category": "Gaming"
+ },
+ "game.mode": {
+ "term": "Game Mode",
+ "short": "Puts the PC into gaming focus so background work like updates and notifications back off while you play.",
+ "normal": "Use it before a gaming session. It is safe to leave on.",
+ "worry": "If something seems blocked afterwards, like an update, switch Game Mode off and try again.",
+ "category": "Gaming"
+ },
+ "ai.local": {
+ "term": "Local AI",
+ "short": "AI that runs entirely on your own PC. Nothing you type is sent to the internet.",
+ "normal": "A graphics card with 8 GB or more runs these comfortably. The first answer after opening is slower while the model loads.",
+ "worry": "AI can sound confident and still be wrong. Double-check facts, health, money and legal answers.",
+ "category": "AI"
+ },
+ "ai.ollama": {
+ "term": "Ollama",
+ "short": "The program that runs your chat AI models locally. It quietly listens on port 11434.",
+ "normal": "Uses GPU memory only while a model is loaded. Models unload after a few idle minutes.",
+ "worry": "If chats fail, check the AI ports item in Health Check, or restart Ollama from the tray icon.",
+ "category": "AI"
+ },
+ "ai.qwen3-8b": {
+ "term": "Qwen3 8B",
+ "short": "Your best all-round chat model: writing, explaining, brainstorming. '8B' means 8 billion settings inside it.",
+ "normal": "Uses roughly 5-7 GB of VRAM. Fast enough to feel like a conversation.",
+ "worry": "Close it before heavy games if you see stutter.",
+ "category": "AI"
+ },
+ "ai.qwen3-1.7b": {
+ "term": "Qwen3 1.7B",
+ "short": "A smaller, faster chat model for quick questions and simple tasks.",
+ "normal": "Very quick and light on memory.",
+ "worry": "Makes more mistakes than 8B. Switch up for anything important.",
+ "category": "AI"
+ },
+ "ai.qwen3-0.6b": {
+ "term": "Qwen3 0.6B",
+ "short": "A tiny model for instant, simple answers like rewording a sentence.",
+ "normal": "Nearly instant, uses little memory.",
+ "worry": "Not good for facts or complex questions.",
+ "category": "AI"
+ },
+ "ai.qwen25-coder": {
+ "term": "qwen2.5-coder 1.5B",
+ "short": "A small model trained on code. It powers quick code suggestions in VS Code through Continue.",
+ "normal": "Fast, light, good at finishing a line of code.",
+ "worry": "Always read code it suggests before running it.",
+ "category": "AI"
+ },
+ "ai.deepseek-r1": {
+ "term": "DeepSeek-R1 1.5B",
+ "short": "A small 'reasoning' model that shows its thinking step by step before answering.",
+ "normal": "Fun for maths and logic puzzles. Slower because it thinks out loud.",
+ "worry": "It is small, so its reasoning can go wrong. Check its work.",
+ "category": "AI"
+ },
+ "ai.qwen25-vl": {
+ "term": "Qwen2.5-VL 7B (vision)",
+ "short": "A model that can look at images. Give it a screenshot or photo and ask questions about it.",
+ "normal": "Uses roughly 6-8 GB of VRAM.",
+ "worry": "It can misread small text. Do not share images with private info if you plan to show the chat to others.",
+ "category": "AI"
+ },
+ "ai.thinking": {
+ "term": "Thinking mode",
+ "short": "Some models (Qwen3, DeepSeek-R1) write out their reasoning before giving the answer.",
+ "normal": "Gives better answers on hard questions, takes longer.",
+ "worry": "Turn it off for quick chats if it feels slow.",
+ "category": "AI"
+ },
+ "ai.parameters": {
+ "term": "Model size (B = billions)",
+ "short": "The number after a model name, like 8B, is how many billions of internal settings it has. Bigger is smarter but slower.",
+ "normal": "On 12 GB of VRAM, models up to about 8B run smoothly.",
+ "worry": "Very large models will not fit and will run very slowly.",
+ "category": "AI"
+ },
+ "ai.tokens": {
+ "term": "Tokens",
+ "short": "The chunks of text AI reads and writes. A token is roughly three quarters of a word.",
+ "normal": "Speed is shown in tokens per second. Small models on your GPU produce dozens per second.",
+ "worry": "Nothing to worry about.",
+ "category": "AI"
+ },
+ "ai.context": {
+ "term": "Context window",
+ "short": "How much of the conversation the model can remember at once.",
+ "normal": "Long chats eventually push old messages out of its memory.",
+ "worry": "If it forgets what you said earlier, start a new chat and recap the key points.",
+ "category": "AI"
+ },
+ "ai.quantization": {
+ "term": "Quantization (Q4, Q8)",
+ "short": "A way of shrinking a model so it fits in less memory, with a small loss of quality.",
+ "normal": "Q4 or Q5 is the usual sweet spot for home PCs.",
+ "worry": "Nothing to do. Hari picked sensible versions.",
+ "category": "AI"
+ },
+ "ai.vram": {
+ "term": "AI and VRAM",
+ "short": "AI models load into your 12 GB of graphics memory while they run.",
+ "normal": "One chat model plus a game usually fits. Image and video generation can fill it alone.",
+ "worry": "If games or AI get slow, close the other one first.",
+ "category": "AI"
+ },
+ "ai.uncensored": {
+ "term": "Uncensored / abliterated models",
+ "short": "Versions of AI models where the built-in 'I can't help with that' refusals were reduced or removed. 'Abliterated' is the name of one technique for doing that.",
+ "normal": "They answer more freely, which can help with fiction or blunt feedback. They are not smarter and are just as likely to be wrong.",
+ "worry": "They have fewer safety guard rails, so you are fully responsible for how you use them. The law still applies, do not use them to harm anyone, and keep them away from children.",
+ "category": "AI"
+ },
+ "ai.comfyui": {
+ "term": "ComfyUI (AI Studio)",
+ "short": "The app that makes images, video and music with AI, using connected boxes called nodes. It runs on port 8188.",
+ "normal": "Each image takes seconds to under a minute. Video takes several minutes.",
+ "worry": "If it fails with 'out of memory', close games and chat models, or pick a smaller size.",
+ "category": "AI"
+ },
+ "ai.comfyui.juggernaut": {
+ "term": "Juggernaut XL",
+ "short": "An image model tuned for realistic, photo-style pictures.",
+ "normal": "Good portraits, landscapes and products at about 1024 x 1024.",
+ "worry": "Do not create realistic images of real people without their permission.",
+ "category": "AI"
+ },
+ "ai.comfyui.illustrious": {
+ "term": "Illustrious",
+ "short": "An image model tuned for anime and illustration styles.",
+ "normal": "Strong at characters and stylised art.",
+ "worry": "Same rule as all image models: be respectful about real people and characters you share.",
+ "category": "AI"
+ },
+ "ai.comfyui.flux": {
+ "term": "FLUX schnell",
+ "short": "A newer, high-quality image model that is very good at following prompts and writing text in images. 'Schnell' means fast.",
+ "normal": "Only needs a few steps per image. It uses most of your 12 GB, so the first load is slow.",
+ "worry": "If it runs out of memory, close Ollama and games first.",
+ "category": "AI"
+ },
+ "ai.comfyui.wan22": {
+ "term": "Wan 2.2 5B (video)",
+ "short": "A model that turns a text prompt or an image into a short video clip.",
+ "normal": "A few seconds of video can take several minutes. That is normal for a home PC.",
+ "worry": "Watch GPU temperature in long runs. Under 83 °C / 181 °F is typical.",
+ "category": "AI"
+ },
+ "ai.comfyui.acestep": {
+ "term": "ACE-Step (music)",
+ "short": "A model that makes music from a style description and optional lyrics.",
+ "normal": "A short song takes about a minute or so.",
+ "worry": "Do not pass off AI music as made by a real artist.",
+ "category": "AI"
+ },
+ "ai.prompt": {
+ "term": "Prompt",
+ "short": "The text you type to tell an AI what you want.",
+ "normal": "Clear, specific prompts work best: subject, style, mood, details.",
+ "worry": "Nothing to worry about. Experiment.",
+ "category": "AI"
+ },
+ "ai.negative-prompt": {
+ "term": "Negative prompt",
+ "short": "Things you tell an image model to avoid, like 'blurry, extra fingers'.",
+ "normal": "A short list is enough.",
+ "worry": "Nothing to worry about.",
+ "category": "AI"
+ },
+ "ai.steps": {
+ "term": "Steps",
+ "short": "How many rounds the image model takes to refine a picture.",
+ "normal": "About 20-35 for Juggernaut and Illustrious, about 4 for FLUX schnell.",
+ "worry": "More steps is slower and does not always look better.",
+ "category": "AI"
+ },
+ "ai.seed": {
+ "term": "Seed",
+ "short": "A number that sets the random starting point. Same seed plus same settings gives the same image.",
+ "normal": "Random by default. Copy it to recreate a picture you liked.",
+ "worry": "Nothing to worry about.",
+ "category": "AI"
+ },
+ "ai.cfg": {
+ "term": "CFG scale",
+ "short": "How strictly the image model follows your prompt.",
+ "normal": "Around 4-7 for most models. FLUX schnell uses about 1.",
+ "worry": "Too high makes images look harsh and over-cooked.",
+ "category": "AI"
+ },
+ "ai.voicestudio": {
+ "term": "Voice Studio",
+ "short": "Hari's tool for turning text into speech, cloning a voice from a sample, and turning speech into text.",
+ "normal": "Runs locally. Your recordings stay on the PC.",
+ "worry": "Only clone voices of people who have said yes.",
+ "category": "AI"
+ },
+ "ai.kokoro": {
+ "term": "Kokoro TTS",
+ "short": "A small, fast text-to-speech voice. Paste text and it reads it aloud.",
+ "normal": "Near instant, with several built-in voices.",
+ "worry": "Nothing to worry about.",
+ "category": "AI"
+ },
+ "ai.f5tts": {
+ "term": "F5-TTS (voice cloning)",
+ "short": "Copies the sound of a voice from a short clean recording (about 10 seconds) and reads new text in that voice.",
+ "normal": "Works best with a clear recording with no music.",
+ "worry": "Only clone your own voice or voices you have permission to use. Never use it to impersonate or trick anyone.",
+ "category": "AI"
+ },
+ "ai.whisper": {
+ "term": "faster-whisper (speech to text)",
+ "short": "Turns spoken audio into written text, like automatic subtitles.",
+ "normal": "Accurate on clear speech in many languages.",
+ "worry": "Check names and numbers in the transcript. Those are where it slips.",
+ "category": "AI"
+ },
+ "ai.port": {
+ "term": "Port",
+ "short": "A numbered door on your PC that a program listens on, like 11434 for Ollama or 8188 for ComfyUI.",
+ "normal": "These ports only answer from inside your PC.",
+ "worry": "If a tool says the port is in use, an old copy is still running. Restart the PC or use Repair.",
+ "category": "AI"
+ },
+ "app.fancontrol": {
+ "term": "FanControl",
+ "short": "An app that sets how fast each fan spins based on temperatures. Starts with Windows.",
+ "normal": "Runs quietly in the tray using Hari's saved curves.",
+ "worry": "If fans are loud or silent when they should not be, open it and check the profile. Keep it in startup apps.",
+ "category": "Apps"
+ },
+ "app.segra": {
+ "term": "Segra",
+ "short": "A game recorder that saves your best moments. Starts with Windows.",
+ "normal": "Uses a little GPU power in the background. Clips save to your videos folder.",
+ "worry": "If games stutter, check you are not recording with more than one app at once.",
+ "category": "Apps"
+ },
+ "app.medal": {
+ "term": "Medal",
+ "short": "A clip recorder and sharing app for games.",
+ "normal": "Saves short clips when you press its hotkey.",
+ "worry": "Run one recorder at a time to avoid stutter.",
+ "category": "Apps"
+ },
+ "app.obs": {
+ "term": "OBS Studio",
+ "short": "Free software for recording and streaming your screen with full control.",
+ "normal": "Best for longer recordings or streaming. Uses the GPU's video encoder, so it has little impact on games.",
+ "worry": "Large recordings fill drives fast. Check free space with WizTree.",
+ "category": "Apps"
+ },
+ "app.nvidia": {
+ "term": "NVIDIA app (recorder and drivers)",
+ "short": "NVIDIA's app for driver updates, game settings and Instant Replay recording.",
+ "normal": "Use it to update the graphics driver and turn G-SYNC or recording on.",
+ "worry": "If a new driver causes crashes, you can roll back from here.",
+ "category": "Apps"
+ },
+ "app.instant-replay": {
+ "term": "Instant Replay",
+ "short": "Keeps the last few minutes of gameplay in memory so you can save a clip after something cool happens.",
+ "normal": "Small background use. Only saves when you press the hotkey.",
+ "worry": "Turn off in recorders you are not using to save resources.",
+ "category": "Apps"
+ },
+ "app.tor": {
+ "term": "Tor Browser",
+ "short": "A privacy browser that bounces your traffic through several volunteer servers so websites cannot easily see where you are.",
+ "normal": "Slower than a normal browser, that is expected.",
+ "worry": "It is for privacy, not for breaking rules. Do not log into personal accounts in it if you want to stay private, and do not download unknown files.",
+ "category": "Apps"
+ },
+ "app.signal": {
+ "term": "Signal",
+ "short": "A private messaging app with end-to-end encryption, meaning only you and the other person can read messages.",
+ "normal": "Linked to the Signal app on your phone.",
+ "worry": "If it stops syncing, re-link it from your phone's Signal settings.",
+ "category": "Apps"
+ },
+ "app.obsidian": {
+ "term": "Obsidian",
+ "short": "A notes app that saves everything as simple text files on your PC.",
+ "normal": "Your notes live in a folder called a vault. Nothing is in the cloud unless you set that up.",
+ "worry": "Back up the vault folder, since it only exists on this PC.",
+ "category": "Apps"
+ },
+ "app.everything": {
+ "term": "Everything",
+ "short": "Finds any file on your PC instantly by name, much faster than Windows search.",
+ "normal": "Type part of a filename and results appear as you type.",
+ "worry": "Nothing to worry about.",
+ "category": "Apps"
+ },
+ "app.wiztree": {
+ "term": "WizTree",
+ "short": "Shows what is taking up space on your drives, biggest first, in seconds.",
+ "normal": "Use it when a drive is filling up.",
+ "worry": "Do not delete files from the Windows folder or Program Files with it. Use Cleanup or uninstall apps properly.",
+ "category": "Apps"
+ },
+ "app.steam": {
+ "term": "Steam",
+ "short": "The main store and launcher for your PC games.",
+ "normal": "Games install to the {{GAMES_DRIVE}} drive.",
+ "worry": "If a game crashes repeatedly, right-click it, Properties, Installed Files, Verify integrity of game files.",
+ "category": "Apps"
+ },
+ "dev.vscode": {
+ "term": "VS Code",
+ "short": "A free code editor. Where you write and run most of your code.",
+ "normal": "Hari set it up with extensions for Python, Java, C and more.",
+ "worry": "If something looks broken, close and reopen it. Extensions can be updated from the left sidebar.",
+ "category": "Coding"
+ },
+ "dev.continue": {
+ "term": "Continue",
+ "short": "A VS Code extension that brings your local AI models into the editor for chat and code suggestions.",
+ "normal": "Uses qwen2.5-coder for quick suggestions and Qwen3 for chat, all offline.",
+ "worry": "If it says it cannot connect, make sure Ollama is running.",
+ "category": "Coding"
+ },
+ "dev.vs2026": {
+ "term": "Visual Studio 2026",
+ "short": "Microsoft's big, full-featured tool for C++ and C# projects.",
+ "normal": "Heavier than VS Code. Use it for large Windows projects.",
+ "worry": "Updates come through the Visual Studio Installer app.",
+ "category": "Coding"
+ },
+ "dev.python": {
+ "term": "Python",
+ "short": "A popular, beginner-friendly programming language.",
+ "normal": "Run a file with: python file.py",
+ "worry": "If 'python' is not found, the PATH may have changed. Run Repair or ask Hari.",
+ "category": "Coding"
+ },
+ "dev.uv": {
+ "term": "uv",
+ "short": "A very fast tool for installing Python packages and managing projects.",
+ "normal": "Use 'uv add' to add a package and 'uv run' to run code inside the project's environment.",
+ "worry": "If a package will not install, read the last error line. It usually names what is missing.",
+ "category": "Coding"
+ },
+ "dev.venv": {
+ "term": "Virtual environment (venv)",
+ "short": "A private box of Python packages for one project, so projects do not clash.",
+ "normal": "uv creates one automatically in a folder called.venv.",
+ "worry": "If imports fail, you are probably outside the venv. Use 'uv run' or activate.venv.",
+ "category": "Coding"
+ },
+ "dev.java": {
+ "term": "Java 25",
+ "short": "A programming language used widely in schools and business. Version 25 is a long-term support release.",
+ "normal": "Check it with: java -version",
+ "worry": "If the wrong version shows, PATH may point somewhere else. Ask Hari.",
+ "category": "Coding"
+ },
+ "dev.maven": {
+ "term": "Maven",
+ "short": "A tool that builds Java projects and downloads the libraries they need.",
+ "normal": "'mvn package' builds, 'mvn test' runs the tests.",
+ "worry": "First builds download a lot and are slow. That is normal.",
+ "category": "Coding"
+ },
+ "dev.junit": {
+ "term": "JUnit",
+ "short": "The standard way to write automatic tests for Java code.",
+ "normal": "Green tests pass, red tests show what broke.",
+ "worry": "A failing test is information, not damage. Read the message to see what was expected.",
+ "category": "Coding"
+ },
+ "dev.msys2": {
+ "term": "MSYS2",
+ "short": "A toolbox that brings Linux-style programming tools, like gcc and make, to Windows.",
+ "normal": "Provides the C and C++ compilers you use from the terminal.",
+ "worry": "Update it occasionally with 'pacman -Syu' in the MSYS2 terminal.",
+ "category": "Coding"
+ },
+ "dev.gcc": {
+ "term": "gcc / g++",
+ "short": "Compilers that turn C and C++ code into programs you can run.",
+ "normal": "Example: gcc hello.c -o hello.exe",
+ "worry": "Errors list the file and line number. Fix the first error first, later ones often follow from it.",
+ "category": "Coding"
+ },
+ "dev.gdb": {
+ "term": "gdb",
+ "short": "A debugger: lets you pause a C or C++ program, step line by line, and look at variables.",
+ "normal": "Compile with -g so gdb can show your code lines.",
+ "worry": "Nothing to worry about. Type 'quit' to exit.",
+ "category": "Coding"
+ },
+ "dev.make": {
+ "term": "make",
+ "short": "Runs build steps written in a file called Makefile, so one command builds the whole project.",
+ "normal": "Type 'make' in the project folder.",
+ "worry": "'No rule to make target' means a file name in the Makefile is wrong or missing.",
+ "category": "Coding"
+ },
+ "dev.cmake": {
+ "term": "CMake",
+ "short": "A tool that writes build instructions for C and C++ projects so they work on any computer.",
+ "normal": "Common steps: cmake -B build -G Ninja, then cmake --build build",
+ "worry": "If configuration fails, delete the build folder and try again.",
+ "category": "Coding"
+ },
+ "dev.ninja": {
+ "term": "Ninja",
+ "short": "A very fast build tool that CMake can use to actually compile the code.",
+ "normal": "Works in the background when you build with CMake.",
+ "worry": "Nothing to worry about.",
+ "category": "Coding"
+ },
+ "dev.node": {
+ "term": "Node.js",
+ "short": "Lets you run JavaScript outside a web browser, for tools and web servers.",
+ "normal": "Check it with: node -v",
+ "worry": "Nothing to worry about.",
+ "category": "Coding"
+ },
+ "dev.npm": {
+ "term": "npm",
+ "short": "Node's package installer. 'npm install' downloads what a JavaScript project needs.",
+ "normal": "Creates a node_modules folder, which can be large.",
+ "worry": "Only install packages you trust. Typos in package names can install the wrong thing.",
+ "category": "Coding"
+ },
+ "dev.r": {
+ "term": "R",
+ "short": "A language for statistics and charts.",
+ "normal": "Great for data analysis and graphs.",
+ "worry": "Install packages with install.packages(\"name\") inside R.",
+ "category": "Coding"
+ },
+ "dev.rstudio": {
+ "term": "RStudio",
+ "short": "A friendly editor made just for R, with panels for code, plots and data.",
+ "normal": "Open a project and run code line by line with Ctrl + Enter.",
+ "worry": "Nothing to worry about.",
+ "category": "Coding"
+ },
+ "dev.git": {
+ "term": "Git",
+ "short": "Keeps a full history of your code so you can see changes and go back in time.",
+ "normal": "Every project folder can be its own Git repository (repo).",
+ "worry": "Nothing is lost while it is committed. If you are stuck, ask Hari before using any command with 'reset' or 'force'.",
+ "category": "Coding"
+ },
+ "dev.git-commit": {
+ "term": "git commit",
+ "short": "Saves a snapshot of your changes with a short message, like a save point in a game.",
+ "normal": "Commit small, often, with a clear message.",
+ "worry": "Commits stay on your PC until you push.",
+ "category": "Coding"
+ },
+ "dev.git-push": {
+ "term": "git push",
+ "short": "Uploads your commits to GitHub so they are backed up and shareable.",
+ "normal": "Uses your SSH key, so no password is needed.",
+ "worry": "If it is rejected, run 'git pull' first to get the latest changes, then push again.",
+ "category": "Coding"
+ },
+ "dev.gh": {
+ "term": "GitHub CLI (gh)",
+ "short": "A terminal tool for GitHub: create repos, open pull requests, check issues.",
+ "normal": "Sign in once with 'gh auth login'; after that it stays signed in.",
+ "worry": "If it asks you to log in again, run 'gh auth login' and follow the steps in your browser.",
+ "category": "Coding"
+ },
+ "dev.ssh-key": {
+ "term": "SSH key",
+ "short": "A pair of digital keys that proves to GitHub it is really your PC, instead of a password.",
+ "normal": "The public part is on GitHub. The private part stays in your.ssh folder.",
+ "worry": "Never share or upload the private key file (the one without.pub). If you think it leaked, ask Hari to make a new one.",
+ "category": "Coding"
+ },
+ "dev.path": {
+ "term": "PATH",
+ "short": "A list of folders Windows searches when you type a command like python or git.",
+ "normal": "Hari set it so all your tools work from any terminal.",
+ "worry": "'not recognized as a command' usually means PATH lost an entry. Run Repair or ask Hari.",
+ "category": "Coding"
+ },
+ "dev.developer-mode": {
+ "term": "Developer Mode",
+ "short": "A Windows setting that allows some programming features, like creating shortcuts (symlinks) without admin rights.",
+ "normal": "Usually on if you do coding work; it is a Windows setting you can switch in Settings.",
+ "worry": "Safe to leave on. Only install apps you trust.",
+ "category": "Coding"
+ },
+ "dev.terminal": {
+ "term": "Terminal",
+ "short": "A text window where you type commands instead of clicking.",
+ "normal": "Windows Terminal opens PowerShell by default. MSYS2 has its own terminal for gcc and make.",
+ "worry": "Read a command before pasting it, especially from the internet.",
+ "category": "Coding"
+ },
+ "dev.repo": {
+ "term": "Repository (repo)",
+ "short": "A project folder tracked by Git, with its full history.",
+ "normal": "Usually backed up on GitHub too.",
+ "worry": "Nothing to worry about.",
+ "category": "Coding"
+ },
+ "dev.compile": {
+ "term": "Compile / build",
+ "short": "Turning code you wrote into a program the computer can run.",
+ "normal": "Errors at this step are normal while coding.",
+ "worry": "Read the first error message. It names the file and line.",
+ "category": "Coding"
+ },
+ "setting.rename": {
+ "term": "Rename",
+ "short": "Change the name shown at the top of PC Manager, like your PC's nickname.",
+ "normal": "Any name you like.",
+ "worry": "Nothing to worry about. You can change it anytime.",
+ "category": "Settings"
+ },
+ "setting.icon": {
+ "term": "Icon",
+ "short": "Pick the small picture used for the app and its window.",
+ "normal": "Any icon from the list.",
+ "worry": "Nothing to worry about.",
+ "category": "Settings"
+ },
+ "setting.accent": {
+ "term": "Accent colour",
+ "short": "The highlight colour used for buttons, charts and headings.",
+ "normal": "Pick whatever you enjoy looking at.",
+ "worry": "Warnings always stay amber and problems red, whatever accent you pick.",
+ "category": "Settings"
+ },
+ "setting.note": {
+ "term": "Personal note",
+ "short": "A short message shown on the home screen, like a reminder or a note from Hari.",
+ "normal": "Keep it short so it fits.",
+ "worry": "Do not put passwords here.",
+ "category": "Settings"
+ },
+ "setting.theme": {
+ "term": "Theme (light / dark / system)",
+ "short": "Switches the app between a light look, a dark look, or following Windows.",
+ "normal": "'System' matches whatever Windows uses.",
+ "worry": "Nothing to worry about.",
+ "category": "Settings"
+ },
+ "setting.alerts": {
+ "term": "Alerts",
+ "short": "Turns pop-up warnings on or off, for example when a part gets too hot or a fan stops.",
+ "normal": "On. The default levels are set for this PC: CPU at 89 °C / 192 °F and GPU above 85 °C / 185 °F.",
+ "worry": "Do not turn alerts off completely. If they are too chatty, raise the level a little instead.",
+ "category": "Settings"
+ },
+ "setting.alertThresholds": {
+ "term": "Alert levels",
+ "short": "The temperature or value at which PC Manager warns you.",
+ "normal": "Sensible defaults: CPU 89 °C / 192 °F (its limit), GPU 85 °C / 185 °F, drive space under 10 %.",
+ "worry": "Setting CPU lower than about 85 °C / 185 °F will alert during normal gaming, because this chip runs warm.",
+ "category": "Settings"
+ },
+ "setting.historyDays": {
+ "term": "History days",
+ "short": "How many days of sensor history PC Manager keeps for charts and the weekly recap.",
+ "normal": "30-90 days is a good range. The data is small.",
+ "worry": "Lowering it deletes older history. Raise it if you want long-term comparisons.",
+ "category": "Settings"
+ },
+ "setting.widget": {
+ "term": "Widget",
+ "short": "Turns the mini widget on or off and chooses what it shows.",
+ "normal": "A couple of key numbers, like CPU and GPU temperature, is plenty.",
+ "worry": "If it covers a game, switch it off or move it.",
+ "category": "Settings"
+ },
+ "setting.save": {
+ "term": "Save settings",
+ "short": "Stores your choices so they stay after restarting.",
+ "normal": "Changes apply straight away.",
+ "worry": "Nothing to worry about.",
+ "category": "Settings"
+ },
+ "gift.app": {
+ "term": "PC Manager",
+ "short": "The app Hari built for your PC. It watches your PC's health, explains everything in plain English, and works fully offline.",
+ "normal": "Open it anytime something feels off, or just to look around.",
+ "worry": "If the app itself misbehaves, close and reopen it, then try Repair.",
+ "category": "PC Manager"
+ },
+ "gift.info": {
+ "term": "Info icon (i)",
+ "short": "Hover over any (i) to see what something means, what is normal, and when to worry.",
+ "normal": "Every number, setting and button has one.",
+ "worry": "Nothing to worry about.",
+ "category": "PC Manager"
+ },
+ "gift.offline": {
+ "term": "Offline",
+ "short": "PC Manager does not need the internet, and nothing it collects leaves your PC.",
+ "normal": "Works the same with or without Wi-Fi.",
+ "worry": "Only the Updates panel needs the internet to check for new versions.",
+ "category": "PC Manager"
+ },
+ "gift.sensors": {
+ "term": "Live sensors",
+ "short": "Real-time readings of temperatures, fan speeds, power and load, updated every few seconds.",
+ "normal": "Numbers move constantly. Watch trends, not single blips.",
+ "worry": "A reading turns amber or red when it passes the alert levels in Settings.",
+ "category": "PC Manager"
+ },
+ "gift.history": {
+ "term": "Stats history",
+ "short": "Charts of how your PC's numbers changed over hours and days.",
+ "normal": "Shows peaks during games and calm at idle.",
+ "worry": "Rising idle temperatures over weeks often means dust is building up.",
+ "category": "PC Manager"
+ },
+ "gift.sessions": {
+ "term": "Gaming sessions",
+ "short": "A log of each time you played: which game, how long, average FPS and peak temperatures.",
+ "normal": "Recorded automatically when a game is detected.",
+ "worry": "A session with much hotter temps or lower FPS than usual is worth comparing to your Records.",
+ "category": "PC Manager"
+ },
+ "gift.records": {
+ "term": "Records",
+ "short": "Your personal bests and extremes: highest FPS, longest session, hottest moment, and more.",
+ "normal": "Just for fun and for comparison.",
+ "worry": "A new 'hottest' record during normal use is a hint to check fans and dust.",
+ "category": "PC Manager"
+ },
+ "gift.blackbox": {
+ "term": "Crash Black Box",
+ "short": "Collects every crash, blue screen, driver reset and hard reset in one place, with plain-English explanations.",
+ "normal": "Empty is the goal. Hari's last check found 0 crashes in 30 days.",
+ "worry": "Several entries in a short time: take a screenshot of the list and send it to Hari.",
+ "category": "PC Manager"
+ },
+ "gift.healthcheck": {
+ "term": "Health Check",
+ "short": "A quick check-up of the whole PC: temperatures, drives, security, updates and recent errors.",
+ "normal": "Mostly green.",
+ "worry": "Follow the tip on any red line, or try Repair.",
+ "category": "PC Manager"
+ },
+ "gift.benchmark": {
+ "term": "Benchmark",
+ "short": "A short performance test of your CPU, GPU, memory and drives that gives a score.",
+ "normal": "Run it now and then. Your first result becomes your baseline.",
+ "worry": "Close games and AI tools first. A score more than about 10 % below your baseline is worth a Health Check.",
+ "category": "PC Manager"
+ },
+ "bench.score": {
+ "term": "Benchmark score",
+ "short": "An overall number for how fast your PC performed in the test. Higher is better.",
+ "normal": "Compare with your own previous runs. Results vary a few percent each time.",
+ "worry": "A big drop usually means heat, a background task, or a power-saving setting.",
+ "category": "PC Manager"
+ },
+ "bench.cpu-single": {
+ "term": "CPU single-core score",
+ "short": "How fast one CPU core is. Matters for games and snappy everyday use.",
+ "normal": "Should match your baseline within a few percent.",
+ "worry": "Lower than usual can mean the CPU is too hot or the power plan is Power saver.",
+ "category": "PC Manager"
+ },
+ "bench.cpu-multi": {
+ "term": "CPU multi-core score",
+ "short": "How fast all 12 threads are working together. Matters for compiling code and exporting video.",
+ "normal": "Should match your baseline within a few percent.",
+ "worry": "A drop with high CPU temperature means it is throttling. Check fans.",
+ "category": "PC Manager"
+ },
+ "bench.gpu": {
+ "term": "GPU score",
+ "short": "How fast the graphics card drew the test scene.",
+ "normal": "Should match your baseline within a few percent.",
+ "worry": "Lower than usual: check GPU temperature, close AI tools, and update the driver.",
+ "category": "PC Manager"
+ },
+ "bench.ram": {
+ "term": "Memory score",
+ "short": "How quickly data moves to and from your RAM.",
+ "normal": "Steady while EXPO is on.",
+ "worry": "A sudden big drop often means EXPO switched off. Check RAM speed.",
+ "category": "PC Manager"
+ },
+ "bench.disk": {
+ "term": "Drive speed score",
+ "short": "How fast your drives read and write in the test, in MB/s.",
+ "normal": "C: (NVMe) is many times faster than {{GAMES_DRIVE}} (SATA). That is expected.",
+ "worry": "Much slower than your baseline: check free space and drive temperature.",
+ "category": "PC Manager"
+ },
+ "bench.ai": {
+ "term": "AI speed (tokens per second)",
+ "short": "How fast a local chat model writes text on your GPU.",
+ "normal": "Several dozen tokens per second for small models.",
+ "worry": "Much slower usually means another program is using GPU memory.",
+ "category": "PC Manager"
+ },
+ "bench.baseline": {
+ "term": "Baseline",
+ "short": "Your first benchmark result, saved as a reference to compare later runs against.",
+ "normal": "Later runs within about 5 % of the baseline are normal variation.",
+ "worry": "Over 10 % slower: run Health Check.",
+ "category": "PC Manager"
+ },
+ "gift.recap": {
+ "term": "Weekly recap",
+ "short": "A short summary of your week: hours played, peak temperatures, crashes, and anything that needs attention.",
+ "normal": "Ready at the start of each week.",
+ "worry": "If it lists warnings, the recap links to the matching guide.",
+ "category": "PC Manager"
+ },
+ "gift.journal": {
+ "term": "PC Journal",
+ "short": "A diary of changes to your PC, both automatic (updates, new drivers) and notes you add yourself.",
+ "normal": "Add a line when you install something new or notice something odd.",
+ "worry": "When a problem starts, look at what changed just before it. That is usually the cause.",
+ "category": "PC Manager"
+ },
+ "gift.updates": {
+ "term": "Updates panel",
+ "short": "Shows available updates for Windows, the graphics driver and your apps, in one place.",
+ "normal": "A few updates waiting is normal.",
+ "worry": "Install security updates soon. Big driver updates can wait a few days if everything works.",
+ "category": "PC Manager"
+ },
+ "updates.windows": {
+ "term": "Windows updates",
+ "short": "Security fixes and improvements from Microsoft.",
+ "normal": "Install them and restart when asked.",
+ "worry": "If one keeps failing, run Repair.",
+ "category": "PC Manager"
+ },
+ "updates.gpu": {
+ "term": "Graphics driver update",
+ "short": "A new NVIDIA driver, which often improves new games.",
+ "normal": "Updating every month or two is plenty.",
+ "worry": "If a new driver causes problems, roll back and note it in the PC Journal.",
+ "category": "PC Manager"
+ },
+ "updates.apps": {
+ "term": "App updates",
+ "short": "New versions of your installed apps, usually through winget, Windows' built-in app updater.",
+ "normal": "Update a few at a time.",
+ "worry": "If an app breaks after updating, note it in the PC Journal and tell Hari.",
+ "category": "PC Manager"
+ },
+ "updates.bios": {
+ "term": "BIOS update",
+ "short": "Updates the motherboard's own startup software. Can fix stability and support issues.",
+ "normal": "Not needed often.",
+ "worry": "Never do this yourself. A power cut mid-update can damage the board. Leave BIOS updates to Hari.",
+ "category": "PC Manager"
+ },
+ "gift.cleanup": {
+ "term": "Cleanup panel",
+ "short": "Safely removes temporary and leftover files to free up space.",
+ "normal": "Running it once a month is plenty.",
+ "worry": "It shows how much it will remove before it does anything. It never touches your personal files.",
+ "category": "PC Manager"
+ },
+ "cleanup.temp": {
+ "term": "Temporary files",
+ "short": "Leftover files apps create while working and often forget to delete.",
+ "normal": "Safe to remove.",
+ "worry": "Close apps first so nothing is in use.",
+ "category": "PC Manager"
+ },
+ "cleanup.recycle": {
+ "term": "Recycle Bin",
+ "short": "Files you deleted that are waiting in case you change your mind.",
+ "normal": "Emptying it frees space.",
+ "worry": "Once emptied, those files are gone for good. Check it first.",
+ "category": "PC Manager"
+ },
+ "cleanup.update-cache": {
+ "term": "Windows Update leftovers",
+ "short": "Old update files Windows keeps after installing updates.",
+ "normal": "Safe to remove once updates are installed.",
+ "worry": "Do not remove while an update is still installing or a reboot is pending.",
+ "category": "PC Manager"
+ },
+ "cleanup.shader": {
+ "term": "Shader cache cleanup",
+ "short": "Clears saved graphics data so games rebuild it fresh.",
+ "normal": "Only needed when a game stutters badly after a driver update.",
+ "worry": "The next launch of each game will be slower once while it rebuilds.",
+ "category": "PC Manager"
+ },
+ "gift.widget": {
+ "term": "Mini widget",
+ "short": "A small window that shows key numbers, like CPU and GPU temperature, while you do other things.",
+ "normal": "Drag it where you like. Configure it in Settings.",
+ "worry": "If it gets in the way, close it. The main app keeps watching.",
+ "category": "PC Manager"
+ },
+ "gift.phone": {
+ "term": "Phone pairing",
+ "short": "Lets you check your PC's stats from your phone while both are on your home Wi-Fi.",
+ "normal": "Pair once by scanning the code shown on screen. It stays on your home network.",
+ "worry": "Only pair your own phone. If you lose a phone, unpair it here.",
+ "category": "PC Manager"
+ },
+ "gift.settings": {
+ "term": "Settings",
+ "short": "Personalise PC Manager: name, icon, colours, note, theme, alerts, history and widget.",
+ "normal": "Change anything. Nothing here can harm the PC.",
+ "worry": "If something looks off after changes, switch back to the default.",
+ "category": "PC Manager"
+ },
+ "gift.repair": {
+ "term": "Repair",
+ "short": "One-click fixes for common problems: checking Windows files, resetting the network, and restarting stuck services.",
+ "normal": "Only needed when something is broken.",
+ "worry": "It makes a restore point first. Some fixes need a restart afterwards.",
+ "category": "PC Manager"
+ },
+ "repair.sfc": {
+ "term": "System file check (SFC)",
+ "short": "Windows' own tool that checks its core files and replaces damaged ones.",
+ "normal": "Usually reports 'no integrity violations' or fixes things automatically.",
+ "worry": "If it cannot fix something, run the DISM repair, then SFC again.",
+ "category": "PC Manager"
+ },
+ "repair.dism": {
+ "term": "Windows image repair (DISM)",
+ "short": "Repairs the master copy of Windows that SFC uses for its fixes.",
+ "normal": "Takes several minutes. Let it finish.",
+ "worry": "Needs the internet. If it fails, tell Hari.",
+ "category": "PC Manager"
+ },
+ "repair.network": {
+ "term": "Network reset",
+ "short": "Clears network settings and DNS so the PC reconnects fresh.",
+ "normal": "Fixes most 'connected but no internet' problems.",
+ "worry": "You may need to re-enter your Wi-Fi password afterwards.",
+ "category": "PC Manager"
+ },
+ "gift.alert": {
+ "term": "Alert pop-up",
+ "short": "A warning when something passes a level set in Settings, like a high temperature.",
+ "normal": "Rare on a healthy PC.",
+ "worry": "Read it, then follow its tip. If it repeats often, open Health Check.",
+ "category": "PC Manager"
+ },
+ "mole": {
+ "term": "Mole (clean-up tool)",
+ "short": "A free, open-source clean-up tool installed on this PC. PC Manager has three buttons for it on the Clean-up page.",
+ "normal": "Each button opens Mole in its own window. It shows what it found first and asks before it removes anything, so it is fine to just look and close the window.",
+ "worry": "If a button says Mole is not installed, nothing is wrong with the PC. Ask Hari to set it up again.",
+ "category": "Storage"
+ },
+ "mole.clean": {
+ "term": "Mole Clean",
+ "short": "Clears caches and junk files that apps leave behind, such as temporary files and old logs.",
+ "normal": "It first shows the list and how much space you would get back. Nothing is removed until you type y. Once a month is plenty.",
+ "worry": "Some apps and browsers open a little slower once afterwards while they rebuild their caches. Your own files, game saves and passwords are not touched.",
+ "category": "Storage"
+ },
+ "mole.analyze": {
+ "term": "Mole Analyze disk",
+ "short": "A map of the drive that shows which folders and files use the most space.",
+ "normal": "It is for looking. Use the arrow keys to open folders and Q to close it.",
+ "worry": "It only removes something if you pick it and confirm, and then it goes to the Recycle Bin, so it can still be brought back.",
+ "category": "Storage"
+ },
+ "mole.uninstall": {
+ "term": "Mole Uninstall apps",
+ "short": "Removes a program together with the leftover files it would normally leave behind.",
+ "normal": "Pick an app from the list. Mole shows what it will remove and asks before it does anything.",
+ "worry": "Do not remove drivers or tools you do not recognise (for example NVIDIA, Gigabyte or Razer). Ask Hari first if you are unsure.",
+ "category": "Apps"
+ },
+ "display.refresh": {
+ "term": "Refresh rate",
+ "short": "How many times a second the monitor redraws the picture, in Hz. Higher feels smoother.",
+ "normal": "Your 1440p monitor should run at 144 Hz or more (the highest number in Settings, System, Display, Advanced display).",
+ "worry": "60 Hz makes games and the mouse feel choppy. Use the DisplayPort cable into the graphics card, then pick the highest number. Run Health Check (Care, Diagnostics) to see the current rate.",
+ "category": "Gaming"
+ },
+ "setting.phone": {
+ "term": "Phone pairing",
+ "short": "See this PC's status on your iPhone and run safe actions, only on your home Wi-Fi.",
+ "normal": "iPhone on the same home Wi-Fi, scan the code with the Camera app, open it in Safari, then Share, Add to Home Screen so it opens like an app.",
+ "worry": "Won't connect? Same Wi-Fi on both, the PC network set to Private (Settings, Network & internet, Ethernet or Wi-Fi, Private) and the PC switched on. Lost a phone? Use Forget all phones.",
+ "category": "Settings"
+ }
+}
