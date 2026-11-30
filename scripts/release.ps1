@@ -1,12 +1,12 @@
 # Built by Hari - MIT License
 # Release pipeline: test -> scan -> build -> RAM gate -> SHA-256 list -> draft-release plan.
 # DRY-RUN BY DEFAULT: nothing is created or uploaded. Only an explicit -Publish runs `gh`.
-#   scripts/release.ps1 -Kind beta|stable [-Version 1.2.3] [-Repo owner/name] [-SkipRam] [-Publish]
+#   scripts/release.ps1 -Kind beta|stable [-Version 1.2.3] [-Repo owner/name] [-SkipRam] [-SkipInstall] [-Publish]
 # PC Manager: app dir is the repo root, release repo builtby-hariAI/PC-Manager. e.g. `scripts/release.ps1 -Kind beta` (a dry run).
 # Manifests: build.ps1 renames electron-builder's latest*.yml to beta*.yml for beta builds
 # (electron-updater on the beta channel reads beta.yml); stable uploads latest*.yml and beta*.yml.
 param([string]$AppDir = '.', [ValidateSet('beta', 'stable')][string]$Kind = 'beta', [string]$Version = '',
-  [string]$Repo = 'builtby-hariAI/PC-Manager', [int]$MaxMB = 200, [int]$RamSeconds = 60, [switch]$SkipRam, [switch]$Publish)
+  [string]$Repo = 'builtby-hariAI/PC-Manager', [int]$MaxMB = 200, [int]$RamSeconds = 60, [switch]$SkipRam, [switch]$SkipInstall, [switch]$Publish)
 $ErrorActionPreference = 'Stop'
 $S = $PSScriptRoot
 Set-Location (Split-Path $S -Parent)
@@ -16,14 +16,21 @@ Set-Location (Split-Path $S -Parent)
 "`n##### scan"
 & "$S/scan.ps1"; if ($LASTEXITCODE) { throw 'scan failed' }
 "`n##### build"
-& "$S/build.ps1" -AppDir $AppDir -Kind $Kind -Version $Version; if ($LASTEXITCODE) { throw 'build failed' }
+& "$S/build.ps1" -AppDir $AppDir -Kind $Kind -Version $Version -SkipInstall:$SkipInstall; if ($LASTEXITCODE) { throw 'build failed' }
 if (-not $SkipRam) {
   "`n##### ram-check"
   & "$S/ram-check.ps1" -AppDir $AppDir -Seconds $RamSeconds -MaxMB $MaxMB; if ($LASTEXITCODE) { throw 'ram-check failed' }
 }
 
 $dist = Join-Path $AppDir 'dist'
-$files = @(Get-ChildItem $dist -File | Where-Object { $_.Name -match '\.(exe|zip|blockmap|dmg)$' -or $_.Name -match '^(latest|beta)(-mac|-linux)?\.yml$' })
+
+##### Sign update manifests (Ed25519). Key path from env, key stays outside the repo. See docs/UPDATE-SIGNING.md
+# Hari has not created the signing key yet: a dry run continues UNSIGNED (the app ships with an empty public key, so its updater is off anyway); -Publish refuses.
+if (-not $env:HARI_UPDATE_KEY_FILE) {
+  if ($Publish) { throw 'Set HARI_UPDATE_KEY_FILE to the private update key (outside the repo). Unsigned updates are refused by the apps.' }
+  Write-Warning 'HARI_UPDATE_KEY_FILE not set: manifests NOT signed (dry run only). Create the key with scripts/gen-update-key.js, see docs/UPDATE-SIGNING.md.'
+} else { & node (Join-Path $S 'sign-update.js') $dist; if ($LASTEXITCODE) { throw 'sign-update failed' } }
+$files = @(Get-ChildItem $dist -File | Where-Object { $_.Name -match '\.(exe|zip|blockmap|dmg)$' -or $_.Name -match '^(latest|beta)(-mac|-linux)?\.yml(\.sig)?$' })
 $ver = (Get-Content (Join-Path $AppDir 'package.json') -Raw | ConvertFrom-Json).version
 $m = Get-ChildItem $dist -Filter '*.yml' | Where-Object { $_.Name -match '^(latest|beta)\.yml$' } | Select-Object -First 1
 if ($m) { $v = (Select-String -Path $m.FullName -Pattern '^version:\s*(.+)$').Matches[0].Groups[1].Value.Trim(); if ($v) { $ver = $v } }

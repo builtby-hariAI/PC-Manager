@@ -10,6 +10,8 @@ const updates = require('..');
 const gameMode = require('../game-mode');
 const logs = require('../logs');
 
+const KEY = require('node:crypto').generateKeyPairSync('ed25519').publicKey.export({ type: 'spki', format: 'pem' });   // test key; the real public key lives in config.js
+const start = (o) => updates.start({ publicKey: KEY, version: '0.2.0', ...o });
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'pcm-upd-'));
 function fakeAu() {
   const au = new EventEmitter(); au.checks = 0; au.checkForUpdates = async () => { au.checks++; }; au.quitAndInstall = () => {}; return au;
@@ -37,17 +39,17 @@ test('devFeedUrl: only PCM_DEV=1 + http + 127.0.0.1/localhost', () => {
 
 test('start: checks on launch, daily interval, quiet defaults, stable channel', () => {
   const au = fakeAu(); const dir = tmp(); let opt;
-  const real = require('../../../vendor/hari-app-kit/updater/src').createUpdater;
-  const c = updates.start({ settings: fakeSettings(), userData: dir, gameModeDir: dir, autoUpdater: au, env: {}, createUpdater: (o) => { opt = o; return real(o); } });
+  const real = require('../../../vendor/hari-app-kit/packages/updater/src').createUpdater;
+  const c = start({ settings: fakeSettings(), userData: dir, gameModeDir: dir, autoUpdater: au, env: {}, createUpdater: (o) => { opt = o; return real(o); } });
   assert.equal(opt.owner, 'builtby-hariAI'); assert.equal(opt.repo, 'PC-Manager'); assert.equal(opt.intervalMs, 86400000);
-  assert.equal(au.checks, 1); assert.equal(au.channel, 'latest'); assert.equal(au.autoDownload, true); assert.equal(au.autoInstallOnAppQuit, false, 'no install on its own until signed manifests are verified');
+  assert.equal(au.checks, 1); assert.equal(au.channel, 'latest'); assert.equal(au.autoDownload, false, 'signed mode: the kit downloads only after the manifest signature is verified'); assert.equal(au.autoInstallOnAppQuit, false, 'no install on its own until signed manifests are verified');
   c.stop();
 });
 
 test('Game Mode on: no check, no install-on-quit; off: the deferred check runs', async () => {
   const au = fakeAu(); const dir = tmp();
   fs.writeFileSync(gameMode.flagPath(dir), '2026-11-30T10:00:00');
-  const c = updates.start({ settings: fakeSettings(), userData: dir, gameModeDir: dir, autoUpdater: au, env: {}, pollMs: 15 });
+  const c = start({ settings: fakeSettings(), userData: dir, gameModeDir: dir, autoUpdater: au, env: {}, pollMs: 15 });
   assert.equal(au.checks, 0, 'no check while Game Mode is on');
   assert.equal(au.autoInstallOnAppQuit, false, 'no install while Game Mode is on');
   assert.equal(c.state().paused, true);
@@ -64,7 +66,7 @@ test('Game Mode on: no check, no install-on-quit; off: the deferred check runs',
 
 test('Beta opt-in setting switches the channel', async () => {
   const au = fakeAu(); const dir = tmp(); const s = fakeSettings();
-  const c = updates.start({ settings: s, userData: dir, gameModeDir: dir, autoUpdater: au, env: {} });
+  const c = start({ settings: s, userData: dir, gameModeDir: dir, autoUpdater: au, env: {} });
   assert.equal(au.channel, 'latest');
   s.set(updates.BETA_KEY, true);
   assert.equal(au.channel, 'beta'); assert.equal(au.allowPrerelease, true); assert.equal(c.state().channel, 'beta');
@@ -72,13 +74,13 @@ test('Beta opt-in setting switches the channel', async () => {
   assert.equal(au.channel, 'latest');
   c.stop();
   const au2 = fakeAu();
-  updates.start({ settings: fakeSettings({ [updates.BETA_KEY]: true }), userData: dir, gameModeDir: dir, autoUpdater: au2, env: {} }).stop();
+  start({ settings: fakeSettings({ [updates.BETA_KEY]: true }), userData: dir, gameModeDir: dir, autoUpdater: au2, env: {} }).stop();
   assert.equal(au2.channel, 'beta', 'saved opt-in applies at launch');
 });
 
 test('update-ready reaches the badge state; PCM_NO_UPDATE_CHECK makes no check', () => {
   const au = fakeAu(); const dir = tmp(); const seen = [];
-  const c = updates.start({ settings: fakeSettings(), userData: dir, gameModeDir: dir, autoUpdater: au, env: { PCM_NO_UPDATE_CHECK: '1' }, onState: (s) => seen.push(s) });
+  const c = start({ settings: fakeSettings(), userData: dir, gameModeDir: dir, autoUpdater: au, env: { PCM_NO_UPDATE_CHECK: '1' }, onState: (s) => seen.push(s) });
   assert.equal(au.checks, 0);
   au.emit('update-downloaded', { version: '0.2.1' });
   assert.equal(c.state().ready, '0.2.1'); assert.equal(seen.at(-1).ready, '0.2.1');
@@ -103,12 +105,30 @@ test('auto-install is off by default; only the loopback dev feed + PCM_DEV_AUTO_
 
 test('Install now: refused while Game Mode is on, runs when ready', async () => {
   const au = fakeAu(); au.installs = 0; au.quitAndInstall = () => { au.installs++; }; const dir = tmp();
-  const c = updates.start({ settings: fakeSettings(), userData: dir, gameModeDir: dir, autoUpdater: au, env: { PCM_NO_UPDATE_CHECK: '1' }, pollMs: 15 });
+  const c = start({ settings: fakeSettings(), userData: dir, gameModeDir: dir, autoUpdater: au, env: { PCM_NO_UPDATE_CHECK: '1' }, pollMs: 15 });
   assert.equal(c.installNow(), false, 'nothing downloaded yet');
   au.emit('update-downloaded', { version: '0.2.1' });
   fs.writeFileSync(gameMode.flagPath(dir), 'x'); await sleep(120);
   assert.equal(c.installNow(), false, 'paused in Game Mode');
   fs.unlinkSync(gameMode.flagPath(dir)); await sleep(120);
   assert.equal(c.installNow(), true); assert.equal(au.installs, 1);
+  c.stop();
+});
+
+test('no signing key yet: updates are OFF (nothing is checked, downloaded or installed)', () => {
+  assert.equal(updates.PUBLIC_KEY, '', 'the shipped key is empty until Hari creates it');
+  const au = fakeAu(); const dir = tmp();
+  const c = updates.start({ settings: fakeSettings(), userData: dir, gameModeDir: dir, autoUpdater: au, env: {}, version: '0.2.0' });
+  assert.equal(c.state().disabled, 'no update-signing key yet');
+  assert.equal(au.checks, 0); assert.equal(c.installNow(), false);
+  assert.match(fs.readFileSync(path.join(dir, 'logs', 'updater.log'), 'utf8'), /updates are off/);
+});
+
+test('Game Mode state from the new engine pauses the updater too (not only the legacy flag)', async () => {
+  const au = fakeAu(); const dir = tmp(); let on = true;
+  const c = start({ settings: fakeSettings(), userData: dir, gameModeDir: dir, autoUpdater: au, env: {}, pollMs: 15, isGameModeOn: () => on });
+  assert.equal(c.state().paused, true); assert.equal(au.checks, 0);
+  on = false; await sleep(120);
+  assert.equal(c.state().paused, false); assert.equal(au.checks, 1);
   c.stop();
 });

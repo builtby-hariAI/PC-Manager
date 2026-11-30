@@ -76,7 +76,7 @@ test('fixture: confirm, import, AI data to the marked folder, ONE admin prompt, 
   assert.equal(mk.kind, 'hariai-handoff'); assert.equal(mk.verified, true);
 
   // old app retired (with a backup), originals of the user's data kept
-  assert.equal(fk.tasks.size, 0);
+  assert.deepEqual([...fk.tasks], ['PCManager-Helper'], 'old HarisGift task removed; the shared-name PCManager-Helper (no logon trigger) is left alone');
   assert.ok(!fs.existsSync(path.join(t.pf, 'HarisGift')));
   assert.ok(!fs.existsSync(path.join(t.dev, 'Start Here', 'app')));
   assert.ok(!fs.existsSync(path.join(t.home, 'Desktop', "Hari's Gift.lnk")));
@@ -128,4 +128,26 @@ test('a failed admin step is reported and the old files stay', async () => {
   assert.equal(r.status, 'retired-with-issues');
   assert.ok(fs.existsSync(path.join(t.pf, 'HarisGift')));
   assert.equal(fk.tasks.size, 1);
+});
+
+test('a partial retire or failed import is NOT final: it is retried on the next launch and then completes', async () => {
+  const t = makeTree(); const fk = fakeSchtasks(['HarisGift-Sensors']);
+  let ok = false;
+  const elevate = async ({ commands }) => { if (!ok) return { code: 1223 }; for (const c of commands) await executeCommand(c, { schtasks: fk.run }); return { code: 0 }; };
+  const opts = { userData: t.userData, env: envFor(t, fk), elevate, confirm: async () => 'migrate' };
+  const r1 = await firstrun.run(opts);
+  assert.equal(r1.status, 'retired-with-issues');
+  assert.equal(firstrun.readState(t.userData).migration, 'partial');
+  ok = true;                                   // e.g. the user accepts the admin prompt this time
+  const r2 = await firstrun.run(opts);
+  assert.equal(r2.status, 'retired');
+  assert.equal(fk.tasks.size, 0);
+  assert.equal((await firstrun.run(opts)).status, 'already-done');
+});
+
+test('gives up after 3 tries instead of nagging forever', async () => {
+  const t = makeTree(); const fk = fakeSchtasks(['HarisGift-Sensors']);
+  const opts = { userData: t.userData, env: envFor(t, fk), elevate: async () => ({ code: 1 }), confirm: async () => 'migrate' };
+  for (let i = 0; i < 3; i++) assert.equal((await firstrun.run(opts)).status, 'retired-with-issues');
+  assert.equal((await firstrun.run(opts)).status, 'gave-up');
 });

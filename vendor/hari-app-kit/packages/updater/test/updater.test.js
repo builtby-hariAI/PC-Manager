@@ -19,7 +19,7 @@ function mockAu() {
 
 test('defaults: quiet download, install on next launch, stable channel', () => {
   const au = mockAu();
-  createUpdater({ autoUpdater: au });
+  createUpdater({ insecureAllowUnsigned: true, autoUpdater: au });
   assert.equal(au.autoDownload, true);
   assert.equal(au.autoInstallOnAppQuit, true);
   assert.equal(au.channel, 'latest');
@@ -30,19 +30,19 @@ test('beta opt-in sets channel and allowPrerelease, and persists', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'upd-'));
   const settingsFile = path.join(dir, 's.json');
   const au = mockAu();
-  const u = createUpdater({ autoUpdater: au, settingsFile });
+  const u = createUpdater({ insecureAllowUnsigned: true, autoUpdater: au, settingsFile });
   u.setBeta(true);
   assert.equal(au.channel, 'beta');
   assert.equal(au.allowPrerelease, true);
   const au2 = mockAu();
-  createUpdater({ autoUpdater: au2, settingsFile });
+  createUpdater({ insecureAllowUnsigned: true, autoUpdater: au2, settingsFile });
   assert.equal(au2.channel, 'beta');
   fs.rmSync(dir, { recursive: true });
 });
 
 test('start checks on launch and on the interval', async () => {
   const au = mockAu();
-  const u = createUpdater({ autoUpdater: au, intervalMs: 20 });
+  const u = createUpdater({ insecureAllowUnsigned: true, autoUpdater: au, intervalMs: 20 });
   u.start();
   await new Promise((r) => setTimeout(r, 90));
   u.stop();
@@ -51,7 +51,7 @@ test('start checks on launch and on the interval', async () => {
 
 test('update-downloaded emits update-ready', () => {
   const au = mockAu();
-  const u = createUpdater({ autoUpdater: au });
+  const u = createUpdater({ insecureAllowUnsigned: true, autoUpdater: au });
   let got;
   u.on('update-ready', (e) => { got = e; });
   au.emit('update-downloaded', { version: '1.2.3' });
@@ -61,7 +61,7 @@ test('update-downloaded emits update-ready', () => {
 
 test('paused: no check, no install-on-quit, no installNow; resume runs the deferred check', async () => {
   const au = mockAu();
-  const u = createUpdater({ autoUpdater: au });
+  const u = createUpdater({ insecureAllowUnsigned: true, autoUpdater: au });
   u.setPaused(true);
   assert.equal(au.autoInstallOnAppQuit, false);
   assert.equal(await u.check(), false);
@@ -80,7 +80,7 @@ test('check errors are emitted, not thrown; concurrent checks are coalesced', as
   const au = mockAu();
   let release;
   au.checkForUpdates = () => new Promise((r) => { au.checks++; release = r; });
-  const u = createUpdater({ autoUpdater: au });
+  const u = createUpdater({ insecureAllowUnsigned: true, autoUpdater: au });
   const p = u.check();
   assert.equal(await u.check(), false);
   release();
@@ -88,7 +88,7 @@ test('check errors are emitted, not thrown; concurrent checks are coalesced', as
 
   const au2 = mockAu();
   au2.checkForUpdates = async () => { throw new Error('offline'); };
-  const u2 = createUpdater({ autoUpdater: au2 });
+  const u2 = createUpdater({ insecureAllowUnsigned: true, autoUpdater: au2 });
   let err;
   u2.on('error', (e) => { err = e; });
   assert.equal(await u2.check(), false);
@@ -98,8 +98,8 @@ test('check errors are emitted, not thrown; concurrent checks are coalesced', as
 test('two instances are independent (add-on use)', () => {
   const a = mockAu();
   const b = mockAu();
-  const u1 = createUpdater({ autoUpdater: a });
-  const u2 = createUpdater({ autoUpdater: b, beta: true });
+  const u1 = createUpdater({ insecureAllowUnsigned: true, autoUpdater: a });
+  const u2 = createUpdater({ insecureAllowUnsigned: true, autoUpdater: b, beta: true });
   u1.setPaused(true);
   assert.equal(a.autoInstallOnAppQuit, false);
   assert.equal(b.autoInstallOnAppQuit, true);

@@ -4,7 +4,7 @@
 // install on the next launch (autoInstallOnAppQuit), paused while Game Mode is on, Beta channel opt-in.
 const fs = require('node:fs');
 const path = require('node:path');
-const { createUpdater, createFileLogger } = require('../../vendor/hari-app-kit/updater/src');
+const { createUpdater, createFileLogger } = require('../../vendor/hari-app-kit/packages/updater/src');
 const config = require('./config');
 const gameMode = require('./game-mode');
 const logs = require('./logs');
@@ -44,8 +44,15 @@ function start(opts) {
     au = new eu.NsisUpdater({ provider: 'github', owner: config.OWNER, repo: config.REPO });
   }
   createFileLogger(logFile).info('PC Manager', opts.version || '?', 'started; channel', state.channel);
+  const publicKey = opts.publicKey !== undefined ? opts.publicKey : config.PUBLIC_KEY;
+  if (!publicKey && !feed) {   // no signing key yet: updates stay OFF (the kit fails closed without one)
+    state.disabled = 'no update-signing key yet';
+    createFileLogger(logFile).info('updates are off:', state.disabled, '(paste the public key into electron/update/config.js)');
+    return { kit: null, state: () => ({ ...state }), checkNow: () => Promise.resolve(false), installNow: () => false, stop() {} };
+  }
   const kit = (opts.createUpdater || createUpdater)({
     owner: config.OWNER, repo: config.REPO, beta: state.beta, logFile, intervalMs: config.DAILY_MS, autoUpdater: au,
+    publicKey, currentVersion: opts.version, insecureAllowUnsigned: !!feed && !publicKey,   // unsigned ONLY for the loopback dev feed
   });
 
   // Install only when the user presses "Install now" (kit.installNow) unless auto-install is allowed (config.js). The kit turns install-on-quit
@@ -68,7 +75,8 @@ function start(opts) {
 
   const flag = gameMode.flagPath(opts.gameModeDir);
   const applyPause = (on) => { state.paused = on; kit.setPaused(on); if (au && !allowAuto) au.autoInstallOnAppQuit = false; emit(); };
-  const watcher = gameMode.watch(flag, applyPause, opts.pollMs || 15000);
+  const gmOn = () => gameMode.isOn(flag) || !!(opts.isGameModeOn && opts.isGameModeOn());   // legacy flag OR the new in-process engine
+  const watcher = gameMode.watch(gmOn, applyPause, opts.pollMs || 15000);
   if (watcher.isOn()) { state.paused = true; kit.setPaused(true); }
   if (au && !allowAuto) au.autoInstallOnAppQuit = false;
 

@@ -3,6 +3,7 @@
 const { EventEmitter } = require('node:events');
 const fs = require('node:fs');
 const { createFileLogger } = require('./logger');
+const sig = require('./signature');
 
 const SIX_HOURS = 6 * 60 * 60 * 1000;
 
@@ -14,6 +15,12 @@ const SIX_HOURS = 6 * 60 * 60 * 1000;
  * @property {string} [settingsFile] JSON file used to remember the beta opt-in.
  * @property {string} [logFile]      Rotating log file path. No file logging when omitted.
  * @property {number} [intervalMs]   Re-check interval, default 6 hours.
+ * @property {string} publicKey     REQUIRED. Ed25519 public key (PEM, or 32 raw bytes in base64) embedded in the app. An update whose manifest signature fails is refused before anything is downloaded.
+ * @property {string} owner          REQUIRED (with publicKey): GitHub owner of the release repo; the signed manifest is fetched from the release.
+ * @property {string} repo           REQUIRED (with publicKey): GitHub repo name.
+ * @property {string} [currentVersion] Installed version (default: the updater's own). An update that is not newer is refused (no downgrade, no replay).
+ * @property {boolean} [insecureAllowUnsigned] Development only: skip signature checks. Never set in a shipped app.
+ * @property {Function} [fetchManifest] Inject (url) => Promise<string> (tests).
  * @property {Object} [autoUpdater]  Inject an electron-updater instance (tests).
  * @property {Object} [logger]       Custom logger with info/warn/error.
  */
@@ -39,6 +46,11 @@ function createUpdater(options = {}) {
   const intervalMs = options.intervalMs ?? SIX_HOURS;
   const log = options.logger
     || (options.logFile ? createFileLogger(options.logFile) : { info() {}, warn() {}, error() {} });
+  const insecure = options.insecureAllowUnsigned === true;
+  if (!insecure) {
+    if (!options.publicKey || !options.owner || !options.repo) throw new Error('updater: publicKey, owner and repo are required (updates must be signed)');
+    sig.publicKeyObject(options.publicKey); // throws now if the key is malformed
+  }
   const au = options.autoUpdater || defaultFactory(options);
 
   let beta = !!options.beta;
@@ -57,15 +69,28 @@ function createUpdater(options = {}) {
   }
 
   au.logger = log;
-  au.autoDownload = true;
+  au.autoDownload = insecure; // signed mode: download only after the manifest signature is verified
   au.autoInstallOnAppQuit = true; // installs when the app closes, so the new version is there on next launch
   au.allowDowngrade = false;
   applyChannel();
 
   au.on('checking-for-update', () => emitter.emit('checking'));
-  au.on('update-available', (i) => {
+  au.on('update-available', async (i) => {
+    if (!insecure) {
+      const cur = options.currentVersion || (au.currentVersion && (au.currentVersion.version || String(au.currentVersion))) || null;
+      const r = await sig.verifyAnnouncedUpdate({ info: i, publicKey: options.publicKey, currentVersion: cur, owner: options.owner, repo: options.repo, beta, fetch: options.fetchManifest });
+      if (!r.ok) {
+        const e = Object.assign(new Error('Update refused: ' + r.reason), { code: 'UPDATE_SIGNATURE' });
+        log.error('update refused', i && i.version, r.reason);
+        emitter.emit('error', e);
+        return; // nothing is downloaded or installed
+      }
+    }
     log.info('update available', i && i.version);
     emitter.emit('update-available', { version: i && i.version });
+    if (!insecure && !paused) {
+      try { await au.downloadUpdate(); } catch (e) { log.error('download failed', e); emitter.emit('error', e); }
+    }
   });
   au.on('update-not-available', () => emitter.emit('up-to-date'));
   au.on('error', (e) => { log.error('updater error', e); emitter.emit('error', e); });
@@ -141,4 +166,4 @@ function createUpdater(options = {}) {
   };
 }
 
-module.exports = { createUpdater, createFileLogger, SIX_HOURS };
+module.exports = { createUpdater, createFileLogger, SIX_HOURS, ...sig };

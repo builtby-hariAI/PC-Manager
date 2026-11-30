@@ -21,7 +21,12 @@ function walk(dir) {
   if (isDir(dir)) rec(dir, '');
   return out;
 }
-const sha256 = (p) => crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
+/** Streamed (64 KB chunks): a big vault or history file must not be read into memory whole. */
+function sha256(p) {
+  const h = crypto.createHash('sha256'); const fd = fs.openSync(p, 'r'); const buf = Buffer.allocUnsafe(65536);
+  try { for (let n; (n = fs.readSync(fd, buf, 0, buf.length, null)) > 0;) h.update(buf.subarray(0, n)); } finally { fs.closeSync(fd); }
+  return h.digest('hex');
+}
 const sizeOf = (files, base) => files.reduce((n, f) => { try { return n + fs.statSync(path.join(base, f)).size; } catch { return n; } }, 0);
 const human = (n) => (n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(0) + ' KB' : (n / 1048576).toFixed(1) + ' MB');
 const stamp = (d = new Date()) => d.toISOString().replace(/[-:]/g, '').replace(/\..*/, '').replace('T', '_');

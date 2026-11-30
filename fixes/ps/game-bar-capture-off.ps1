@@ -6,4 +6,6 @@
 param([string]$BackupDir = (Join-Path $env:TEMP 'pcm-fix-backup'))
 . (Join-Path $PSScriptRoot '_common.ps1')
 Backup-RegKey 'HKCU\System\GameConfigStore' $BackupDir 'gameconfigstore'
-Backup-RegKey 'HKCU\Software\Microsoft\Windows\CurrentVersion\GameDVR' $BackupDir 
+Backup-RegKey 'HKCU\Software\Microsoft\Windows\CurrentVersion\GameDVR' $BackupDir 'gamedvr'
+Set-RegDwordSafe 'HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR' 'AppCaptureEnabled' 0 $PSCmdlet
+Set-RegDwordSafe 'HKCU:\System\GameConfigStore' 'GameDVR_Enabled' 0 $PSCmdlet

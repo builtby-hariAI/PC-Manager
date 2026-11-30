@@ -47,7 +47,7 @@ function assemble({ sensorsAgeSec = null, ollamaUp = false, ollamaInstalled = fa
 let inputs = async () => {
   const gm = require('./gamemode').engine();
   const sensors = await platform.readSensors().catch(() => null);
-  const kit = (() => { try { return require('../../vendor/hari-app-kit/local-api-base'); } catch { return null; } })();
+  const kit = (() => { try { return require('../../vendor/hari-app-kit/packages/local-api-base'); } catch { return null; } })();
   const app = kit && kit.findApp('hariai');
   return {
     sensorsAgeSec: sensors && sensors.available !== false && sensors.ageSec != null ? sensors.ageSec : null,

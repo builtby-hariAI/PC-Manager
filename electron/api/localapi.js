@@ -28,7 +28,7 @@ function build({ createLocalApi, dataDir, version, engine = gamemode.engine, det
 let running = null;
 async function start({ userData, version, discoveryFolder }) {
   if (running) return running;
-  const kit = require('../../vendor/hari-app-kit/local-api-base');
+  const kit = require('../../vendor/hari-app-kit/packages/local-api-base');
   const api = build({ createLocalApi: kit.createLocalApi, dataDir: path.join(userData, 'local-api'), version, discoveryFolder });
   await api.start();
   running = api;

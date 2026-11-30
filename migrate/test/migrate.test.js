@@ -35,6 +35,7 @@ function makeTree() {
   put(home, 'Desktop/Hari\'s Gift.lnk', 'lnk');
   put(home, 'Desktop/Game Mode.lnk', 'lnk');
   put(home, 'Desktop/Unrelated.lnk', 'lnk');
+  put(home, 'Desktop/PC Manager.lnk', 'lnk'); put(home, 'Desktop/HariAI.lnk', 'lnk');   // the NEW apps' own shortcuts: never old
   put(home, 'Downloads/harisGift-settings-backup.json', '{"harisGift.nick":"a"}');
   put(root, 'StartMenu/Hari\'s Gift/Hari\'s Gift.lnk', 'lnk');
   return { root, home, pf, dev, desktop: path.join(home, 'Desktop'), downloads: path.join(home, 'Downloads'), startMenuPrograms: path.join(root, 'StartMenu') };
@@ -62,8 +63,8 @@ test('detect finds everything and ignores unrelated tasks/shortcuts', async () =
   const t = makeTree(); const fk = fakeSchtasks(TASKS);
   const det = await m.detect(envFor(t, fk, { localStorageDump: { 'harisGift.nick': 'a', 'other.key': 'b' } }));
   assert.equal(det.found, true);
-  assert.deepEqual(det.tasks.sort(), [...TASKS].sort());
-  assert.equal(det.programFiles.length, 2);
+  assert.deepEqual(det.tasks.sort(), ['HarisGift-Helper', 'HarisGift-Sensors'], 'the NEW app task PCManager-Sensors (no logon trigger) and HariAI-Weekly (unjudged) are never treated as old');
+  assert.equal(det.programFiles.length, 1, 'C:Program FilesPCManager is the new app, not old');
   assert.equal(det.startHere.length, 1);
   assert.equal(det.gameMode.length, 1);
   assert.equal(det.shortcuts.length, 2);
@@ -167,7 +168,7 @@ test('retire for real (fake runner): backs up, removes, one elevated batch, data
   assert.deepEqual(r.errors, []);
   assert.equal(elevations, 1);
   assert.equal(r.retired, true);
-  assert.equal(fk.tasks.size, 0);
+  assert.deepEqual([...fk.tasks].sort(), ['HariAI-Weekly', 'PCManager-Sensors'], 'only the old HarisGift tasks are removed; shared names without a logon trigger stay');
   assert.ok(!fs.existsSync(path.join(t.pf, 'HarisGift')));
   assert.ok(!fs.existsSync(path.join(t.dev, 'Start Here/app')));
   assert.ok(!fs.existsSync(path.join(t.desktop, 'Hari\'s Gift.lnk')));
@@ -197,4 +198,25 @@ test('dryRunReport is readable and changes nothing', async () => {
   assert.match(rep.text, /1 admin prompt/);
   assert.ok(!fs.existsSync(path.join(t.root, 'nd')));
   assert.equal(fk.tasks.size, TASKS.length);
+});
+
+test('shared task names: logon-trigger PCManager-Helper is old, on-demand PCManager-Sensors is not; unreadable tasks are kept', async () => {
+  const t = makeTree();
+  const xml = { 'PCManager-Helper': '<Task><Triggers><LogonTrigger/></Triggers></Task>', 'PCManager-Sensors': '<Task><Actions><Exec>C:/Program Files/PCManager/x.exe</Exec></Actions></Task>', 'HariAI-Old': '<Task><Exec>C:/Users/a/Developer/Start Here/app/x.ps1</Exec></Task>' };
+  const run = async (args) => {
+    const tn = args[args.indexOf('/TN') + 1];
+    if (args.includes('/XML')) return xml[tn] ? { code: 0, stdout: xml[tn], stderr: '' } : { code: 1, stdout: '', stderr: 'x' };
+    return { code: 0, stdout: Object.keys(xml).concat('HarisGift-Sensors', 'HariAI-Unreadable').map((n) => `"${String.fromCharCode(92)}${n}","N/A","Ready"`).join('\r\n'), stderr: '' };
+  };
+  const det = await m.detect(envFor(t, { run }));
+  assert.deepEqual(det.tasks.sort(), ['HariAI-Old', 'HarisGift-Sensors', 'PCManager-Helper']);
+  assert.ok(!det.shortcuts.some((s) => /PC Manager|HariAI/.test(path.basename(s))), "new apps' shortcuts are never retired");
+});
+
+test('the elevated command quotes a script path that has spaces; sha256 is streamed and exact', () => {
+  const { elevateCommand } = require('../retire');
+  const c = elevateCommand('C:/Users/Ann Lee/AppData/Roaming/PC Manager/retire elevated.ps1');
+  assert.ok(c.includes('\'-File\',\'"C:/Users/Ann Lee/AppData/Roaming/PC Manager/retire elevated.ps1"\''), c);
+  const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'sha-')), 'big.bin'); fs.writeFileSync(f, Buffer.alloc(300000, 7));
+  assert.equal(require('../util').sha256(f), require('node:crypto').createHash('sha256').update(fs.readFileSync(f)).digest('hex'));
 });

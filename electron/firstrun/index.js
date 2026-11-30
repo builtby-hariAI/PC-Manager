@@ -9,6 +9,7 @@ const migrate = require('../../migrate');
 const handoff = require('./ai-handoff');
 const setupByHari = require('../../migrate/setup-by-hari');
 
+const MAX_TRIES = 3;
 const stateFile = (userData) => path.join(userData, 'firstrun.json');
 function readState(userData) { try { return JSON.parse(fs.readFileSync(stateFile(userData), 'utf8')); } catch { return null; } }
 function writeState(userData, s) {
@@ -28,7 +29,11 @@ const hasManifest = (dir) => { try { return fs.readdirSync(path.join(dir, 'migra
  */
 async function run({ userData, env, confirm, elevate, now = new Date(), log = () => {} }) {
   const prev = readState(userData);
-  if (prev && prev.migration) return { status: 'already-done', state: prev };
+  // Final only when it really finished. A failed import or a partial retire is retried on later launches (idempotent), at most MAX_TRIES times.
+  const final = prev && (prev.migration === 'nothing-found' || (prev.migration === 'done' && prev.retired === true));
+  if (final) return { status: 'already-done', state: prev };
+  const tries = (prev && prev.attempts) || 0;
+  if (tries >= MAX_TRIES) return { status: 'gave-up', state: prev };
 
   const dataDir = path.join(userData, 'imported');
   const handoffDir = path.join(userData, handoff.FOLDER);
@@ -50,7 +55,7 @@ async function run({ userData, env, confirm, elevate, now = new Date(), log = ()
   };
   if (ai.found && impAi.verified) handoff.writeMarker(handoffDir, { importResult: impAi, sources: [...ai.vault, ...ai.importers, ...ai.voice].map((x) => x.path), now });
   if (!importResult.verified) {
-    writeState(userData, { migration: 'import-failed', at: now.toISOString(), errors: importResult.errors });
+    writeState(userData, { migration: 'import-failed', attempts: tries + 1, at: now.toISOString(), errors: importResult.errors });
     return { status: 'import-failed', importResult };
   }
 
@@ -58,7 +63,7 @@ async function run({ userData, env, confirm, elevate, now = new Date(), log = ()
   const backupDir = path.join(userData, 'migration-backup-' + now.toISOString().replace(/[-:]/g, '').replace(/\..*/, '').replace('T', '_'));
   const rep = await migrate.retire(det, { backupDir, importResult, schtasks: env.schtasks, elevate, dryRun: false, now });
   const status = rep.retired ? 'retired' : 'retired-with-issues';
-  writeState(userData, { migration: 'done', at: now.toISOString(), retired: rep.retired, copied: importResult.copied, backupDir, handoffDir: ai.found ? handoffDir : null, uacPrompts: rep.uacPrompts, errors: rep.errors, setUpByHari: sbh.written });
+  writeState(userData, { migration: rep.retired ? 'done' : 'partial', attempts: rep.retired ? tries : tries + 1, at: now.toISOString(), retired: rep.retired, copied: importResult.copied, backupDir, handoffDir: ai.found ? handoffDir : null, uacPrompts: rep.uacPrompts, errors: rep.errors, setUpByHari: sbh.written });
   return { status, importResult, retire: rep, backupDir, handoffDir: ai.found ? handoffDir : null };
 }
 

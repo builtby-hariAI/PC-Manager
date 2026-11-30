@@ -183,7 +183,7 @@ function httpGet(port, p, token, method = 'GET', body) {
   });
 }
 test('local API: /v1/game_mode, /v1/system_stats, /v1/game_detect with a token; 401 without; remote cannot force browsers', async () => {
-  const kit = require('../../vendor/hari-app-kit/local-api-base');
+  const kit = require('../../vendor/hari-app-kit/packages/local-api-base');
   const { w, engine } = fakeWorld({ noAsk: true });
   gamemode.setEngine(engine);
   const api = localapi.build({ createLocalApi: kit.createLocalApi, dataDir: path.join(tmp, 'lapi'), version: '9.9.9', detect: async () => ({ ok: true, detected: true, reason: 'fullscreen' }), getStats: async () => ({ ok: true, cpu: { loadPct: 1 } }) });

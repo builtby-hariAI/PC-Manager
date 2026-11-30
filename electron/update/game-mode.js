@@ -7,7 +7,7 @@ const path = require('node:path');
 
 const FLAG_NAME = 'ai-hold.flag';
 const flagPath = (gameModeDir) => path.join(gameModeDir, FLAG_NAME);
-const isOn = (file) => { try { return fs.existsSync(file); } catch { return false; } };
+const isOn = (file) => { try { return typeof file === 'function' ? !!file() : fs.existsSync(file); } catch { return false; } };   // file path, or a function (e.g. the Game Mode engine's state)
 
 /** Calls onChange(isOn) whenever the flag appears or disappears. Returns { stop, isOn }. Does not call onChange for the initial state. */
 function watch(file, onChange, intervalMs = 15000) {

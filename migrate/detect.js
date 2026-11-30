@@ -19,7 +19,15 @@ async function listTasks(schtasks) {
     const m = /^"([^"]+)"/.exec(line.trim());
     if (m) names.add(m[1].replace(/^\\/, ''));
   }
-  return [...names].filter((n) => N.taskPrefixes.some((p) => n.startsWith(p)));
+  const cand = [...names].filter((n) => N.taskPrefixes.some((p) => n.startsWith(p)));
+  const out = [];
+  for (const n of cand) {
+    if (n.startsWith(N.alwaysOldTaskPrefix)) { out.push(n); continue; }
+    let x; try { x = await schtasks(['/Query', '/TN', n, '/XML']); } catch { continue; }
+    // shared names (PCManager-Sensors...) are old only with a logon trigger or a path under the old "Start Here"; if we cannot judge, we keep it
+    if (x && x.code === 0 && (/<LogonTrigger/i.test(x.stdout) || /Start Here/i.test(x.stdout))) out.push(n);
+  }
+  return out;
 }
 
 function folderItem(kind, dir, extra = {}) {

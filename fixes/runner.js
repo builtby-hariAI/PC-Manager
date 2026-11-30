@@ -43,7 +43,7 @@ function createRunner(opts = {}) {
 
   // default elevation: ONE Start-Process -Verb RunAs for the whole batch script
   const elevate = opts.elevate || (async (batchPath) => {
-    const cmd = `Start-Process -FilePath '${o.psPath}' -Verb RunAs -Wait -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','${batchPath.replace(/'/g, "''")}'`;
+    const cmd = `Start-Process -FilePath '${o.psPath}' -Verb RunAs -Wait -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','"${batchPath.replace(/'/g, "''")}"'`;   // real double quotes: Start-Process joins ArgumentList with spaces, an unquoted path with a space breaks
     return o.exec(o.psPath, ['-NoProfile', '-Command', cmd], 1800000);
   });
 

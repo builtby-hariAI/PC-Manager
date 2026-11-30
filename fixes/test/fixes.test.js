@@ -129,3 +129,29 @@ test('undo: script fixes restore from backup, manual ones return steps, admin un
   assert.ok(logLines(dir).some((l) => l.action === 'undo'));
   assert.strictEqual((await r.undo('../x')).ok, false);
 });
+
+test('every Windows fix script really changes something, is complete, and parses (a truncated script must fail the build)', () => {
+  const CHANGE = /(Set-RegDwordSafe|New-ItemProperty|Set-ItemProperty|Remove-ItemProperty|Remove-Item|Clear-DnsClientCache|Clear-RecycleBin|powercfg|\bsfc\b|DISM|Stop-Service|Start-Service|Restart-Service|Set-Service|Disable-|Enable-|Rename-Item|Move-Item|Set-NetFirewall|netsh|reg\s+(add|import|delete)|DeleteFile|DeleteDirectory|python|Register-|Unregister-|Set-ExecutionPolicy|Invoke-)/i;
+  const { execFileSync } = require('child_process');
+  const dir = path.join(__dirname, '..', 'ps');
+  const scripts = new Set(fixes.filter((f) => f.platforms.includes('windows')).map((f) => f.script).filter(Boolean));
+  assert.ok(scripts.size >= 8);
+  for (const s of scripts) {
+    const t = fs.readFileSync(path.join(dir, s), 'utf8');
+    const body = t.replace(/<#[\s\S]*?#>/g, '').split(/\r?\n/).filter((l) => l.trim() && !l.trim().startsWith('#'));
+    assert.ok(CHANGE.test(body.join('\n')), s + ' has no change step: it would report success without changing anything');
+    assert.ok(!/BackupDir\s*$/.test(body[body.length - 1]), s + ' ends mid-statement (truncated)');
+    for (const m of t.matchAll(/^Backup-RegKey\s+(.*)$/gm)) assert.ok((m[1].match(/'[^']*'|\$\w+/g) || []).length >= 3, s + ': Backup-RegKey needs key, dir and name: ' + m[0]);
+    const out = execFileSync('powershell.exe', ['-NoProfile', '-Command', `$e=$null;[void][System.Management.Automation.Language.Parser]::ParseFile('${path.join(dir, s).replace(/'/g, "''")}',[ref]$null,[ref]$e);$e.Count`], { encoding: 'utf8' }).trim();
+    assert.strictEqual(out, '0', s + ' does not parse');
+  }
+});
+
+test('the default elevation puts real double quotes around the batch path (a user path with spaces)', async () => {
+  const seen = [];
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pcm fixes sp-'));   // a path WITH a space
+  const r = createRunner({ exec: async (file, args) => { seen.push(args.join(' ')); return { out: '', exit: 0 }; }, platform: 'windows', backupRoot: path.join(dir, 'bk dir'), logFile: path.join(dir, 'actions.log'), detect: async () => false });
+  await r.run(['sfc-scan']);
+  const cmd = seen.find((s) => /RunAs/.test(s)) || '';
+  assert.ok(/'-File','"[^"]* [^"]*\.ps1"'/.test(cmd), 'batch path must be wrapped in double quotes: ' + cmd);
+});

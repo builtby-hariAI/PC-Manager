@@ -47,7 +47,7 @@ function hariaiState(kit) {
   const installed = ['HariAI', 'Programs/HariAI'].some((p) => fs.existsSync(path.join(la, p)));
   return { installed, running: false };
 }
-const loadKit = () => { try { return require('../../vendor/hari-app-kit/local-api-base'); } catch { return null; } };
+const loadKit = () => { try { return require('../../vendor/hari-app-kit/packages/local-api-base'); } catch { return null; } };
 
 function info({ version, health, kit = loadKit() } = {}) {
   const st = hariaiState(kit);

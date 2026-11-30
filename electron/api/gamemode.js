@@ -44,7 +44,7 @@ const realOllama = {
   async load(model) { try { await httpJson('POST', ollamaPort(), '/api/generate', { model, keep_alive: '10m' }, 60000); return true; } catch { return false; } },
 };
 
-function kit() { try { return require('../../vendor/hari-app-kit/local-api-base'); } catch { return null; } }
+function kit() { try { return require('../../vendor/hari-app-kit/packages/local-api-base'); } catch { return null; } }
 const realHariAi = {
   // HariAI answers on its own local API (found through the discovery file). Not running = nothing to stop.
   async voice(active) {

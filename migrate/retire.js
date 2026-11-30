@@ -72,10 +72,13 @@ async function executeCommand(c, { schtasks }) {
 }
 
 /** Default one-prompt elevation (Windows): writes the script, runs it via Start-Process -Verb RunAs, waits. Not used in tests. */
+/** The command line for the one elevated run. The script path gets real double quotes: Start-Process joins ArgumentList items with spaces, so a path with a space breaks otherwise. */
+function elevateCommand(scriptPath) {
+  return `Start-Process powershell.exe -Verb RunAs -Wait -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File',${psq('"' + scriptPath + '"')}`;
+}
 function defaultElevate({ scriptPath }) {
   const { spawnSync } = require('node:child_process');
-  const r = spawnSync('powershell.exe', ['-NoProfile', '-Command',
-    `Start-Process powershell.exe -Verb RunAs -Wait -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File',${psq(scriptPath)}`], { encoding: 'utf8' });
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-Command', elevateCommand(scriptPath)], { encoding: 'utf8' });
   return { code: r.status };
 }
 
@@ -126,4 +129,4 @@ async function retire(det, opts) {
   return report;
 }
 
-module.exports = { retire, buildCommands, buildElevatedScript, executeCommand };
+module.exports = { retire, buildCommands, buildElevatedScript, executeCommand, elevateCommand };

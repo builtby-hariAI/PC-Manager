@@ -81,7 +81,7 @@ function registerProtocol() {
       return new Response(h.body, { status: h.status, headers });
     }
     if (u.pathname === '/' || u.pathname === '/index.html') {
-      const html = page.build({ file: path.join(payloadDir(), 'StartHere', 'index.html'), token: TOKEN, version: app.getVersion(), showSplash: settings.showBuiltByHari() });
+      const html = page.build({ file: path.join(payloadDir(), 'StartHere', 'index.html'), token: TOKEN, version: app.getVersion(), isGameModeOn: () => { const e = gamemode.engine(); return !!(e && e.status && e.status().active); }, showSplash: settings.showBuiltByHari() });
       return new Response(html, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': page.CSP, 'x-content-type-options': 'nosniff' } });
     }
     return json(404, { ok: false, message: 'Not found' });
