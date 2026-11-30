@@ -4,96 +4,41 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>PC Manager - Download</title>
-<meta name="description" content="PC Manager: a free, open source, fully offline PC dashboard with Game Mode, cleanup and guides. Built by Hari.">
 <meta name="color-scheme" content="light dark">
+<title>Built by Hari</title>
+<meta name="description" content="Free, open source apps built by Hari: PC Manager and HariAI. No accounts, no tracking.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
+<script>try{var t=localStorage.getItem('bbh-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="wrap top">
-  <a class="brand" href="./"><img src="favicon.svg" alt="" width="28" height="28"> PC Manager</a>
+  <a class="brand" href="index.html"><img src="favicon.svg" alt="" width="28" height="28"> Built by Hari</a>
   <nav aria-label="Primary">
-    <a href="#first-run">First run help</a>
-    <a href="#features">Features</a>
+    <a href="pc-manager.html">PC Manager</a>
+    <a href="hariai.html">HariAI</a>
     <a href="#privacy">Privacy</a>
-    <a href="https://github.com/builtby-hariAI/PC-Manager">GitHub</a>
+    <a href="https://github.com/builtby-hariAI">GitHub</a>
+    <button class="btn2" id="theme" type="button" aria-label="Toggle light or dark theme">Theme</button>
   </nav>
 </header>
-
 <main id="main">
 <section class="wrap hero">
-  <h1>Your PC, at a glance.</h1>
-  <p class="lead">A light, friendly dashboard for Windows and Mac. Free, open source, and it never needs the internet.</p>
-
-  <div class="card dl" aria-live="polite">
-    <p class="detected" id="detected">Detecting your system&hellip;</p>
-    <a class="btn" id="main-btn" href="https://github.com/builtby-hariAI/PC-Manager/releases">Download</a>
-    <p class="meta" id="meta">Checking the latest version&hellip;</p>
-    <p class="note" id="note" hidden></p>
-    <div class="channel">
-      <label class="switch"><input type="checkbox" id="beta"> <span>Beta (newest, may be rough)</span></label>
-    </div>
-  </div>
-
-  <details class="card others" id="others">
-    <summary>Other downloads</summary>
-    <ul class="files" id="files">
-      <li data-k="win-setup"><span>Windows installer <small>Setup.exe</small></span> <a class="off">Not available</a></li>
-      <li data-k="win-zip"><span>Windows portable <small>.zip, no install</small></span> <a class="off">Not available</a></li>
-      <li data-k="mac-dmg"><span>Mac disk image <small>.dmg, universal</small></span> <a class="off">Not available</a></li>
-      <li data-k="mac-zip"><span>Mac archive <small>.zip, universal</small></span> <a class="off">Not available</a></li>
-    </ul>
-    <p class="small">All files are on the <a id="rel-link" href="https://github.com/builtby-hariAI/PC-Manager/releases">GitHub Releases page</a>.</p>
-  </details>
-</section>
-
-<section class="wrap" id="first-run">
-  <h2>First run: your computer may warn you</h2>
-  <p>PC Manager is <strong>unsigned</strong> for now. Code-signing certificates cost money and Hari builds this in the open, so Windows and macOS show a caution screen the first time. The app is <a href="https://github.com/builtby-hariAI/PC-Manager">open source</a> and you can read every line of it. The warning is normal and only appears once.</p>
-  <div class="grid2">
-    <div class="card" id="help-win">
-      <h3>Windows (SmartScreen)</h3>
-      <ol>
-        <li>Open the downloaded <code>Setup.exe</code> (or unzip the portable version and run it).</li>
-        <li>If you see <q>Windows protected your PC</q>, click <strong>More info</strong>.</li>
-        <li>Click <strong>Run anyway</strong>.</li>
-      </ol>
-    </div>
-    <div class="card" id="help-mac">
-      <h3>Mac (Gatekeeper)</h3>
-      <ol>
-        <li>Open the <code>.dmg</code> and drag PC Manager into Applications.</li>
-        <li><strong>Right-click</strong> (or Control-click) the app and choose <strong>Open</strong>, then click <strong>Open</strong> again.</li>
-        <li>On newer macOS the right-click may not offer Open. Try to open the app once, then go to <strong>System Settings &gt; Privacy &amp; Security</strong>, scroll down and click <strong>Open Anyway</strong>. Enter your password and confirm.</li>
-      </ol>
-    </div>
+  <h1>Built by Hari</h1>
+  <p class="lead">Small, free, open source apps that respect your privacy. Pick one.</p>
+  <div class="apps">
+    <div class="card"><h2>PC Manager</h2><p>A light system monitor for Windows and the Mac menu bar, plus handy PC tools.</p><a class="btn" href="pc-manager.html">Get PC Manager</a></div>
+    <div class="card"><h2>HariAI</h2><p>An AI assistant that runs on your own computer. Windows, Mac, dock screen, and iPhone or iPad via a page from your PC.</p><a class="btn" href="hariai.html">Get HariAI</a></div>
   </div>
 </section>
-
-<section class="wrap" id="features">
-  <h2>What you get</h2>
-  <ul class="feat">
-    <li><strong>Dashboard</strong> Live CPU, memory, storage, temperatures and battery.</li>
-    <li><strong>Game Mode</strong> One click closes background apps before you play (Windows).</li>
-    <li><strong>Cleanup</strong> Find and clear junk safely. Deletes go to the Recycle Bin or Trash.</li>
-    <li><strong>Guides</strong> Plain-English help for common PC tasks and fixes.</li>
-    <li><strong>Phone companion</strong> Optional, off by default, private network only.</li>
-    <li><strong>HariAI add-on</strong> Optional local AI assistant, installed from Settings. Never required.</li>
-    <li><strong>Fully offline</strong> No account, no sign-in, no cloud.</li>
-    <li><strong>Auto-updates</strong> Quiet updates from GitHub Releases, never during a game.</li>
-  </ul>
-</section>
-
 <section class="wrap" id="privacy">
   <h2>Privacy</h2>
-  <p><strong>Nothing leaves your PC.</strong> No accounts, no analytics, no tracking. The only network request PC Manager makes on its own is checking GitHub Releases for updates. This website has no trackers, no cookies and no outside fonts or scripts; it only asks GitHub for the latest release number.</p>
+  <p><strong>No accounts, no analytics, no tracking.</strong> Both apps work offline and keep your data on your own devices. This website has no trackers, no cookies and no outside fonts or scripts. The download pages only ask GitHub for the latest release number.</p>
 </section>
 </main>
-
 <footer class="wrap foot">
-  <p>Built by <a href="https://github.com/builtby-hariAI">Hari</a> &middot; <a href="https://github.com/builtby-hariAI/PC-Manager/blob/main/LICENSE">MIT License</a> &middot; <a href="https://github.com/builtby-hariAI/PC-Manager">Source</a></p>
+  <p>Built by <a href="https://github.com/builtby-hariAI">Hari</a> &middot; <a href="https://github.com/builtby-hariAI/PC-Manager/blob/main/LICENSE">MIT License</a> &middot; <a href="https://github.com/builtby-hariAI/PC-Manager">PC Manager source</a> &middot; <a href="https://github.com/builtby-hariAI/HariAI">HariAI source</a> &middot; <a href="fonts/OFL.txt">Inter font (OFL)</a></p>
 </footer>
 <script src="app.js"></script>
 </body>
