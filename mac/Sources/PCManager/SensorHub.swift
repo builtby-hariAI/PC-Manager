@@ -1,6 +1,7 @@
 // Built by Hari - MIT License
-// Polls the sensor library. Fast (2 s) only while the popover or the window is visible; otherwise a slow 5 s tick that
-// only feeds the menu bar text. Sampling runs on a background queue; results are published on the main actor.
+// Polls the sensor library. While the popover or the window is visible: the FULL collector every 2 s. Otherwise only a
+// lightweight reader (CPU ticks + VM stats, last known temperature) every 10 s that feeds the menu bar text; the full collector
+// (SMC, HID, IOReport, GPU, battery, volumes) never runs while hidden. Sampling runs on a background queue.
 
 import Foundation
 import AppKit
@@ -21,11 +22,13 @@ final class SensorHub: ObservableObject {
     static let shared = SensorHub()
 
     static let fastInterval: TimeInterval = 2
-    static let slowInterval: TimeInterval = 5
+    static let slowInterval: TimeInterval = 10
     static let historyLimit = 150
 
     @Published private(set) var latest: LiveSample? = nil
     @Published private(set) var history: [HistoryPoint] = []
+    /// What the menu bar shows: the full sample when visible, the light one when hidden.
+    @Published private(set) var menuSample: LiveSample? = nil
 
     private var popoverVisible = false
     private var windowVisible = false
@@ -34,6 +37,8 @@ final class SensorHub: ObservableObject {
     private var counter = 0
     private var asleep = false
     private let sampler = SensorSampler(intervalSec: SensorHub.fastInterval)
+    private let light = LightSampler()
+    private var cachedTemp: Double? = nil
     private let queue = DispatchQueue(label: "app.pcmanager.sensors", qos: .utility)
 
     var isVisible: Bool { return popoverVisible || windowVisible }
@@ -86,16 +91,31 @@ final class SensorHub: ObservableObject {
     private func tick() {
         guard !inFlight else { return }
         inFlight = true
-        let sampler = self.sampler
-        queue.async { [weak self] in
-            let sample = sampler.sample()
-            Task { @MainActor in self?.receive(sample) }
+        if isVisible {
+            let sampler = self.sampler
+            queue.async { [weak self] in
+                let sample = sampler.sample()
+                Task { @MainActor in self?.receive(sample) }
+            }
+        } else {
+            let light = self.light, temp = cachedTemp
+            queue.async { [weak self] in
+                let sample = light.sample(cachedTemp: temp)
+                Task { @MainActor in self?.receiveLight(sample) }
+            }
         }
+    }
+
+    private func receiveLight(_ s: LiveSample) {
+        inFlight = false
+        menuSample = s
     }
 
     private func receive(_ s: LiveSample) {
         inFlight = false
         latest = s
+        menuSample = s
+        if let t = s.cpuTemp ?? s.gpuTemp { cachedTemp = t }
         counter += 1
         history.append(HistoryPoint(id: counter, date: s.date, cpu: s.cpuLoad, ram: s.ramLoadPct,
                                     temp: s.cpuTemp ?? s.gpuTemp, netDown: s.netDownBps, netUp: s.netUpBps))

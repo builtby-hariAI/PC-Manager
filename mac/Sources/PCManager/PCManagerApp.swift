@@ -54,7 +54,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSPopoverDelegate, NSW
         let controller = NSHostingController(rootView: root)
         popover.contentViewController = controller
 
-        hub.$latest
+        hub.$menuSample
             .receive(on: RunLoop.main)
             .sink { [weak self] sample in
                 self?.statusItem?.button?.title = " " + Fmt.menuBarText(sample)

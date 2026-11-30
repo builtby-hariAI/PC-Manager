@@ -69,3 +69,28 @@ final class PCMSensorsCoreTests: XCTestCase {
         XCTAssertEqual(pickGPUKeys { _ in false }, [])
     }
 }
+
+final class LightMathTests: XCTestCase {
+    func testCpuLoadFromTickDeltas() {
+        let a = HostTicks(user: 100, system: 50, idle: 800, nice: 0)
+        let b = HostTicks(user: 150, system: 70, idle: 880, nice: 0)   // 70 busy, 80 idle
+        XCTAssertEqual(LightMath.cpuLoad(prev: a, cur: b)!, 70.0 / 150.0 * 100, accuracy: 0.001)
+        XCTAssertNil(LightMath.cpuLoad(prev: a, cur: a))
+    }
+
+    func testCpuLoadSurvivesCounterWrap() {
+        let a = HostTicks(user: UInt32.max - 10, system: 0, idle: 0, nice: 0)
+        let b = HostTicks(user: 10, system: 0, idle: 21, nice: 0)      // 21 busy, 21 idle
+        XCTAssertEqual(LightMath.cpuLoad(prev: a, cur: b)!, 50, accuracy: 0.001)
+    }
+
+    func testRamPercentClamps() {
+        let p = LightMath.ramLoadPct(totalBytes: 1000, pageSize: 1, active: 300, inactive: 100, speculative: 0, wired: 100,
+                                     compressed: 100, purgeable: 50, external: 50)
+        XCTAssertEqual(p!, 50, accuracy: 0.001)
+        XCTAssertEqual(LightMath.ramLoadPct(totalBytes: 100, pageSize: 1, active: 900, inactive: 0, speculative: 0, wired: 0,
+                                            compressed: 0, purgeable: 0, external: 0)!, 100)
+        XCTAssertNil(LightMath.ramLoadPct(totalBytes: 0, pageSize: 1, active: 1, inactive: 0, speculative: 0, wired: 0,
+                                          compressed: 0, purgeable: 0, external: 0))
+    }
+}
