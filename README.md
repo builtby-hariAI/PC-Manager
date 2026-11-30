@@ -1,5 +1,71 @@
 # PC Manager
 
+**An offline Windows dashboard (live sensors, Game Mode, guides, health checks) plus a one-click installer, for people
+who get a PC set up by Hari and for anyone who wants a no-cloud "welcome to your PC" app.**
+
+![License: MIT](https://img.shields.io/badge/license-MIT-blue)
+![Platform: Windows 10 | 11](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078D6)
+![macOS: planned](https://img.shields.io/badge/macOS-planned-lightgrey)
+![Version: 0.1.0](https://img.shields.io/badge/version-0.1.0-informational)
+![Status: no release yet](https://img.shields.io/badge/status-pre--release-orange)
+
+## Quick links
+
+| Read | Link |
+|---|---|
+| Guide (plain English) | [docs/guide](docs/guide/README.md) |
+| Install on Windows | [Install](#install) · [friend guide](docs/guide/install-windows.md) |
+| Install on Mac | [friend guide](docs/guide/install-mac.md) (no Mac build yet, see [plan](docs/MAC.md)) |
+| Roadmap and progress | [ROADMAP](docs/ROADMAP.md) · [STATUS](docs/STATUS.md) |
+| Changelog | [CHANGELOG.md](CHANGELOG.md) |
+| Architecture | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
+| Contributing and security | [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) |
+| Issues | [builtby-hariAI/PC-Manager/issues](https://github.com/builtby-hariAI/PC-Manager/issues) |
+| Pull requests | [builtby-hariAI/PC-Manager/pulls](https://github.com/builtby-hariAI/PC-Manager/pulls) |
+| Releases | [builtby-hariAI/PC-Manager/releases](https://github.com/builtby-hariAI/PC-Manager/releases) (none yet) |
+
+## At a glance
+
+```mermaid
+flowchart LR
+    Installer["Installer (Install-PCManager.cmd)"] --> Payload["Payload (installer/payload)"]
+    Payload --> Page["Page (Start Here index.html)"]
+    Payload --> Helper["Helper (server.ps1, 127.0.0.1 only)"]
+    Payload --> Sensors["Sensor collector (elevated task)"]
+    Payload --> GM["Game Mode (PowerShell)"]
+    Payload --> Tools["Tools (page build, wallpaper, icons)"]
+    Tools -->|"builds"| Page
+    Sensors -->|"writes files"| Helper
+    Helper -->|"live data"| Page
+    Helper -->|"runs"| GM
+    Site["Download site (site/)"] -.->|"links to"| Releases["GitHub Releases"]
+```
+
+More detail, install and uninstall flows: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Progress
+
+Version **0.1.0** is on `main` (2026-11-30). No GitHub Release has been published yet.
+Overall **44%** of tracked items are done (17 of 39). Full tables with evidence: [docs/STATUS.md](docs/STATUS.md).
+
+| Area | State | Done |
+|---|---|---|
+| Windows app 0.1.0 | ✅ | 100% |
+| Installer and uninstaller | ✅ (Setup download ⬜) | 83% |
+| Roadmap: Next (auto-update, CI, faster page) | 🟡 | 20% |
+| Roadmap: Later | 🟡 (installPath partly honoured) | 0% |
+| macOS | 🟡 (on unmerged branches) | 14% |
+| Site and docs | 🟡 (site not hosted yet) | 50% |
+| Other unmerged work | 🟡 | 0% |
+
+✅ done on `main` · 🟡 started · ⬜ not started
+
+> **Note on the friend guides:** [docs/guide](docs/guide/README.md) is written for the packaged app (a Setup file and
+> `.dmg` from Releases, automatic updates). Those are not released yet. Today, install with the
+> [installer folder](#install) below.
+
+## About
+
 An offline "welcome to your PC" dashboard for Windows, plus the one-click installer that puts it on a PC.
 Built by Hari, who leaves it on the PCs he sets up. His PC setup scripts live in [Hari-Toolkit](https://github.com/builtby-hariAI/Hari-Toolkit).
 
@@ -20,7 +86,7 @@ No accounts, no cloud, no analytics.
 - **Widget**: an optional mini desktop widget; also a GPU benchmark and an optional phone companion
 - **Before / After and change log** for the PC (optional, filled in by whoever set it up)
 - **Glossary** that explains every term
-- **Optional HariAI add-on**: when [HariAI](../HariAI) (AI chat, voice orb, notes vault; separate repo and installer)
+- **Optional HariAI add-on**: when [HariAI](https://github.com/builtby-hariAI/HariAI) (AI chat, voice orb, notes vault; separate repo and installer)
   is installed, PC Manager detects it and shows its AI pages. Without it, PC Manager works on its own.
 
 ## Requirements
@@ -77,6 +143,11 @@ installer\                     one-click installer package
   payload\licenses\            third-party licences for telemetry\lib
 tests\Smoke-WhatIf.ps1         dry-run smoke test: installer -WhatIf exits 0 and changes nothing on the PC
 docs\ROADMAP.md                what comes next
+docs\STATUS.md                 exact progress per area
+docs\ARCHITECTURE.md           components, install and uninstall flows
+docs\MAC.md                    macOS v1 plan
+docs\guide\                    plain-English friend guides
+site\                          static download site (hub, PC Manager, HariAI pages)
 ```
 
 ## Third-party components
@@ -84,6 +155,10 @@ docs\ROADMAP.md                what comes next
 `installer\payload\StartHere\app\telemetry\lib` ships unmodified NuGet builds of LibreHardwareMonitorLib, BlackSharp.Core,
 DiskInfoToolkit, RAMSPDToolkit-NDD (MPL-2.0) and HidSharp (Apache-2.0). Their licences and source links are in
 `installer\payload\licenses\`. The MIT licence of this repo does not cover those files.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Security problems: see [SECURITY.md](SECURITY.md), do not open a public issue.
 
 ## Licence
 
