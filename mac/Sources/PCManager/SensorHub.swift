@@ -41,10 +41,38 @@ final class SensorHub: ObservableObject {
     private var primedMode: Bool? = nil
     /// Bumped on sleep, wake and visibility switches so a sample that was running across one is never published.
     private var generation = 0
-    private let sampler = SensorSampler(intervalSec: SensorHub.fastInterval)
-    private let light = LightSampler()
     private var cachedTemp: Double? = nil
-    private let queue = DispatchQueue(label: "app.pcmanager.sensors", qos: .utility)
+
+    /// Takes one full sample (SMC, HID, IOReport...). Blocking; called off the main thread.
+    typealias FullSample = @Sendable () -> LiveSample
+    /// Takes one light sample, given the last known temperature. Blocking; called off the main thread.
+    typealias LightSample = @Sendable (Double?) -> LiveSample
+    /// Runs a sample in the background and hands the result back on the main actor.
+    typealias Runner = (@escaping @Sendable () -> LiveSample, @escaping @MainActor (LiveSample) -> Void) -> Void
+    /// Calls back on the main actor after a delay.
+    typealias After = (TimeInterval, @escaping @MainActor () -> Void) -> Void
+
+    private let fullSample: FullSample
+    private let lightSample: LightSample
+    private let run: Runner
+    private let after: After
+
+    init(fullSample: FullSample? = nil, lightSample: LightSample? = nil, run: Runner? = nil, after: After? = nil) {
+        let sampler = SensorSampler(intervalSec: SensorHub.fastInterval)
+        let light = LightSampler()
+        self.fullSample = fullSample ?? { sampler.sample() }
+        self.lightSample = lightSample ?? { light.sample(cachedTemp: $0) }
+        let queue = DispatchQueue(label: "app.pcmanager.sensors", qos: .utility)
+        self.run = run ?? { job, done in
+            queue.async {
+                let sample = job()
+                Task { @MainActor in done(sample) }
+            }
+        }
+        self.after = after ?? { delay, body in
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { MainActor.assumeIsolated { body() } }
+        }
+    }
 
     var isVisible: Bool { return popoverVisible || windowVisible }
     var currentInterval: TimeInterval { return isVisible ? SensorHub.fastInterval : SensorHub.slowInterval }
@@ -72,14 +100,14 @@ final class SensorHub: ObservableObject {
         reschedule(sampleNow: isVisible != was)
     }
 
-    @objc private func willSleep() {
+    @objc func willSleep() {
         asleep = true
         generation += 1
         timer?.cancel()
         timer = nil
     }
 
-    @objc private func didWake() {
+    @objc func didWake() {
         asleep = false
         generation += 1
         primedMode = nil
@@ -107,11 +135,10 @@ final class SensorHub: ObservableObject {
         inFlight = true
         let mode = isVisible, gen = generation, prime = primedMode != mode
         primedMode = mode
-        let sampler = self.sampler, light = self.light, temp = cachedTemp
-        queue.async { [weak self] in
-            // Priming gives the mode's sampler a fresh baseline; that first result spans the idle time and is dropped.
-            let sample = mode ? sampler.sample() : light.sample(cachedTemp: temp)
-            Task { @MainActor in self?.complete(sample, mode: mode, generation: gen, primed: prime) }
+        let full = fullSample, light = lightSample, temp = cachedTemp
+        // Priming gives the mode's sampler a fresh baseline; that first result spans the idle time and is dropped.
+        run({ mode ? full() : light(temp) }) { [weak self] sample in
+            self?.complete(sample, mode: mode, generation: gen, primed: prime)
         }
     }
 
@@ -125,9 +152,7 @@ final class SensorHub: ObservableObject {
         }
         if primed {
             // Fetch the first real reading soon instead of waiting a whole (possibly 10 s) interval.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
-                MainActor.assumeIsolated { self?.tick() }
-            }
+            after(1) { [weak self] in self?.tick() }
             return
         }
         if mode { receive(s) } else { menuSample = s }
