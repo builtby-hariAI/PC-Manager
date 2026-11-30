@@ -5,6 +5,7 @@ All notable changes to PC Manager. Versions follow [Semantic Versioning](https:/
 ## [0.2.0] - unreleased
 
 ### Changed
+- **Page split:** 13 page modules (Stats, Fans, Brain, Settings, ...) and their CSS load on first visit instead of at start-up; glossary rows are drawn on first visit; stylesheets are minified. `build-gift-page.py --split` writes them to `app/lazy/` (see docs/handoff/page-split.md).
 - Electron shell is the Windows app: one lean window, API served in-process, **tray mode is opt-in** (default: closing the window quits;
   with tray mode on, closing destroys the window and its renderer, only the tray icon stays). Sensors run only while the window is visible.
 - **Nothing starts at sign-in.** `PCManager-Helper` (logon task) is gone; `PCManager-Sensors` stays installed but has no trigger and is

@@ -25,6 +25,8 @@ TOOLS = os.path.dirname(os.path.abspath(__file__))
 TEMPLATE = os.path.join(TOOLS, "gift-page-template.html")
 MODULES = os.path.join(TOOLS, "gift-modules")
 STANDIN_GLOSSARY = os.path.join(TOOLS, "gift-glossary-standin.json")
+LAZY_MANIFEST = os.path.join(TOOLS, "gift-lazy-manifest.json")
+LAZY_LOADER = os.path.join(TOOLS, "gift-lazy-loader.js")
 SECRET = re.compile(r"(password\s*[:=]|passwd|api[_-]?key\s*[:=]|BEGIN [A-Z ]*PRIVATE KEY)", re.I)
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+\.[A-Za-z]{2,}")
 
@@ -75,32 +77,76 @@ def glossary_entries(fill):
 
 
 def glossary_html(fill):
+    """The glossary is data, not markup: the shell builds the term lookup (info tooltips) from this JSON and draws the rows
+    only when the Glossary page is first opened."""
     g = glossary_entries(fill)
-    rows = "".join(f'<div class="gl" id="gl-{esc(k)}" data-key="{esc(k)}"><dt>{esc(v[0])}</dt><dd>{esc(v[1])}</dd></div>'
-                   for k, v in sorted(g.items(), key=lambda kv: kv[1][0].lower()))
+    rows = [[k, nodash(v[0]), nodash(v[1])] for k, v in sorted(g.items(), key=lambda kv: kv[1][0].lower())]
+    j = json.dumps(rows, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/").replace("<!--", "<\\u0021--")
     return ('  <section class="panel" id="glossary-wrap" aria-labelledby="gl-h" style="margin-top:18px">\n'
             '    <div class="panel-h"><span class="label" id="gl-h">Glossary: every term in this app, in plain English</span><span class="count" id="gl-count"></span></div>\n'
             '    <input type="search" id="gl-q" placeholder="Search, e.g. VRAM, hotspot, G-SYNC" autocomplete="off" aria-label="Search the glossary">\n'
-            f'    <dl class="glossary" id="glossary">{rows}</dl>\n  </section>\n')
+            '    <dl class="glossary" id="glossary"></dl>\n'
+            f'    <script type="application/json" id="data-glossary">{j}</script>\n  </section>\n')
 
 
-def module_scripts(fill):
-    """Inline gift-modules: charts.js first, then every other *.js / *.css, each in its own tag."""
+def module_scripts(fill, split_dir=None):
+    """Page modules. Eager ones (charts first, then the rest) are inlined as before. Modules listed in gift-lazy-manifest.json
+    (plain pages: Stats, Fans, Brain, Settings...) are not run at start-up: the shell gets a stub with their menu title and icon
+    (gift-lazy-loader.js) and their CSS + code load when the page is first opened. One-file build: the code sits in inert
+    <script type="text/plain" data-lazy> blocks that are dropped once loaded. split_dir: write app/lazy/<file> instead (needs a static route)."""
     if not os.path.isdir(MODULES):
         return ""
+    man = read_json(LAZY_MANIFEST, {}) or {}
+    lazy_files = set(man) | {m["css"] for m in man.values() if m.get("css")}
     js = sorted(f for f in os.listdir(MODULES) if f.endswith(".js"))
     js.sort(key=lambda f: (f != "charts.js", f))
     css = sorted(f for f in os.listdir(MODULES) if f.endswith(".css"))
-    out = []
+
+    def read(f):
+        with open(os.path.join(MODULES, f), encoding="utf-8-sig") as fh:
+            return fill(nodash(fh.read()))
+
+    def wrap(f, code):
+        return "try {\n" + code + "\n} catch (e) { if (window.console) console.error(\"[module " + f + "]\", e); }"
+    out, lazy_out = [], []
     for f in css:
-        with open(os.path.join(MODULES, f), encoding="utf-8-sig") as fh:
-            out.append(f"<style data-module=\"{f}\">\n" + fill(nodash(fh.read())).replace("</style", "<\\/style") + "\n</style>")
+        code = min_css(read(f))
+        if f in lazy_files:
+            lazy_out.append((f, code))
+        else:
+            out.append('<style data-module="' + f + '">\n' + code.replace("</style", "<\\/style") + "\n</style>")
     for f in js:
-        with open(os.path.join(MODULES, f), encoding="utf-8-sig") as fh:
-            code = fill(nodash(fh.read())).replace("</script", "<\\/script")
-        out.append(f"<script data-module=\"{f}\">\ntry {{\n{code}\n}} catch (e) {{ if (window.console) console.error(\"[module {f}]\", e); }}\n</script>")
-    print("modules:", ", ".join(css + js))
+        code = read(f)
+        if f in lazy_files:
+            lazy_out.append((f, wrap(f, code)))
+        else:
+            out.append('<script data-module="' + f + '">\n' + wrap(f, code.replace("</script", "<\\/script")) + "\n</script>")
+    if man:
+        with open(LAZY_LOADER, encoding="utf-8") as fh:
+            loader = fh.read().replace("__LAZY_MANIFEST__", json.dumps(man, ensure_ascii=False).replace("</", "<\\/"))
+        out.append('<script data-module="gift-lazy-loader.js">\n' + fill(nodash(loader)) + "\n</script>")
+        for f, code in lazy_out:
+            if split_dir:
+                os.makedirs(split_dir, exist_ok=True)
+                with open(os.path.join(split_dir, f), "w", encoding="utf-8", newline="\n") as fh:
+                    fh.write(code + "\n")
+            else:
+                out.append('<script type="text/plain" data-lazy="' + f + '">\n' + code.replace("</script", "<\\/script") + "\n</script>")
+    print("modules (eager):", ", ".join(f for f in css + js if f not in lazy_files))
+    print("modules (lazy):", ", ".join(sorted(f for f, _ in lazy_out)), "->", "app/lazy/" if split_dir else "inline, loaded on first use")
     return "\n".join(out)
+
+
+def min_css(c):
+    """Strip comments and collapse whitespace in a stylesheet (quoted strings are left alone)."""
+    parts = re.split(r"""("(?:[^"\\
+]|\\.)*"|'(?:[^'\\
+]|\\.)*')""", c)
+    for i in range(0, len(parts), 2):
+        t = re.sub(r"/\*.*?\*/", "", parts[i], flags=re.S)
+        t = re.sub(r"\s+", " ", t)
+        parts[i] = re.sub(r" ?([{};,>]) ?", r"\1", t)
+    return "".join(parts).strip()
 
 
 # ------------------------------------------------------------------ helpers for the personal parts
@@ -234,7 +280,7 @@ def main():
     ap.add_argument("--prebuilt", action="store_true")
     ap.add_argument("--no-backup", action="store_true")
     ap.add_argument("--inline", action="store_true", help="accepted: this builder always inlines (one file)")
-    ap.add_argument("--split", action="store_true", help="accepted and ignored: the USB build is always one file")
+    ap.add_argument("--split", action="store_true", help="write the lazy page modules to <out folder>/app/lazy/ instead of inlining them (needs a static route for app/lazy/; not with --prebuilt)")
     a = ap.parse_args()
 
     cfg = read_json(a.config, {}) or {}
@@ -242,6 +288,9 @@ def main():
     ba = read_json(a.ba, None)
     changes = read_json(a.changes, []) or []
     pre = a.prebuilt
+    if a.split and pre:
+        sys.exit("--split cannot be combined with --prebuilt (the installer fills the placeholders of a single file)")
+    split_dir = os.path.join(os.path.dirname(os.path.abspath(a.out)), "app", "lazy") if a.split else None
     dev = os.path.join(a.profile, "Developer")
 
     owner = (cfg.get("ownerName") or "").strip() or "there"
@@ -402,7 +451,7 @@ def main():
         accent_css = f'<style id="cfg-accent">:root{{--accent:{accent};}}</style>'
     subs = {
         "{{HARI_NOTE}}": esc(vals["NOTE"]) if not pre else "@@NOTE@@",
-        "{{GLOSSARY}}": glossary_html(fill), "{{MODULE_SCRIPTS}}": module_scripts(lambda t: fill(t)),
+        "{{GLOSSARY}}": glossary_html(fill), "{{MODULE_SCRIPTS}}": module_scripts(lambda t: fill(t), split_dir),
         "{{ICON_LINKS}}": icon_links(app),
         "{{HW_CHIPS}}": chips_html, "{{RIG_LIST}}": rig_html, "{{DRIVE_CARDS}}": drive_html, "{{STATS}}": stats_html,
         "{{BEFORE_AFTER}}": before_after_html(ba) if not pre else before_after_html(None),
@@ -421,6 +470,7 @@ def main():
     for k, v in subs.items():
         page = page.replace(k, v)
     page = fill(page)
+    page = re.sub(r"(<style[^>]*>)(.*?)(</style>)", lambda m: m.group(1) + min_css(m.group(2)) + m.group(3), page, flags=re.S)
     left = sorted(set(re.findall(r"\{\{[A-Z_]+\}\}", page)))
     if left:
         sys.exit(f"Unfilled placeholders: {left}")

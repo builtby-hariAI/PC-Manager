@@ -2434,7 +2434,8 @@ window.addEventListener("unhandledrejection", function (e) { if (window.console)
 
   /* ---------------- info tooltips: one shared, accessible tooltip ---------------- */
   var GL = {};
-  $$("#glossary .gl").forEach(function (g) { GL[g.getAttribute("data-key")] = { term: g.querySelector("dt").textContent, text: g.querySelector("dd").textContent }; });
+  var GLR = []; try { GLR = JSON.parse(($("#data-glossary") || {}).textContent || "[]"); } catch (e) {}
+  GLR.forEach(function (r) { GL[r[0]] = { term: r[1], text: r[2] }; });
   var tipEl = document.createElement("div"); tipEl.className = "itip"; tipEl.id = "itip"; tipEl.setAttribute("role", "tooltip"); tipEl.hidden = true; document.body.appendChild(tipEl);
   var tipFor = null;
   function enhanceInfo(scope) {
@@ -2465,9 +2466,17 @@ window.addEventListener("unhandledrejection", function (e) { if (window.console)
   document.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("button.info"); if (b) { e.preventDefault(); e.stopPropagation(); if (tipFor === b && !tipEl.hidden) hideTip(); else showTip(b); } else if (tipFor) hideTip(); }, true);
   document.addEventListener("keydown", function (e) { if (e.key === "Escape" && tipFor) { var b = tipFor; hideTip(); b.focus(); } });
   window.addEventListener("scroll", function () { if (tipFor) hideTip(); }, { passive: true, capture: true });
-  var glq = $("#gl-q");
-  function glFilter() { var q2 = (glq.value || "").trim().toLowerCase(), n = 0, all = $$("#glossary .gl:not(.gl-dup)"); all.forEach(function (g) { var ok = !q2 || g.textContent.toLowerCase().indexOf(q2) !== -1; g.hidden = !ok; if (ok) n++; }); setText("gl-count", n + " of " + all.length + " terms"); }
-  if (glq) { glq.addEventListener("input", glFilter); glFilter(); }
+  var glq = $("#gl-q"), glDone = false;
+  /* the glossary rows are drawn the first time the Glossary page is opened (the term lookup above comes from the JSON) */
+  function glRender() {
+    if (glDone) return; glDone = true; var dl = $("#glossary"); if (!dl) return;
+    dl.innerHTML = GLR.map(function (r) { return '<div class="gl" id="gl-' + esc(r[0]) + '" data-key="' + esc(r[0]) + '"><dt>' + esc(r[1]) + "</dt><dd>" + esc(r[2]) + "</dd></div>"; }).join("");
+  }
+  function glFilter() {
+    glRender(); var q2 = (glq.value || "").trim().toLowerCase(), n = 0, all = $$("#glossary .gl:not(.gl-dup)");
+    all.forEach(function (g) { var ok = !q2 || g.textContent.toLowerCase().indexOf(q2) !== -1; g.hidden = !ok; if (ok) n++; }); setText("gl-count", n + " of " + all.length + " terms");
+  }
+  if (glq) { glq.addEventListener("input", glFilter); setText("gl-count", GLR.length + " of " + GLR.length + " terms"); if (location.hash === "#gloss") glFilter(); window.addEventListener("hashchange", function () { if (location.hash === "#gloss") glFilter(); }); }
 
   /* ---------------- misc: reconnect banner, hide-missing buttons ---------------- */
   function hideMissing() { $$(".hide-missing").forEach(function (b) { b.hidden = LIVE && APPS.length > 0 && b.classList.contains("missing"); }); }
