@@ -71,6 +71,15 @@ public let AppleSiliconGPUKeyFamilies: [[String]] = [
     ["Tg1e", "Tg0d", "Tg0c", "Tg0b", "Tg1c", "Tg1d", "Tg07", "Tg1f"],                  // M6
 ]
 
+/// Maps a CPU brand string ("Apple M4", "Apple M4 Pro", "Apple M3 Max") to its GPU key family. Nil when the chip is unknown.
+/// The generation number is parsed in full, so "Apple M1" never matches a later "Apple M10".
+public func gpuKeyFamily(brand: String) -> [String]? {
+    guard let marker = brand.range(of: "Apple M") else { return nil }
+    let digits = brand[marker.upperBound...].prefix { $0.isASCII && $0.isNumber }
+    guard let generation = Int(digits), generation >= 1, generation <= AppleSiliconGPUKeyFamilies.count else { return nil }
+    return AppleSiliconGPUKeyFamilies[generation - 1]
+}
+
 /// Picks the GPU key family that best matches this Mac: the one with the most keys present. Ties go to the newer chip.
 public func pickGPUKeys(present: (String) -> Bool) -> [String] {
     var best: [String] = []

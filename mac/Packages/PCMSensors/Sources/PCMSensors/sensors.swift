@@ -30,13 +30,23 @@ final class SensorReader {
         let group: String
     }
     private var found: [Found] = []
+    /// GPU die key candidates. From the chip's family when the CPU brand is known (fixed, values checked on every read);
+    /// otherwise guessed from the keys that answer, and guessed again whenever none of them gives a valid reading.
     private var gpuKeys: [String] = []
+    private var gpuFamilyKnown = false
     private var fanCount = 0
     private var fanNames: [String] = []
 
     init() {
         discoverSMC()
-        if isAppleSilicon { gpuKeys = pickGPUKeys { valid(smc.getValue($0)) } }
+        if isAppleSilicon {
+            if let family = gpuKeyFamily(brand: sysctlString("machdep.cpu.brand_string") ?? "") {
+                gpuKeys = family
+                gpuFamilyKnown = true
+            } else {
+                gpuKeys = pickGPUKeys { valid(smc.getValue($0)) }
+            }
+        }
         if let n = smc.getValue("FNum") { fanCount = max(0, min(Int(n), 10)) }
         for i in 0..<fanCount {
             var name = smc.getStringValue("F\(i)ID")
@@ -113,7 +123,13 @@ final class SensorReader {
         }
         if let g = average(hid("GPU MTR Temp", hidTemps)) {
             out.gpuTemp = g
-        } else if let g = average(gpuKeys.compactMap { smc.getValue($0) }.filter { valid($0) }) {
+        } else {
+            var g = average(gpuKeys.compactMap { smc.getValue($0) }.filter { valid($0) })
+            if g == nil && !gpuFamilyKnown {
+                // Unknown chip and no usable key right now: probe the families again so the reading can recover.
+                gpuKeys = pickGPUKeys { valid(smc.getValue($0)) }
+                g = average(gpuKeys.compactMap { smc.getValue($0) }.filter { valid($0) })
+            }
             out.gpuTemp = g
         }
         if let s = average(hid("SOC MTR Temp", hidTemps)) { out.temps["SoC"] = s }

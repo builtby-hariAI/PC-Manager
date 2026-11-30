@@ -65,6 +65,26 @@ final class PCMSensorsCoreTests: XCTestCase {
         XCTAssertEqual(pickGPUKeys { present.contains($0) }, ["Tg0G", "Tg0H", "Tg0K", "Tg0L", "Tg0d", "Tg0e", "Tg0j", "Tg0k"])
     }
 
+    func testGPUKeyFamilyFromBrand() {
+        XCTAssertEqual(gpuKeyFamily(brand: "Apple M1"), AppleSiliconGPUKeyFamilies[0])
+        XCTAssertEqual(gpuKeyFamily(brand: "Apple M2"), AppleSiliconGPUKeyFamilies[1])
+        XCTAssertEqual(gpuKeyFamily(brand: "Apple M3 Max"), AppleSiliconGPUKeyFamilies[2])
+        XCTAssertEqual(gpuKeyFamily(brand: "Apple M4"), AppleSiliconGPUKeyFamilies[3])
+        XCTAssertEqual(gpuKeyFamily(brand: "Apple M4 Pro"), AppleSiliconGPUKeyFamilies[3])
+        XCTAssertEqual(gpuKeyFamily(brand: "Apple M5"), AppleSiliconGPUKeyFamilies[4])
+        XCTAssertEqual(gpuKeyFamily(brand: "Apple M6 Ultra"), AppleSiliconGPUKeyFamilies[5])
+        XCTAssertEqual(gpuKeyFamily(brand: "Apple M4")?.first, "Tg0G")
+    }
+
+    func testGPUKeyFamilyNilForUnknownBrand() {
+        XCTAssertNil(gpuKeyFamily(brand: "Intel(R) Core(TM) i9-9880H CPU @ 2.30GHz"))
+        XCTAssertNil(gpuKeyFamily(brand: "Apple M9"))
+        XCTAssertNil(gpuKeyFamily(brand: "Apple M10"), "M1 must not match M10")
+        XCTAssertNil(gpuKeyFamily(brand: "Apple M0"))
+        XCTAssertNil(gpuKeyFamily(brand: "Apple M"))
+        XCTAssertNil(gpuKeyFamily(brand: ""))
+    }
+
     func testPickGPUKeysEmptyWhenNothingPresent() {
         XCTAssertEqual(pickGPUKeys { _ in false }, [])
     }
