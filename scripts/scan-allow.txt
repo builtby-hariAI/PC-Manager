@@ -1,0 +1,3 @@
+# Built by Hari - MIT License
+# Files the scan skips because they contain DELIBERATE fake secrets (test data for a redaction test). One repo-relative path per line, '/' separators.
+installer/payload/Tools/gift-modules/aichat-server-snippet.ps1

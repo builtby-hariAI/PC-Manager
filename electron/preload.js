@@ -8,4 +8,10 @@ contextBridge.exposeInMainWorld('pcm', {
   about: () => ipcRenderer.invoke('pcm:about'),
   splash: true,   // whether the splash shows is decided when the page is served (Show Built by Hari setting)
   platform: process.platform,
+  updates: {   // quiet updater: status badge + Beta opt-in (electron/update/badge.js)
+    get: () => ipcRenderer.invoke('pcm:update-get'),
+    setBeta: (v) => ipcRenderer.invoke('pcm:update-beta', v === true),
+    installNow: () => ipcRenderer.invoke('pcm:update-install'),
+    onState: (cb) => { ipcRenderer.on('pcm:update-state', (_e, s) => cb(s)); },
+  },
 });

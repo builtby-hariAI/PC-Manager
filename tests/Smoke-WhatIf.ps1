@@ -103,7 +103,8 @@ try {
     if (-not ($r2.output -match $moleLine)) { $fail.Add("pass 2 : Mole step did not print its plan ($moleLine)") }
     if (-not ($results[0].output -match '== 10\. HariAI add-on')) { $fail.Add('pass 1 : HariAI add-on step (10) missing') }
     if (-not ($r2.output -match 'found, but ignored|not installed: skipped')) { $fail.Add('pass 2 : HariAI add-on step did not skip') }
-    if (@(Get-ChildItem -LiteralPath (Join-Path $tmpDir 'LocalAppData') -Recurse -Force).Count -ne 0) { $fail.Add('pass 2 : something was written under the redirected LOCALAPPDATA') }
+    # the Windows Python install-manager shim drops Python/_cache/last_welcome.txt when the installer probes for python: not the installer's doing
+    if (@(Get-ChildItem -LiteralPath (Join-Path $tmpDir 'LocalAppData') -Recurse -Force -File | Where-Object { $_.FullName -notlike '*Python*_cache*' }).Count -ne 0) { $fail.Add('pass 2 : something was written under the redirected LOCALAPPDATA') }
 } finally {
     Remove-Item -LiteralPath $tmpDir -Recurse -Force -ErrorAction SilentlyContinue
 }

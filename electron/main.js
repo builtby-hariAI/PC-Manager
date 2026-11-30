@@ -14,6 +14,11 @@ const cleanup = require('./api/cleanup');
 const settings = require('./settings');
 const router = require('./api/router');
 const page = require('./page');
+const updates = require('./update');
+const updateBadge = require('./update/badge');
+const logs = require('./update/logs');
+const firstrun = require('./firstrun');
+const firstrunWindow = require('./firstrun/confirm');
 
 const SCHEME = 'pcm';
 const ORIGIN = `${SCHEME}://app`;
@@ -30,9 +35,14 @@ app.commandLine.appendSwitch('js-flags', '--max-old-space-size=192');
 // GPU process stays tiny. The dashboard is charts and cards, not 3D. PCM_GPU=on turns hardware acceleration back on.
 if (process.env.PCM_GPU !== 'on') app.disableHardwareAcceleration();
 
+// Test/dev hook: a separate data folder (RAM gate, fake-release test) so a run never touches the real settings or first-run state.
+if (process.env.PCM_USER_DATA) app.setPath('userData', path.resolve(process.env.PCM_USER_DATA));
+
 if (!app.requestSingleInstanceLock()) { app.quit(); }
 
 let win = null;
+let updater = null;
+let badge = null;
 
 function payloadDir() {
   const cands = [path.join(process.resourcesPath || '', 'payload'), path.join(__dirname, '..', 'installer', 'payload')];
@@ -100,6 +110,7 @@ function createWindow() {
     },
   });
   win.once('ready-to-show', () => { win.show(); syncVisibility(); });
+  win.webContents.on('did-finish-load', () => { if (badge) badge.inject(win); });
   for (const ev of ['show', 'hide', 'minimize', 'restore']) win.on(ev, syncVisibility);
   win.on('closed', () => { win = null; platform.stopCollector(); });
   // the window shows only our page; everything else goes to the default browser (https only) or is refused
@@ -116,7 +127,30 @@ function about() {
   });
 }
 
-app.whenReady().then(() => {
+// First launch: an old Hari's Gift install is found, confirmed on screen, imported and retired (one admin prompt). Later launches: one file read.
+async function runFirstRun() {
+  if (process.env.PCM_SKIP_FIRSTRUN === '1') return;
+  const r = await firstrun.run({
+    userData: app.getPath('userData'), env: require('../migrate').realEnv(),
+    confirm: (view) => firstrunWindow.ask(view, { BrowserWindow, ipcMain, parent: null }),
+    log: (m) => console.log('[firstrun]', m),
+  });
+  console.log('[firstrun]', r.status);
+}
+
+// Quiet updates: check on launch and daily, download in the background, install on the next launch, paused while Game Mode is on.
+function startUpdates() {
+  if (!app.isPackaged && process.env.PCM_DEV !== '1') return;   // running from source: nothing to update
+  badge = updateBadge.register({
+    api: { state: () => (updater ? updater.state() : {}), installNow: () => (updater ? updater.installNow() : false) },
+    settings, getWin: () => win, origin: ORIGIN, betaKey: updates.BETA_KEY,
+  });
+  updater = updates.start({ settings, version: app.getVersion(), userData: app.getPath('userData'), gameModeDir: path.join(platform.payload(), 'GameMode'), onState: (s) => badge.push(s) });
+  const daily = setInterval(() => logs.cleanOldLogs(path.join(app.getPath('userData'), 'logs')), 24 * 60 * 60 * 1000);
+  daily.unref();
+}
+
+app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
   settings.init(app.getPath('userData'));
   platform.init({ userData: app.getPath('userData'), appRoot: path.join(__dirname, '..'), resources: process.resourcesPath });
@@ -125,9 +159,11 @@ app.whenReady().then(() => {
   // emptying the Recycle Bin always asks first, in a native dialog the page cannot click
   cleanup.setConfirm(async ({ title, detail, ok }) => (await dialog.showMessageBox(win && !win.isDestroyed() ? win : null, { type: 'warning', title, message: title, detail, buttons: [ok, 'Cancel'], defaultId: 1, cancelId: 1, noLink: true })).response === 0);
   settings.onChange(syncTray);
+  try { await runFirstRun(); } catch (e) { console.error('first run:', e && e.message); }   // never blocks the app
   createWindow();
   syncTray();
   app.on('second-instance', showWindow);
+  startUpdates();
 });
 
 // default: closing the window quits. Tray mode: the window is gone (renderer destroyed) but the app and its tray icon stay.

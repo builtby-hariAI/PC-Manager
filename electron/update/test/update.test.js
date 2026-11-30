@@ -1,0 +1,95 @@
+// Built by Hari - MIT License
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { EventEmitter } = require('node:events');
+const updates = require('..');
+const gameMode = require('../game-mode');
+const logs = require('../logs');
+
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'pcm-upd-'));
+function fakeAu() {
+  const au = new EventEmitter(); au.checks = 0; au.checkForUpdates = async () => { au.checks++; }; au.quitAndInstall = () => {}; return au;
+}
+function fakeSettings(initial = {}) {
+  const ui = { ...initial }; const ls = [];
+  return { load: () => ({ ui }), onChange: (f) => ls.push(f), set: (k, v) => { ui[k] = v; ls.forEach((f) => f()); } };
+}
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+test('config: owner/repo and the daily interval', () => {
+  assert.equal(updates.OWNER, 'builtby-hariAI'); assert.equal(updates.REPO, 'PC-Manager'); assert.equal(updates.DAILY_MS, 86400000);
+});
+
+test('devFeedUrl: only PCM_DEV=1 + http + 127.0.0.1/localhost', () => {
+  const u = updates.devFeedUrl;
+  assert.equal(u({ PCM_DEV: '1', PCM_DEV_UPDATE_URL: 'http://127.0.0.1:8123' }), 'http://127.0.0.1:8123/');
+  assert.equal(u({ PCM_DEV: '1', PCM_DEV_UPDATE_URL: 'http://localhost:9/x/' }), 'http://localhost:9/x/');
+  assert.equal(u({ PCM_DEV_UPDATE_URL: 'http://127.0.0.1:8123' }), null, 'needs PCM_DEV=1');
+  assert.equal(u({ PCM_DEV: '1', PCM_DEV_UPDATE_URL: 'https://127.0.0.1' }), null, 'https refused');
+  assert.equal(u({ PCM_DEV: '1', PCM_DEV_UPDATE_URL: 'http://example.com/' }), null, 'other hosts refused');
+  assert.equal(u({ PCM_DEV: '1', PCM_DEV_UPDATE_URL: 'http://127.0.0.1.evil.com/' }), null);
+  assert.equal(u({ PCM_DEV: '1', PCM_DEV_UPDATE_URL: 'garbage' }), null);
+});
+
+test('start: checks on launch, daily interval, quiet defaults, stable channel', () => {
+  const au = fakeAu(); const dir = tmp(); let opt;
+  const real = require('../../../vendor/hari-app-kit/updater/src').createUpdater;
+  const c = updates.start({ settings: fakeSettings(), userData: dir, gameModeDir: dir, autoUpdater: au, env: {}, createUpdater: (o) => { opt = o; return real(o); } });
+  assert.equal(opt.owner, 'builtby-hariAI'); assert.equal(opt.repo, 'PC-Manager'); assert.equal(opt.intervalMs, 86400000);
+  assert.equal(au.checks, 1); assert.equal(au.channel, 'latest'); assert.equal(au.autoDownload, true); assert.equal(au.autoInstallOnAppQuit, true);
+  c.stop();
+});
+
+test('Game Mode on: no check, no install-on-quit; off: the deferred check runs', async () => {
+  const au = fakeAu(); const dir = tmp();
+  fs.writeFileSync(gameMode.flagPath(dir), '2026-11-30T10:00:00');
+  const c = updates.start({ settings: fakeSettings(), userData: dir, gameModeDir: dir, autoUpdater: au, env: {}, pollMs: 15 });
+  assert.equal(au.checks, 0, 'no check while Game Mode is on');
+  assert.equal(au.autoInstallOnAppQuit, false, 'no install while Game Mode is on');
+  assert.equal(c.state().paused, true);
+  fs.unlinkSync(gameMode.flagPath(dir));
+  await sleep(120);
+  assert.equal(c.state().paused, false);
+  assert.equal(au.checks, 1, 'deferred check ran after Game Mode ended');
+  assert.equal(au.autoInstallOnAppQuit, true);
+  // and back on while running
+  fs.writeFileSync(gameMode.flagPath(dir), 'x'); await sleep(120);
+  assert.equal(au.autoInstallOnAppQuit, false);
+  c.stop();
+});
+
+test('Beta opt-in setting switches the channel', async () => {
+  const au = fakeAu(); const dir = tmp(); const s = fakeSettings();
+  const c = updates.start({ settings: s, userData: dir, gameModeDir: dir, autoUpdater: au, env: {} });
+  assert.equal(au.channel, 'latest');
+  s.set(updates.BETA_KEY, true);
+  assert.equal(au.channel, 'beta'); assert.equal(au.allowPrerelease, true); assert.equal(c.state().channel, 'beta');
+  s.set(updates.BETA_KEY, false);
+  assert.equal(au.channel, 'latest');
+  c.stop();
+  const au2 = fakeAu();
+  updates.start({ settings: fakeSettings({ [updates.BETA_KEY]: true }), userData: dir, gameModeDir: dir, autoUpdater: au2, env: {} }).stop();
+  assert.equal(au2.channel, 'beta', 'saved opt-in applies at launch');
+});
+
+test('update-ready reaches the badge state; PCM_NO_UPDATE_CHECK makes no check', () => {
+  const au = fakeAu(); const dir = tmp(); const seen = [];
+  const c = updates.start({ settings: fakeSettings(), userData: dir, gameModeDir: dir, autoUpdater: au, env: { PCM_NO_UPDATE_CHECK: '1' }, onState: (s) => seen.push(s) });
+  assert.equal(au.checks, 0);
+  au.emit('update-downloaded', { version: '0.2.1' });
+  assert.equal(c.state().ready, '0.2.1'); assert.equal(seen.at(-1).ready, '0.2.1');
+  c.stop();
+});
+
+test('logs: files older than 30 days are removed, newer logs and other files stay', () => {
+  const dir = tmp(); const now = Date.now(); const day = 86400000;
+  const mk = (n, ageDays) => { const f = path.join(dir, n); fs.writeFileSync(f, 'x'); const t = new Date(now - ageDays * day); fs.utimesSync(f, t, t); };
+  mk('updater.log', 1); mk('updater.log.1', 31); mk('old.log', 45); mk('keep.json', 99); mk('edge.log', 29);
+  assert.equal(logs.cleanOldLogs(dir, { now }), 2);
+  assert.deepEqual(fs.readdirSync(dir).sort(), ['edge.log', 'keep.json', 'updater.log']);
+  assert.equal(logs.cleanOldLogs(path.join(dir, 'nope')), 0);
+});

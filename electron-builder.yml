@@ -1,5 +1,7 @@
 # Built by Hari - MIT License
-# Windows only (the Mac app is native Swift). TODO: switch to hari-app-kit's shared updater/release pipeline once it is merged (this config does not depend on it).
+# Windows only (the Mac app is native Swift). Updates: vendored hari-app-kit updater (vendor/hari-app-kit/updater) over electron-updater, GitHub Releases.
+# PINNED: electron-builder 25.1.8 and electron-updater 6.8.11 (package.json, exact). Newer electron-builder majors expect signed update manifests;
+# follow-up task: create a free Ed25519 update-signing key, then upgrade electron-builder together with the updater.
 appId: com.builtbyhari.pcmanager
 productName: PC Manager
 copyright: Built by Hari - MIT License
@@ -7,7 +9,9 @@ directories:
   output: dist
 files:
   - electron/**/*
-  - "!electron/test/**"
+  - "!**/test/**"
+  - vendor/**/*
+  - migrate/**/*
   - package.json
 extraResources:
   - from: installer/payload
