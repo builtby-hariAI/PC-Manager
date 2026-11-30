@@ -25,6 +25,7 @@ const ownTelemetryDir = () => path.join(ctx.userData, 'telemetry');
 function telemetryDirs() {
   return [
     process.env.PCM_TELEMETRY_DIR,
+    path.join(process.env.ProgramData || 'C:/ProgramData', 'PCManager', 'telemetry'),   // the installed elevated collector writes here (admin-owned)
     path.join(os.homedir(), 'Developer', 'Start Here', 'app', 'telemetry'),
     ownTelemetryDir(),
   ].filter(Boolean);

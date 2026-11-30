@@ -14,8 +14,7 @@
 [CmdletBinding(SupportsShouldProcess = $true)]
 param(
     [switch]$RemoveData,
-    [string]$InstallPath,
-    [switch]$ElevatedPart     # internal
+    [string]$InstallPath
 )
 $ErrorActionPreference = 'Continue'
 $DryRun = [bool]$WhatIfPreference
@@ -54,20 +53,29 @@ if (-not $InstallPath) {
 }
 $AppDir  = Join-Path $InstallPath 'app'
 
-if ($ElevatedPart) {
-    foreach ($t in @(Get-OwnedTasks $AppDir)) {
-        Stop-ScheduledTask -TaskName $t.TaskName -ErrorAction SilentlyContinue
-        Unregister-ScheduledTask -TaskName $t.TaskName -Confirm:$false -ErrorAction SilentlyContinue
-        Write-Host "removed task $($t.TaskName)"
-    }
-    Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match '(PCManager|HarisGift)\\telemetry\\collector\.ps1' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
-    Start-Sleep -Seconds 1
-    foreach ($root in $ProgramFilesRoot, $LegacyProgramFiles) {
-        $code = Join-Path $root 'telemetry'
-        if (Test-Path -LiteralPath $code) { Remove-Item -LiteralPath $code -Recurse -Force; Write-Host "removed $code" }
-        if ((Test-Path -LiteralPath $root) -and -not (Get-ChildItem -LiteralPath $root -Force)) { Remove-Item -LiteralPath $root -Force; Write-Host "removed $root" }
-    }
-    exit 0
+# ELEVATED PART: an in-memory script (-EncodedCommand), see Get-ElevatedRemoveScript. Nothing on disk is trusted: no -File of this script, no
+# install path or task name taken from user-writable data without being checked against a fixed allow-list inside the elevated script.
+function Get-ElevatedRemoveScript([string[]]$Tasks) {
+    $q = { param($v) "'" + ([string]$v).Replace("'", "''") + "'" }
+    $list = ($Tasks | ForEach-Object { & $q $_ }) -join ','
+    @"
+`$ErrorActionPreference = 'Continue'
+`$ok = '^(PCManager-[A-Za-z0-9._-]{1,60}|HarisGift-(Sensors|Helper|Integrity|Memory|Phone))`$'
+foreach (`$t in @($list)) {
+    if (`$t -notmatch `$ok) { Write-Host "REFUSED task `$t"; continue }
+    Stop-ScheduledTask -TaskName `$t -ErrorAction SilentlyContinue
+    Unregister-ScheduledTask -TaskName `$t -Confirm:`$false -ErrorAction SilentlyContinue
+    Write-Host "removed task `$t"
+}
+Get-CimInstance Win32_Process | Where-Object { `$_.CommandLine -match '(PCManager|HarisGift)\\telemetry\\collector\.ps1' } | ForEach-Object { Stop-Process -Id `$_.ProcessId -Force -ErrorAction SilentlyContinue }
+Start-Sleep -Seconds 1
+foreach (`$root in 'C:\Program Files\PCManager', 'C:\Program Files\HarisGift') {
+    `$code = Join-Path `$root 'telemetry'
+    if (Test-Path -LiteralPath `$code) { Remove-Item -LiteralPath `$code -Recurse -Force; Write-Host "removed `$code" }
+    if ((Test-Path -LiteralPath `$root) -and -not (Get-ChildItem -LiteralPath `$root -Force)) { Remove-Item -LiteralPath `$root -Force; Write-Host "removed `$root" }
+}
+exit 0
+"@
 }
 
 $GameDir = Join-Path $DevDir 'Game Mode'
@@ -93,8 +101,9 @@ if ($DryRun) {
     Plan "one elevated PowerShell (UAC): remove tasks [$($tasks -join ', ')] and $ProgramFilesRoot\telemetry (plus the legacy $LegacyProgramFiles\telemetry if present)"
 } elseif ($tasks.Count -or $codeThere) {
     try {
+        $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes((Get-ElevatedRemoveScript $tasks)))
         $pr = Start-Process -FilePath "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -Verb RunAs -Wait -PassThru -WindowStyle Hidden `
-              -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$($MyInvocation.MyCommand.Path)`"", '-ElevatedPart', '-InstallPath', "`"$InstallPath`""
+              -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', $enc
         Say "   tasks and Program Files code removed (exit $($pr.ExitCode))"
     } catch { Say "   UAC cancelled: tasks and $ProgramFilesRoot were NOT removed. Run this again." 'Red' }
 } else { Say '   no tasks or Program Files code found' }

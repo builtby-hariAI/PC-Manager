@@ -40,7 +40,7 @@ test('PowerShell 7 for the highest-privilege task: absolute Program Files path o
 });
 
 test('ElevatedInstall.ps1 validates every parameter and refuses links', () => {
-  for (const must of ["Fail 'stage folder", "Fail 'app name'", "Fail 'user name'", 'outside the user profile', 'is a link', 'ReparsePoint', 'exit $rc']) assert.ok(elevated.includes(must), 'missing: ' + must);
+  for (const must of ["Fail 'stage folder", "Fail 'app name'", "Fail 'user name'", 'outside the user profile', 'goes through a link', 'ReparsePoint', 'exit $rc']) assert.ok(elevated.includes(must), 'missing: ' + must);
 });
 
 test('both installer scripts parse', () => {
@@ -85,4 +85,38 @@ test('bootstrap: a changed source file is REFUSED (hash mismatch) and nothing ru
   assert.equal(r.rc, 4);
   assert.match(r.logText, /REFUSED: hash mismatch: collector\.ps1/);
   assert.equal(r.staged, null, 'the staged script must not have run');
+});
+
+test('ElevatedInstall: a link in ANY path component (not just the leaf) is refused (junction test, real PowerShell)', () => {
+  const fn = /function Test-LinkInChain[\s\S]*?\n}\n/.exec(elevated)[0];
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'chain-'));
+  const real = path.join(root, 'real'); fs.mkdirSync(real);
+  const link = path.join(root, 'link');
+  assert.equal(spawnSync('cmd.exe', ['/c', 'mklink', '/J', link, real], { encoding: 'utf8' }).status, 0);
+  const run = (p) => spawnSync(PS, ['-NoProfile', '-Command', fn + "; $r = Test-LinkInChain '" + p.replace(/'/g, "''") + "'; if ($r) { 'LINK:' + $r } else { 'CLEAN' }"], { encoding: 'utf8' }).stdout.trim();
+  assert.match(run(path.join(link, 'a', 'b', 'file.log')), /^LINK:/, 'junction as an ancestor of a not-yet-existing path');
+  assert.match(run(link), /^LINK:/, 'junction as the leaf');
+  assert.equal(run(path.join(real, 'x', 'y')), 'CLEAN');
+});
+
+test('sensors collector data folder is admin-owned (ProgramData), and the app reads it', () => {
+  assert.ok(elevated.includes("DataDir must be under ProgramData"));
+  assert.ok(elevated.includes('icacls.exe $p.DataDir /inheritance:r'));
+  assert.ok(installer.includes("DataDir = (Join-Path $env:ProgramData 'PCManager"));
+  assert.ok(!installer.includes("DataDir = (Join-Path $AppDir"));
+  const paths = fs.readFileSync(path.join(__dirname, '..', '..', 'electron', 'platform', 'win', 'paths.js'), 'utf8');
+  assert.ok(paths.includes("'ProgramData'") || paths.includes('ProgramData'));
+  assert.ok(paths.includes("'PCManager', 'telemetry'"));
+});
+
+test('Uninstall-PCManager: the elevated part is an in-memory script with a fixed allow-list, no -File of a user-writable script', () => {
+  const u = fs.readFileSync(path.join(__dirname, '..', 'Uninstall-PCManager.ps1'), 'utf8').replace(/\r\n/g, '\n');
+  assert.ok(!u.includes('ElevatedPart'), 'the old -ElevatedPart re-run is gone');
+  const i = u.indexOf('$enc = ');
+  const launch = u.slice(i, i + 500);
+  assert.ok(launch.includes('-EncodedCommand'));
+  assert.ok(!/-File\b(?!Path)/.test(launch));
+  assert.ok(u.includes('HarisGift-(Sensors|Helper|Integrity|Memory|Phone)'));
+  assert.ok(u.includes('REFUSED task'));
+  assert.equal(parses(path.join(__dirname, '..', 'Uninstall-PCManager.ps1')), '0');
 });

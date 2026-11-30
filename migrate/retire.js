@@ -38,12 +38,15 @@ function buildElevatedScript(cmds, logPath) {
     "$ErrorActionPreference = 'Continue'",
     `$log = ${psq(logPath)}`,
     "function Log($m) { Add-Content -LiteralPath $log -Value ('{0} {1}' -f (Get-Date -Format 's'), $m) -Encoding UTF8 }",
+    // an admin write into a user-controlled folder must not be redirected by a junction/symlink planted in ANY component of the path
+    "function Assert-NoLink([string]$p) { $x = [IO.Path]::GetFullPath($p); while ($x) { if ((Test-Path -LiteralPath $x) -and ((Get-Item -LiteralPath $x -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw ('refusing to write through a link: ' + $x) }; $up = Split-Path -Parent $x; if (-not $up -or $up -eq $x) { break }; $x = $up } }",
+    'Assert-NoLink (Split-Path -Parent $log)',
     'New-Item -ItemType Directory -Force -Path (Split-Path -Parent $log) | Out-Null',
   ];
   for (const c of cmds) {
-    if (c.type === 'task-export') L.push(`New-Item -ItemType Directory -Force -Path ${psq(path.dirname(c.dest))} | Out-Null`, `schtasks.exe /Query /TN ${psq(c.task)} /XML | Out-File -LiteralPath ${psq(c.dest)} -Encoding UTF8`, `Log ${psq(c.text)}`);
+    if (c.type === 'task-export') L.push(`Assert-NoLink ${psq(path.dirname(c.dest))}`, `New-Item -ItemType Directory -Force -Path ${psq(path.dirname(c.dest))} | Out-Null`, `schtasks.exe /Query /TN ${psq(c.task)} /XML | Out-File -LiteralPath ${psq(c.dest)} -Encoding UTF8`, `Log ${psq(c.text)}`);
     else if (c.type === 'task-delete') L.push(`schtasks.exe /Delete /TN ${psq(c.task)} /F | Out-Null`, `Log ${psq(c.text)}`);
-    else if (c.type === 'copy') L.push(`New-Item -ItemType Directory -Force -Path ${psq(c.dest)} | Out-Null`, `Copy-Item -LiteralPath ${psq(c.src)} -Destination ${psq(c.dest)} -Recurse -Force`, `Log ${psq(c.text)}`);
+    else if (c.type === 'copy') L.push(`Assert-NoLink ${psq(c.dest)}`, `New-Item -ItemType Directory -Force -Path ${psq(c.dest)} | Out-Null`, `Copy-Item -LiteralPath ${psq(c.src)} -Destination ${psq(c.dest)} -Recurse -Force`, `Log ${psq(c.text)}`);
     else if (c.type === 'remove') L.push(`Remove-Item -LiteralPath ${psq(c.path)} -Recurse -Force`, `Log ${psq(c.text)}`);
   }
   L.push("Log 'elevated batch done'");
@@ -72,13 +75,16 @@ async function executeCommand(c, { schtasks }) {
 }
 
 /** Default one-prompt elevation (Windows): writes the script, runs it via Start-Process -Verb RunAs, waits. Not used in tests. */
-/** The command line for the one elevated run. The script path gets real double quotes: Start-Process joins ArgumentList items with spaces, so a path with a space breaks otherwise. */
-function elevateCommand(scriptPath) {
-  return `Start-Process powershell.exe -Verb RunAs -Wait -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File',${psq('"' + scriptPath + '"')}`;
+/** The command line for the one elevated run: the generated script is passed IN MEMORY (-EncodedCommand). There is no .ps1 on disk that a same-user
+ *  process could swap while the UAC prompt is open (the old version wrote retire-elevated.ps1 into the user-writable backup folder and ran it with -File). */
+function elevateCommand(script) {
+  const enc = Buffer.from(String(script), 'utf16le').toString('base64');
+  if (enc.length > 30000) throw new Error('The admin step is too large to pass safely.');
+  return `Start-Process powershell.exe -Verb RunAs -Wait -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-EncodedCommand','${enc}'`;
 }
-function defaultElevate({ scriptPath }) {
+function defaultElevate({ script }) {
   const { spawnSync } = require('node:child_process');
-  const r = spawnSync('powershell.exe', ['-NoProfile', '-Command', elevateCommand(scriptPath)], { encoding: 'utf8' });
+  const r = spawnSync('powershell.exe', ['-NoProfile', '-Command', elevateCommand(script)], { encoding: 'utf8' });
   return { code: r.status };
 }
 

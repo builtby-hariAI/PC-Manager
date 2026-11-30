@@ -23,18 +23,33 @@ if ($AppName -notmatch "^[A-Za-z0-9 '-]{1,40}$") { Fail 'app name' }
 if ($User -notmatch '^[A-Za-z0-9._ \\@-]{1,100}$') { Fail 'user name' }
 try { [void](New-Object System.Security.Principal.NTAccount($User)).Translate([System.Security.Principal.SecurityIdentifier]) } catch { Fail "unknown user $User" }
 $prof = [IO.Path]::GetFullPath([Environment]::GetFolderPath('UserProfile')).TrimEnd('\')
-foreach ($pair in @(@('DataDir', $DataDir), @('BackupDir', $BackupDir), @('LogPath', $LogPath))) {
+foreach ($pair in @(@('BackupDir', $BackupDir), @('LogPath', $LogPath))) {
     if (-not ([IO.Path]::GetFullPath($pair[1])).StartsWith($prof + '\', [StringComparison]::OrdinalIgnoreCase)) { Fail "$($pair[0]) is outside the user profile" }
 }
+# The sensor collector runs ELEVATED and writes live.json/history here, so its data folder must not be user-writable: it is created by this script under
+# ProgramData\PCManager (Administrators/SYSTEM full, Users read only). The app reads it; nothing the user controls is written through.
+$pd = [IO.Path]::GetFullPath($env:ProgramData).TrimEnd('\')
+if (-not ([IO.Path]::GetFullPath($DataDir)).StartsWith($pd + '\PCManager\', [StringComparison]::OrdinalIgnoreCase)) { Fail 'DataDir must be under ProgramData\PCManager' }
 if ($Pwsh) {   # an ABSOLUTE binary in an admin-only folder (Program Files) - never a PATH lookup, never a user-writable copy
     $full = [IO.Path]::GetFullPath($Pwsh)
     if (-not $full.StartsWith($pf + '\', [StringComparison]::OrdinalIgnoreCase) -or -not (Test-Path -LiteralPath $full -PathType Leaf) -or ((Split-Path $full -Leaf) -ne 'pwsh.exe')) { Fail 'pwsh.exe must be an existing file under Program Files' }
     $Pwsh = $full
 }
 
-# an admin write into a user-controlled folder must not be redirected by a junction/symlink the user planted
+# An admin write into a user-controlled folder must not be redirected by a junction/symlink planted in ANY component of the path (not only the leaf).
+function Test-LinkInChain([string]$Path) {
+    $x = [IO.Path]::GetFullPath($Path)
+    while ($x) {
+        if ((Test-Path -LiteralPath $x) -and ((Get-Item -LiteralPath $x -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) { return $x }
+        $up = Split-Path -Parent $x
+        if (-not $up -or $up -eq $x) { break }
+        $x = $up
+    }
+    return $null
+}
 foreach ($pair in @(@('DataDir', $DataDir), @('BackupDir', $BackupDir), @('LogPath', $LogPath), @('LogDir', (Split-Path $LogPath)))) {
-    if ((Test-Path -LiteralPath $pair[1]) -and ((Get-Item -LiteralPath $pair[1] -Force).Attributes -band [IO.FileAttributes]::ReparsePoint)) { Fail "$($pair[0]) is a link" }
+    $hit = Test-LinkInChain $pair[1]
+    if ($hit) { Fail "$($pair[0]) goes through a link: $hit" }
 }
 $p = [pscustomobject]@{ User = $User; AppName = $AppName; DataDir = $DataDir; BackupDir = $BackupDir; LogPath = $LogPath; Pwsh = $Pwsh; TelemetrySrc = (Join-Path $Stage 'telemetry') }
 $log = $p.LogPath
@@ -92,6 +107,7 @@ try {
         Register-ScheduledTask -TaskName 'PCManager-Sensors' -Description "$($p.AppName) hardware telemetry collector (read-only sensors), on demand: started by the app while it is open. Code: $code. Data: $($p.DataDir)" -Action $action -Principal $principal -Settings $settings -Force | Out-Null
         L 'task PCManager-Sensors registered (on demand, no logon trigger; not started)'
         New-Item -ItemType Directory -Force -Path $p.DataDir | Out-Null
+        icacls.exe $p.DataDir /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' /C /Q | Out-Null   # admin-owned: the elevated collector writes here
         try { & $p.Pwsh -NoProfile -ExecutionPolicy Bypass -File (Join-Path $code 'collector.ps1') -Probe -DataDir $p.DataDir | Out-Null; L 'sensor probe done (probe.txt)' } catch { L "probe failed: $($_.Exception.Message)" }
     } else {
         L 'PowerShell 7 not found: PCManager-Sensors NOT registered (install PowerShell 7 and run the installer again)'

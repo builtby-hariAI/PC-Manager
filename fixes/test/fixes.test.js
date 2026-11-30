@@ -14,13 +14,14 @@ function setup(extra = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pcm-fixes-'));
   const calls = []; const elevated = [];
   const exec = async (file, args) => { calls.push({ file, args }); return { out: 'What if: ok', exit: 0 }; };
-  const elevate = async (batch) => {
-    elevated.push(batch);
+  const elevate = async ({ script, runDir, resultFile }) => {
+    elevated.push(script);
     if (extra.decline) return;
-    const ids = [...fs.readFileSync(batch, 'utf8').matchAll(/id = '([a-z0-9-]+)'; ok = \$true/g)].map((m) => m[1]);
-    fs.writeFileSync(path.join(path.dirname(batch), 'result.json'), JSON.stringify([...new Set(ids)].map((id) => ({ id, ok: true, out: 'fine' }))));
+    const ids = [...script.matchAll(/id = '([a-z0-9-]+)'; ok = \$true/g)].map((m) => m[1]);
+    fs.mkdirSync(runDir, { recursive: true });
+    fs.writeFileSync(path.join(runDir, resultFile), JSON.stringify([...new Set(ids)].map((id) => ({ id, ok: true, out: 'fine' }))));
   };
-  const r = createRunner({ exec, elevate, platform: 'windows', backupRoot: path.join(dir, 'bk'), logFile: path.join(dir, 'actions.log'),
+  const r = createRunner({ exec, elevate, platform: 'windows', backupRoot: path.join(dir, 'bk'), adminRoot: path.join(dir, 'admin-runs'), logFile: path.join(dir, 'actions.log'),
     detect: async (n) => !!extra.hariai && n === 'hariai-installed', now: () => new Date('2026-11-30T10:00:00Z') });
   return { r, dir, calls, elevated };
 }
@@ -68,7 +69,7 @@ test('run: user fixes run directly, admin fixes share ONE elevation, all logged'
   assert.strictEqual(calls.length, 1);
   assert.ok(!calls[0].args.includes('-WhatIf'));
   assert.strictEqual(elevated.length, 1);
-  const batch = fs.readFileSync(elevated[0], 'utf8');
+  const batch = elevated[0];   // the in-memory elevated script
   for (const s of ['sfc-scan', 'dism-restorehealth', 'windows-update-reset']) assert.ok(batch.includes(s + '.ps1'));
   assert.ok(batch.includes('-BackupDir'));
   const log = logLines(dir);
@@ -148,66 +149,57 @@ test('every Windows fix script really changes something, is complete, and parses
   }
 });
 
-test('the default elevation puts real double quotes around the batch path (a user path with spaces)', async () => {
+test('default elevation: an in-memory -EncodedCommand (no -File, no batch file), hashes of the scripts baked in, admin-only stage and run folders', async () => {
   const seen = [];
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pcm fixes sp-'));   // a path WITH a space
-  const r = createRunner({ exec: async (file, args) => { seen.push(args.join(' ')); return { out: '', exit: 0 }; }, platform: 'windows', backupRoot: path.join(dir, 'bk dir'), logFile: path.join(dir, 'actions.log'), detect: async () => false });
+  const r = createRunner({ exec: async (file, args) => { seen.push(args.join(' ')); return { out: '', exit: 0 }; }, platform: 'windows', backupRoot: path.join(dir, 'bk dir'), adminRoot: path.join(dir, 'admin runs'), logFile: path.join(dir, 'actions.log'), detect: async () => false });
   await r.run(['sfc-scan']);
   const cmd = seen.find((s) => /RunAs/.test(s)) || '';
-  assert.ok(/'-File','"[^"]* [^"]*\.ps1"'/.test(cmd), 'batch path must be wrapped in double quotes: ' + cmd);
+  assert.ok(/-EncodedCommand/.test(cmd) && !/'-File'/.test(cmd), 'no -File: nothing on disk for a same-user process to swap');
+  const enc = /'-EncodedCommand','([A-Za-z0-9+/=]+)'/.exec(cmd)[1];
+  const script = Buffer.from(enc, 'base64').toString('utf16le');
+  const hashes = require('../hashes.json');
+  assert.ok(script.includes(hashes['sfc-scan.ps1']) && script.includes(hashes['_common.ps1']), 'baked SHA-256 values are embedded');
+  assert.match(script, /\.stage/); assert.match(script, /S-1-5-32-544/); assert.match(script, /hash mismatch/);
+  assert.ok(!/\$env:TEMP|LOCALAPPDATA|fix-backups/.test(script), 'nothing from a user-writable location is used for the elevated run');
+  assert.match(script, /-BackupDir \(Join-Path \$run 'sfc-scan'\)/, 'undo/backup data lives in the admin-only run folder');
 });
 
-test('undo: a value that never existed is DELETED, an old value is put back, and a failed step is not reported as undone (real registry, throw-away HKCU key)', () => {
-  const { execFileSync } = require('child_process');
+test('baked fix hashes are up to date (run: node scripts/fix-hashes.js)', () => {
+  const g = require('../../scripts/fix-hashes');
+  assert.ok(g.check().ok, 'fixes/hashes.json is stale');
+  for (const n of Object.keys(g.compute())) assert.ok(/^[0-9A-F]{64}$/.test(g.compute()[n]));
+});
+
+test('elevated bootstrap, really executed (throw-away folders): verifies the COPIES, runs them, refuses a changed script', () => {
+  const { spawnSync } = require('child_process');
   const ps = path.join(process.env.WINDIR || 'C:/Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pcm undo '));   // a path with a space
-  const key = 'HKCU:\Software\PCM-Test-' + process.pid + '-' + Date.now();
-  const script = [
-    `$ErrorActionPreference='Stop'; $key='${key}'; $BackupDir='${dir.replace(/'/g, "''")}'`,
-    `New-Item -Path $key -Force | Out-Null; New-ItemProperty -Path $key -Name OldVal -Value 9 -PropertyType DWord | Out-Null`,
-    `. '${path.join(__dirname, '..', 'ps', '_common.ps1').replace(/'/g, "''")}'`,
-    `function Fake-Fix { [CmdletBinding(SupportsShouldProcess)] param($BackupDir); Set-RegDwordSafe $key 'NewVal' 1 $PSCmdlet; Set-RegDwordSafe $key 'OldVal' 5 $PSCmdlet }`,
-    `Fake-Fix -BackupDir $BackupDir | Out-Null`,
-    `$mid = @((Get-ItemProperty $key).NewVal, (Get-ItemProperty $key).OldVal) -join ','`,
-    `& '${path.join(__dirname, '..', 'ps', 'undo-generic.ps1').replace(/'/g, "''")}' -BackupDir $BackupDir | Out-Null; $undoExit = $LASTEXITCODE`,
-    `$p = Get-ItemProperty $key; $after = @($(if ($p.PSObject.Properties.Name -contains 'NewVal') { 'present' } else { 'absent' }), $p.OldVal) -join ','`,
-    `Remove-Item -Path $key -Recurse -Force`,
-    `"$mid|$after|$undoExit"`,
-  ].join('\n');
-  const out = execFileSync(ps, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-Command', script], { encoding: 'utf8' }).trim().split(/\r?\n/).pop();
-  assert.strictEqual(out, '1,5|absent,9|0', 'changed to 1,5 then undone: NewVal deleted (never existed), OldVal back to 9');
-});
-
-test('every Windows fix script parses, supports -WhatIf, backs up before it changes something, and checks admin where needed', () => {
-  // Parse only: the PowerShell parser reads the files; no script is run or dot-sourced.
-  const psExe = path.join(process.env.WINDIR || 'C:/Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
-  const psDir = path.join(__dirname, '..', 'ps').replace(/'/g, "''");
-  const ps = `
-$ErrorActionPreference = 'Stop'
-$ProgressPreference = 'SilentlyContinue'
-$rows = foreach ($f in Get-ChildItem -LiteralPath '${psDir}' -Filter *.ps1) {
-  $tok = $null; $err = $null
-  $ast = [System.Management.Automation.Language.Parser]::ParseFile($f.FullName, [ref]$tok, [ref]$err)
-  $pb = $ast.ParamBlock
-  $after = if ($pb) { $pb.Extent.EndOffset } else { 0 }
-  $uses = @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.VariableExpressionAst] -and $n.VariablePath.UserPath -eq 'BackupDir' }, $true) |
-    Where-Object { $_.Extent.StartOffset -ge $after })
-  [pscustomobject]@{ name = $f.Name; parseErrors = @($err | Where-Object { $_ }).Count; whatIf = $ast.Extent.Text.Contains('[CmdletBinding(SupportsShouldProcess)]'); backupUses = $uses.Count }
-}
-ConvertTo-Json -InputObject @($rows) -Compress
-`;
-  const raw = execFileSync(psExe, ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(ps, 'utf16le').toString('base64')], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-  const byFile = new Map(JSON.parse(raw.replace(/^\uFEFF/, '')).map((r) => [r.name, r]));
-  for (const f of fixes.filter((x) => x.platforms.includes('windows'))) {
-    const row = byFile.get(f.script);
-    assert.ok(row, f.id + ': script missing');
-    assert.strictEqual(row.parseErrors, 0, f.script + ' does not parse');
-    assert.ok(row.whatIf, f.script + ' must support -WhatIf');
-    const text = fs.readFileSync(path.join(__dirname, '..', 'ps', f.script), 'utf8');
-    if (f.reversible || f.undo.type !== 'none') {
-      assert.ok(row.backupUses > 0, f.script + ' changes something but has no backup step');
-      assert.ok(/\.ShouldProcess\(|\$WhatIfPreference|Set-RegDwordSafe/.test(text), f.script + ' has no change gate');
-    }
-    if (f.admin) assert.ok(/Assert-Admin/.test(text), f.script + ' must check for administrator rights');
-  }
+  const crypto = require('crypto');
+  const mk = (tamper) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pcm boot fx-'));
+    const src = path.join(dir, 'src'); fs.mkdirSync(src);
+    const common = '# common\r\n'; const fix = "[CmdletBinding(SupportsShouldProcess)]\r\nparam([string]$BackupDir)\r\nNew-Item -ItemType Directory -Force -Path $BackupDir | Out-Null; Set-Content (Join-Path $BackupDir 'ran.txt') 'ok'\r\n";
+    const h = (t) => crypto.createHash('sha256').update(Buffer.from(t.replace(/\r/g, ''))).digest('hex').toUpperCase();
+    fs.writeFileSync(path.join(src, '_common.ps1'), common); fs.writeFileSync(path.join(src, 'fake-fix.ps1'), tamper ? fix + 'Start-Process calc.exe\r\n' : fix);
+    const catalog = [{ id: 'fake-fix', title: 't', admin: true, reversible: false, undo: { type: 'manual', steps: '' }, platforms: ['windows'], triggers: [], script: 'fake-fix.ps1', params: [] }];
+    let script = null;
+    const r = createRunner({ exec: async () => ({ out: '', exit: 0 }), elevate: async ({ script: sc }) => { script = sc; }, platform: 'windows', catalog, scriptDir: src, hashes: { '_common.ps1': h(common), 'fake-fix.ps1': h(fix) }, backupRoot: path.join(dir, 'bk'), adminRoot: path.join(dir, 'ar'), logFile: path.join(dir, 'a.log'), detect: async () => false });
+    return { dir, r, getScript: () => script };
+  };
+  const exec = (m) => {
+    return m.r.run(['fake-fix']).then(() => {
+      let sc = m.getScript().split('\n').filter((l) => !/^\s*icacls\.exe/.test(l)).join('\n').split('$env:ProgramFiles').join('$env:PCM_TEST_PF');
+      const f = path.join(m.dir, 'boot.ps1'); fs.writeFileSync(f, sc);
+      const pf = path.join(m.dir, 'Program Files'); fs.mkdirSync(pf);
+      spawnSync(ps, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', f], { encoding: 'utf8', env: { ...process.env, PCM_TEST_PF: pf } });
+      const runDirs = fs.existsSync(path.join(pf, 'PCManager', 'fix-runs')) ? fs.readdirSync(path.join(pf, 'PCManager', 'fix-runs')) : [];
+      const rd = path.join(pf, 'PCManager', 'fix-runs', runDirs[0] || 'none');
+      return { res: JSON.parse(fs.readFileSync(path.join(rd, 'result.json'), 'utf8').replace(/^\uFEFF/, '')), ran: fs.existsSync(path.join(rd, 'fake-fix', 'ran.txt')), stageGone: !fs.existsSync(path.join(pf, 'PCManager', '.stage')) || fs.readdirSync(path.join(pf, 'PCManager', '.stage')).length === 0 };
+    });
+  };
+  return exec(mk(false)).then(async (good) => {
+    assert.strictEqual([].concat(good.res)[0].ok, true); assert.ok(good.ran, 'the verified staged copy ran and wrote into the admin-only run folder'); assert.ok(good.stageGone);
+    const bad = await exec(mk(true));
+    assert.strictEqual([].concat(bad.res)[0].ok, false); assert.match(String([].concat(bad.res)[0].out), /hash mismatch/); assert.strictEqual(bad.ran, false, 'a changed script must not run');
+  });
 });

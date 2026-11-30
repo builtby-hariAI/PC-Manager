@@ -10,6 +10,7 @@ const path = require('path');
 const { execFile } = require('child_process');
 
 const CATALOG = require('./catalog.json');
+const HASHES = require('./hashes.json');   // SHA-256 of every fix script, baked into the app (node scripts/fix-hashes.js); the elevated side verifies against these
 const OUT_MAX = 4000;
 const ID_RE = /^[a-z0-9-]+$/;
 const PARAM_RE = /^[^\r\n\0"`$;|&<>]*$/; // plain values only: paths, names
@@ -28,7 +29,10 @@ function createRunner(opts = {}) {
     platform: process.platform === 'darwin' ? 'mac' : 'windows',
     psPath: path.join(win, 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
     scriptDir: path.join(__dirname, 'ps'),
-    backupRoot: path.join(process.env.LOCALAPPDATA || __dirname, 'PC-Manager', 'fix-backups'),
+    backupRoot: path.join(process.env.LOCALAPPDATA || __dirname, 'PC-Manager', 'fix-backups'),   // user-level fixes only
+    // Admin fixes keep their backups/undo data and results HERE: created by the elevated side, writable by Administrators/SYSTEM only (Users: read).
+    adminRoot: path.join(process.env.ProgramFiles || 'C:/Program Files', 'PCManager', 'fix-runs'),
+    hashes: HASHES,
     logFile: path.join(process.env.LOCALAPPDATA || __dirname, 'PC-Manager', 'actions.log'),
     exec: defaultExec,
     detect: async () => false, // detect('hariai-installed') -> boolean
@@ -41,9 +45,12 @@ function createRunner(opts = {}) {
   const clip = (t) => (t.length > OUT_MAX ? t.slice(-OUT_MAX) : t);
   const stamp = () => o.now().toISOString().replace(/[-:]/g, '').replace(/\..*/, '').replace('T', '_');
 
-  // default elevation: ONE Start-Process -Verb RunAs for the whole batch script
-  const elevate = opts.elevate || (async (batchPath) => {
-    const cmd = `Start-Process -FilePath '${o.psPath}' -Verb RunAs -Wait -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','"${batchPath.replace(/'/g, "''")}"'`;   // real double quotes: Start-Process joins ArgumentList with spaces, an unquoted path with a space breaks
+  // default elevation: ONE Start-Process -Verb RunAs, running an IN-MEMORY script (-EncodedCommand). There is no batch file, no manifest and no
+  // script path that a same-user process could swap while the UAC prompt is open.
+  const elevate = opts.elevate || (async ({ script }) => {
+    const enc = Buffer.from(script, 'utf16le').toString('base64');
+    if (enc.length > 30000) throw new Error('The admin batch is too large.');
+    const cmd = `Start-Process -FilePath '${o.psPath}' -Verb RunAs -Wait -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-EncodedCommand','${enc}'`;
     return o.exec(o.psPath, ['-NoProfile', '-Command', cmd], 1800000);
   });
 
@@ -93,27 +100,51 @@ function createRunner(opts = {}) {
     return { ok: true, dryRun: true, adminCount: steps.filter((s) => s.fix.admin).length, results };
   }
 
-  // one elevated .ps1 that runs each step, catches errors, and writes result.json
-  function batchScript(steps, runDir) {
+  // The elevated bootstrap (a string, never a file):
+  //  1. fresh admin-only stage folder + admin-only run folder under Program Files\\PCManager (Users: read the results only),
+  //  2. COPY each needed script (and _common.ps1) from the app into the stage, hash the COPIES against the baked SHA-256 table, refuse on mismatch,
+  //  3. run only the staged copies; every BackupDir / undo data is inside the admin-only run folder (derived here, never taken from a manifest),
+  //  4. write the result file, remove the stage.
+  function bootstrap(steps, runId, resultFile) {
     const q = (v) => `'${String(v).replace(/'/g, "''")}'`;
-    const lines = ['# Built by Hari - MIT License', "$ErrorActionPreference = 'Continue'", '$res = @()'];
+    const need = [...new Set(['_common.ps1', ...steps.map((s) => s.script)])];
+    const table = need.map((n) => { const h = o.hashes[n]; if (!h) throw new Error('No baked hash for ' + n + ': run node scripts/fix-hashes.js'); return `${q(n)} = ${q(h)}`; }).join('; ');
+    const L = ['# Built by Hari - MIT License', "$ErrorActionPreference = 'Stop'",
+      "$pcm = Join-Path $env:ProgramFiles 'PCManager'",
+      "$stage = Join-Path $pcm ('.stage\\' + [guid]::NewGuid().ToString('N'))",
+      `$run = Join-Path $pcm ('fix-runs\\' + ${q(runId)})`,
+      `$src = ${q(o.scriptDir)}`,
+      `$want = @{ ${table} }`,
+      "$res = @()",
+      "try {",
+      "  New-Item -ItemType Directory -Force -Path $stage, $run | Out-Null",
+      "  icacls.exe $stage /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' /C /Q | Out-Null",
+      "  icacls.exe $run /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' /C /Q | Out-Null",
+      "  foreach ($n in $want.Keys) {",
+      "    $d = Join-Path $stage $n; Copy-Item -LiteralPath (Join-Path $src $n) -Destination $d -Force",
+      "    $b = [byte[]]@([IO.File]::ReadAllBytes($d) | Where-Object { $_ -ne 13 })",
+      "    $h = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($b)).Replace('-', '')",
+      "    if ($h -ne $want[$n]) { throw ('hash mismatch: ' + $n + ' (the script was changed); nothing was run') }",
+      "  }"];
     for (const s of steps) {
-      const args = [`-BackupDir ${q(s.backupDir)}`, ...s.args.map((a) => (a.startsWith('-') ? a : q(a)))].join(' ');
-      lines.push(`try { $o = & ${q(path.join(o.scriptDir, s.script))} ${args} *>&1 | Out-String; $res += [pscustomobject]@{ id = ${q(s.id)}; ok = $true; out = $o } }`,
-        `catch { $res += [pscustomobject]@{ id = ${q(s.id)}; ok = $false; out = $_.Exception.Message } }`);
+      const args = [`-BackupDir (Join-Path $run ${q(s.id)})`, ...s.args.map((a) => (a.startsWith('-') ? a : q(a)))].join(' ');
+      L.push(`  try { $o = & (Join-Path $stage ${q(s.script)}) ${args} *>&1 | Out-String; $res += [pscustomobject]@{ id = ${q(s.id)}; ok = $true; out = $o } }`,
+        `  catch { $res += [pscustomobject]@{ id = ${q(s.id)}; ok = $false; out = $_.Exception.Message } }`);
     }
-    lines.push(`ConvertTo-Json -InputObject @($res) -Compress | Set-Content -Encoding utf8 -Path ${q(path.join(runDir, 'result.json'))}`);
-    return lines.join('\n') + '\n';
+    L.push("} catch { $res += [pscustomobject]@{ id = '*'; ok = $false; out = $_.Exception.Message } }",
+      `finally { Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue; if (Test-Path -LiteralPath $run) { ConvertTo-Json -InputObject @($res) -Compress | Set-Content -Encoding utf8 -LiteralPath (Join-Path $run ${q(resultFile)}) } }`);
+    return L.join('\n') + '\n';
   }
 
-  async function runElevated(steps, runDir, name) {
-    const batchPath = path.join(runDir, name);
-    o.fs.writeFileSync(batchPath, batchScript(steps, runDir));
-    await elevate(batchPath);
-    const rp = path.join(runDir, 'result.json');
+  async function runElevated(steps, runId, resultFile) {
+    const runDir = path.join(o.adminRoot, runId);
+    await elevate({ script: bootstrap(steps, runId, resultFile), runDir, runId, resultFile });
+    const rp = path.join(runDir, resultFile);
     let rows = null;
-    try { rows = JSON.parse(String(o.fs.readFileSync(rp, 'utf8')).replace(/^\uFEFF/, '')); o.fs.rmSync(rp, { force: true }); } catch { /* declined or crashed */ }
-    return rows ? [].concat(rows) : null;
+    try { rows = JSON.parse(String(o.fs.readFileSync(rp, 'utf8')).replace(/^\uFEFF/, '')); } catch { /* declined or crashed */ }
+    if (rows) rows = [].concat(rows);
+    if (rows && rows.some((r) => r.id === '*')) return { rows: [], batchError: String(rows.find((r) => r.id === '*').out || '') };
+    return rows ? { rows } : null;
   }
 
   async function run(ids, params) {
@@ -123,7 +154,7 @@ function createRunner(opts = {}) {
     o.fs.mkdirSync(runDir, { recursive: true });
     const results = [...skipped];
     const manifest = { runId, fixes: {} };
-    for (const s of steps) s.backupDir = path.join(runDir, s.fix.id);
+    for (const s of steps) s.backupDir = s.fix.admin ? path.join(o.adminRoot, runId, s.fix.id) : path.join(runDir, s.fix.id);   // admin fixes: admin-only folder
 
     for (const s of steps.filter((x) => !x.fix.admin)) {
       const r = await o.exec(o.psPath, psArgs(s.script, ['-BackupDir', s.backupDir, ...s.extra]), 1200000);
@@ -131,11 +162,11 @@ function createRunner(opts = {}) {
     }
     const adm = steps.filter((x) => x.fix.admin);
     if (adm.length) {
-      const rows = await runElevated(adm.map((s) => ({ id: s.fix.id, script: s.script, backupDir: s.backupDir, args: s.extra })), runDir, 'admin-batch.ps1');
+      const er = await runElevated(adm.map((s) => ({ id: s.fix.id, script: s.script, args: s.extra })), runId, 'result.json');
       for (const s of adm) {
-        const row = rows && rows.find((x) => x.id === s.fix.id);
-        if (!rows) results.push({ id: s.fix.id, status: 'cancelled', admin: true, message: 'Administrator permission was not given. Nothing was changed.' });
-        else results.push({ id: s.fix.id, status: row && row.ok ? 'done' : 'failed', admin: true, backupDir: s.backupDir, output: clip(String((row && row.out) || '')) });
+        const row = er && er.rows.find((x) => x.id === s.fix.id);
+        if (!er) results.push({ id: s.fix.id, status: 'cancelled', admin: true, message: 'Administrator permission was not given. Nothing was changed.' });
+        else results.push({ id: s.fix.id, status: row && row.ok ? 'done' : 'failed', admin: true, backupDir: s.backupDir, output: clip(String((row && row.out) || er.batchError || '')) });
       }
     }
     for (const r of results) {
@@ -158,15 +189,15 @@ function createRunner(opts = {}) {
     for (const id of want) {
       const m = manifest.fixes[id];
       if (m.undo !== 'script') { results.push({ id, status: 'manual', message: byId.get(id).undo.steps }); continue; }
-      if (m.admin) { adm.push({ id, script: 'undo-generic.ps1', backupDir: m.backupDir, args: [] }); continue; }
+      if (m.admin) { adm.push({ id, script: 'undo-generic.ps1', args: [] }); continue; }   // its data is in adminRoot/<runId>/<id>, derived by the elevated side
       const r = await o.exec(o.psPath, psArgs('undo-generic.ps1', ['-BackupDir', m.backupDir]), 120000);
       results.push({ id, status: r.exit === 0 ? 'undone' : 'failed', output: clip(r.out) });
     }
     if (adm.length) {
-      const rows = await runElevated(adm, runDir, 'admin-undo.ps1');
+      const er = await runElevated(adm, runId, 'result-undo.json');
       for (const s of adm) {
-        const row = rows && rows.find((x) => x.id === s.id);
-        results.push({ id: s.id, status: !rows ? 'cancelled' : row && row.ok ? 'undone' : 'failed', output: clip(String((row && row.out) || '')) });
+        const row = er && er.rows.find((x) => x.id === s.id);
+        results.push({ id: s.id, status: !er ? 'cancelled' : row && row.ok ? 'undone' : 'failed', output: clip(String((row && row.out) || (er && er.batchError) || '')) });
       }
     }
     for (const r of results) log({ action: 'undo', runId, id: r.id, status: r.status });

@@ -213,10 +213,32 @@ test('shared task names: logon-trigger PCManager-Helper is old, on-demand PCMana
   assert.ok(!det.shortcuts.some((s) => /PC Manager|HariAI/.test(path.basename(s))), "new apps' shortcuts are never retired");
 });
 
-test('the elevated command quotes a script path that has spaces; sha256 is streamed and exact', () => {
-  const { elevateCommand } = require('../retire');
-  const c = elevateCommand('C:/Users/Ann Lee/AppData/Roaming/PC Manager/retire elevated.ps1');
-  assert.ok(c.includes('\'-File\',\'"C:/Users/Ann Lee/AppData/Roaming/PC Manager/retire elevated.ps1"\''), c);
+test('elevation passes the script IN MEMORY (-EncodedCommand): no -File, no script on disk to swap; sha256 is streamed and exact', () => {
+  const { elevateCommand, buildElevatedScript } = require('../retire');
+  const script = buildElevatedScript([{ type: 'task-delete', task: 'HarisGift-Sensors', text: 't' }], 'C:/Users/Ann Lee/AppData/Roaming/PC Manager/retire elevated.log');
+  const c = elevateCommand(script);
+  assert.ok(/-EncodedCommand/.test(c) && !/'-File'/.test(c));
+  const enc = /'-EncodedCommand','([A-Za-z0-9+/=]+)'/.exec(c)[1];
+  assert.equal(Buffer.from(enc, 'base64').toString('utf16le'), script, 'the encoded command IS the generated script');
   const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'sha-')), 'big.bin'); fs.writeFileSync(f, Buffer.alloc(300000, 7));
   assert.equal(require('../util').sha256(f), require('node:crypto').createHash('sha256').update(fs.readFileSync(f)).digest('hex'));
+});
+
+test('the elevated script refuses to write through a link in ANY path component (junction test, real PowerShell)', () => {
+  const { buildElevatedScript } = require('../retire');
+  const { spawnSync } = require('node:child_process');
+  const ps = path.join(process.env.WINDIR || 'C:/Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'junc-'));
+  const real = path.join(root, 'real'); fs.mkdirSync(real);
+  const link = path.join(root, 'link');
+  const mk = spawnSync('cmd.exe', ['/c', 'mklink', '/J', link, real], { encoding: 'utf8' });
+  assert.equal(mk.status, 0, mk.stderr || mk.stdout);
+  // the junction is an ANCESTOR of the backup destination, not the leaf
+  const script = buildElevatedScript([{ type: 'copy', src: path.join(root, 'src'), dest: path.join(link, 'deep', 'backup'), text: 'copy' }], path.join(root, 'ok', 'retire.log'));
+  fs.mkdirSync(path.join(root, 'src')); fs.writeFileSync(path.join(root, 'src', 'a.txt'), 'x');
+  const f = path.join(root, 's.ps1'); fs.writeFileSync(f, '\ufeff' + script, 'utf8');
+  const r = spawnSync(ps, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', f], { encoding: 'utf8' });
+  assert.ok(!fs.existsSync(path.join(real, 'deep')), 'nothing was written through the junction');
+  const log = fs.existsSync(path.join(root, 'ok', 'retire.log')) ? fs.readFileSync(path.join(root, 'ok', 'retire.log'), 'utf8') : (r.stdout + r.stderr);
+  assert.match(log + r.stdout + r.stderr, /refusing to write through a link/);
 });
