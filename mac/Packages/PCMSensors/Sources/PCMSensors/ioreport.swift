@@ -130,6 +130,11 @@ final class IOReportSampler {
         return parse(diff, elapsed: elapsed)
     }
 
+    static func nonZero(_ value: Double?) -> Double? {
+        guard let value, value > 0 else { return nil }
+        return value
+    }
+
     private func joules(_ value: Double, unit: String) -> Double {
         switch unit.trimmingCharacters(in: .whitespaces) {
         case "mJ": return value / 1e3
@@ -195,10 +200,13 @@ final class IOReportSampler {
             }
         }
 
-        out.cpuW = cpuExact ?? (cpuSeen ? cpuSum : nil)
+        // On M4 with macOS 26+ the CPU and DRAM energy channels still exist but always read 0, even under load
+        // (only GPU Energy counts). A running CPU or DRAM never uses exactly 0 J, so report those as unknown (nil)
+        // instead of a false 0 W. The ANE can truly be idle, so its 0 is kept.
+        out.cpuW = Self.nonZero(cpuExact ?? (cpuSeen ? cpuSum : nil))
         out.gpuW = gpuExact ?? (gpuSeen ? gpuSum : nil)
         out.aneW = aneSeen ? ane : nil
-        out.dramW = dramSeen ? dram : nil
+        out.dramW = Self.nonZero(dramSeen ? dram : nil)
         if !eFreq.isEmpty { out.eClockMHz = max(eFreq.reduce(0, +) / Double(eFreq.count), freqs.e.min() ?? 0) }
         if !pFreq.isEmpty { out.pClockMHz = max(pFreq.reduce(0, +) / Double(pFreq.count), freqs.p.min() ?? 0) }
         if !gFreq.isEmpty { out.gpuClockMHz = gFreq.reduce(0, +) / Double(gFreq.count) }
