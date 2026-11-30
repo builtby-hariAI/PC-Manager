@@ -94,15 +94,9 @@ enum Licenses {
     static var sparkle: String {
         if let url = Bundle.main.url(forResource: "Sparkle-LICENSE", withExtension: "txt", subdirectory: "Licenses"),
            let text = try? String(contentsOf: url, encoding: .utf8), !text.isEmpty {
-            return "Sparkle
-https://github.com/sparkle-project/Sparkle
-
-" + text
+            return "Sparkle\nhttps://github.com/sparkle-project/Sparkle\n\n" + text
         }
-        return "Sparkle
-https://github.com/sparkle-project/Sparkle
-
-The full Sparkle licence is bundled in the packaged app (Contents/Resources/Licenses/Sparkle-LICENSE.txt). This dev run has no bundle; read the LICENSE file in the Sparkle package, or at the address above."
+        return "Sparkle\nhttps://github.com/sparkle-project/Sparkle\n\nThe full Sparkle licence is bundled in the packaged app (Contents/Resources/Licenses/Sparkle-LICENSE.txt). This dev run has no bundle; read the LICENSE file in the Sparkle package, or at the address above."
     }
 
     /// Nearby share code is adapted from HariAI (same author, MIT) and speaks the LocalSend protocol (Apache-2.0 spec, no LocalSend code).
