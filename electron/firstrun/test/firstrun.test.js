@@ -26,6 +26,8 @@ function makeTree() {
   put(dev, 'AI/AILife/Life-Importers/state/progress.json', '{}');
   put(dev, 'AI/AILife/Voice/voice-settings.json', '{"voice":"x"}');
   put(home, "Desktop/Hari's Gift.lnk", 'lnk');
+  put(dev, 'Start Here/changes.json', JSON.stringify([{ date: '2026-12-01', area: 'Windows', what: 'Turned on restore points' }]));
+  put(dev, 'Start Here/app/gift-config.json', JSON.stringify({ noteText: 'Hi, enjoy!' }));
   return { root, home, pf, dev, userData: path.join(root, 'userData') };
 }
 
@@ -81,6 +83,8 @@ test('fixture: confirm, import, AI data to the marked folder, ONE admin prompt, 
   assert.ok(fs.existsSync(path.join(t.dev, 'AI', 'AILife', 'Vault', 'memory.md')), 'original notes are never deleted');
   assert.ok(fs.existsSync(path.join(r.backupDir, 'StartHere-app', 'server.ps1')), 'backup exists');
   assert.equal(firstrun.readState(t.userData).migration, 'done');
+  const sbh = JSON.parse(fs.readFileSync(path.join(t.userData, 'set-up-by-hari.json'), 'utf8'));
+  assert.equal(sbh.note, 'Hi, enjoy!'); assert.equal(sbh.changes[0].what, 'Turned on restore points');
 
   // second run: nothing changes
   const before = fingerprint(t.root);

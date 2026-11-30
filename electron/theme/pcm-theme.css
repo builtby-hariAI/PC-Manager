@@ -47,7 +47,8 @@
 }
 
 /* ===== 3. Look ===== */
-body{font-family:var(--font);background-color:var(--bg);background-image:var(--haze);background-size:auto;background-attachment:fixed}
+/* Soft grid on the whole app background, under the haze: 26 px cells, accent ~6%, 1 px lines (Hari style rule). Charts and tables keep the stronger grid below. */
+body{font-family:var(--font);background-color:var(--bg);background-image:linear-gradient(color-mix(in srgb,var(--a) 6%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--a) 6%,transparent) 1px,transparent 1px),var(--haze);background-size:26px 26px,26px 26px,auto;background-position:-1px -1px,-1px -1px,0 0;background-attachment:fixed}
 .nav a[aria-current="page"]::before,.meter > i,.kicker i,.stat::after,.progress > div,.drive .bar > i{box-shadow:var(--pcm-glow)}
 .act:hover{box-shadow:var(--pcm-glow)}
 .act.primary,.btn{box-shadow:var(--pcm-glow);border-radius:var(--br)}

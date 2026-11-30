@@ -6,6 +6,8 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('pcm', {
   about: () => ipcRenderer.invoke('pcm:about'),
+  openFull: (href) => ipcRenderer.invoke('pcm:open-full', href),   // compact home -> full dashboard (a path or #view only)
+  openCompact: () => ipcRenderer.invoke('pcm:open-compact'),
   splash: true,   // whether the splash shows is decided when the page is served (Show Built by Hari setting)
   platform: process.platform,
   updates: {   // quiet updater: status badge + Beta opt-in (electron/update/badge.js)

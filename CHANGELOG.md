@@ -2,6 +2,17 @@
 
 All notable changes to PC Manager. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased] - Windows Beta features
+
+### Added
+- **Game Mode** (Node engine + `GameModeExtras.ps1`): unloads local AI (Ollama API + HariAI voice), closes Brave/Chrome/Edge/Firefox (asked once with the list, choice remembered, closed politely, never forced), pauses Windows Update (needs admin: skipped unless allowed), notifications off, High performance plan. Launchers and chat apps stay. Turning it off restores everything.
+- **Compact home** (the window opens to it): live CPU/GPU/RAM/temperature/fan tiles, Game Mode, Cleanup and Health quick actions, "Full dashboard" link. Subtle motion, reduce-motion respected, light and dark.
+- Kit **local API** (vendored `vendor/hari-app-kit/local-api-base`): `/v1/system_stats`, `/v1/game_mode`, `/v1/game_detect`.
+- Endpoints ported: `/api/ready` (fixes the "Reconnecting..." pill), `/api/icons`, `/api/clips`, `/api/netstats`, `/api/bench/status`, crash event-log summary.
+- Notifications: update ready, high temperatures, problems (thresholds configurable); no file-arrival notifications. Soft sound cues with one mute switch.
+- Help: Report a problem (prefilled GitHub issue), Ask HariAI / Get HariAI card, Discord link setting.
+- "Set up by Hari" mode (hidden, 5-tap unlock): note, before/after, changelog.
+
 ## [0.2.0] - unreleased
 
 ### Changed

@@ -1,6 +1,6 @@
 // Built by Hari - MIT License
 'use strict';
-const { app, BrowserWindow, protocol, shell, dialog, ipcMain, Menu, Tray, nativeImage } = require('electron');
+const { app, BrowserWindow, protocol, shell, dialog, ipcMain, Menu, Tray, nativeImage, Notification } = require('electron');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -19,6 +19,12 @@ const updateBadge = require('./update/badge');
 const logs = require('./update/logs');
 const firstrun = require('./firstrun');
 const firstrunWindow = require('./firstrun/confirm');
+const home = require('./home/home');
+const gamemode = require('./api/gamemode');
+const localapi = require('./api/localapi');
+const stats = require('./api/stats');
+const telemetry = require('./api/telemetry');
+const notify = require('./notify');
 
 const SCHEME = 'pcm';
 const ORIGIN = `${SCHEME}://app`;
@@ -66,6 +72,13 @@ function registerProtocol() {
     if (t) {
       try { return new Response(fs.readFileSync(path.join(__dirname, u.pathname)), { status: 200, headers: { 'content-type': u.pathname.endsWith('.woff2') ? 'font/woff2' : 'text/css; charset=utf-8', 'cache-control': 'max-age=3600', 'x-content-type-options': 'nosniff' } }); } catch { return json(404, { ok: false, message: 'Not found' }); }
     }
+    if (u.pathname === '/home' || u.pathname.startsWith('/home/')) {   // compact home view (the window's default page)
+      const h = home.serve(u.pathname, { token: TOKEN, version: app.getVersion() });
+      if (!h) return json(404, { ok: false, message: 'Not found' });
+      const headers = { 'content-type': h.type, 'cache-control': h.noStore ? 'no-store' : 'max-age=3600', 'x-content-type-options': 'nosniff' };
+      if (h.csp) headers['content-security-policy'] = h.csp;
+      return new Response(h.body, { status: h.status, headers });
+    }
     if (u.pathname === '/' || u.pathname === '/index.html') {
       const html = page.build({ file: path.join(payloadDir(), 'StartHere', 'index.html'), token: TOKEN, version: app.getVersion(), showSplash: settings.showBuiltByHari() });
       return new Response(html, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'content-security-policy': page.CSP, 'x-content-type-options': 'nosniff' } });
@@ -102,7 +115,7 @@ function showWindow() {
 
 function createWindow() {
   win = new BrowserWindow({
-    width: 1280, height: 860, minWidth: 900, minHeight: 600, show: false, backgroundColor: '#181c3c', title: 'PC Manager', autoHideMenuBar: true,
+    ...(startFull() ? FULL : COMPACT), show: false, backgroundColor: '#181c3c', title: 'PC Manager', autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true,
@@ -117,7 +130,53 @@ function createWindow() {
   win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith(ORIGIN + '/')) { e.preventDefault(); if (/^https:\/\//.test(url)) shell.openExternal(url); } });
   win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.session.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
-  win.loadURL(ORIGIN + '/');
+  win.loadURL(ORIGIN + (startFull() ? '/' : '/home'));
+}
+
+// The window opens to the compact home; "Full dashboard" widens it and loads the full page, and back.
+const FULL = { width: 1280, height: 860, minWidth: 900, minHeight: 600 };
+const COMPACT = { width: 480, height: 780, minWidth: 360, minHeight: 520 };
+const startFull = () => settings.load().ui['ui.startView'] === 'full';
+function switchView(full, hash) {
+  if (!win || win.isDestroyed()) return false;
+  const d = full ? FULL : COMPACT;
+  win.setMinimumSize(d.minWidth, d.minHeight);
+  win.setSize(d.width, d.height);
+  win.center();
+  win.loadURL(ORIGIN + (full ? '/' : '/home') + (full && /^#[a-z0-9-]{1,30}$/.test(hash || '') ? hash : ''));
+  return true;
+}
+
+// Game Mode engine, kit local API (stats / Game Mode / game detect for HariAI) and notifications.
+const uiSet = (patch) => settings.patch({ ui: patch });
+function startServices() {
+  gamemode.init({
+    userData: app.getPath('userData'), payload: platform.payload(), settings: { get: () => settings.load().ui, set: uiSet },
+    onChange: () => notify.get() && notify.get().flushUpdate(),
+    // asked once, with the list; "Remember my choice" is the checkbox. Native dialog: page code cannot click it.
+    confirmBrowsers: async ({ browsers }) => {
+      const list = browsers.map((b) => `${b.label} (${b.count} process${b.count === 1 ? '' : 'es'})`).join('\n');
+      const r = await dialog.showMessageBox(win && !win.isDestroyed() ? win : null, {
+        type: 'question', title: 'Game Mode', message: 'Close your browsers for Game Mode?', detail: `These are open now:\n\n${list}\n\nThey are closed politely, so they can bring your tabs back. Launchers and chat apps stay open.`,
+        buttons: ['Close them', 'Leave them open'], defaultId: 0, cancelId: 1, noLink: true, checkboxLabel: 'Remember my choice', checkboxChecked: false,
+      });
+      return { close: r.response === 0, remember: r.checkboxChecked };
+    },
+  });
+  if (settings.load().ui['ui.localApi'] !== false) localapi.start({ userData: app.getPath('userData'), version: app.getVersion() }).catch(() => {});   // no API, no problem: the app still works
+  const n = notify.create({
+    settings: () => settings.load(),
+    notify: ({ title, body, silent }) => { try { if (Notification.isSupported()) new Notification({ title, body, silent, icon: nativeImage.createFromPath(path.join(platform.appDir(), 'icons', 'PCManager-gift-256.png')) }).show(); } catch { /* no toast */ } },
+    isGaming: () => !!(gamemode.engine() && gamemode.engine().isActive()),
+    getReading: async () => {
+      const visible = win && !win.isDestroyed() && win.isVisible();
+      const s = await stats.stats();
+      if (!visible && s.source === 'basic') return null;   // hidden in the tray and no collector: do not spend anything on guessing
+      let crashCount = null; try { crashCount = telemetry.crashes(new URLSearchParams()).crashes.length; } catch { /* none */ }
+      return { cpuTempC: s.cpu.tempC, gpuTempC: s.gpu && s.gpu.tempC, drives: s.drives, crashCount };
+    },
+  });
+  notify.set(n); n.start();
 }
 
 function about() {
@@ -156,10 +215,13 @@ app.whenReady().then(async () => {
   platform.init({ userData: app.getPath('userData'), appRoot: path.join(__dirname, '..'), resources: process.resourcesPath });
   registerProtocol();
   ipcMain.handle('pcm:about', about);
+  ipcMain.handle('pcm:open-full', (_e, href) => { const m = /^\/(#[a-z0-9-]{1,30})?$/.exec(String(href || '/')); return m ? switchView(true, m[1]) : false; });
+  ipcMain.handle('pcm:open-compact', () => switchView(false));
   // emptying the Recycle Bin always asks first, in a native dialog the page cannot click
   cleanup.setConfirm(async ({ title, detail, ok }) => (await dialog.showMessageBox(win && !win.isDestroyed() ? win : null, { type: 'warning', title, message: title, detail, buttons: [ok, 'Cancel'], defaultId: 1, cancelId: 1, noLink: true })).response === 0);
   settings.onChange(syncTray);
   try { await runFirstRun(); } catch (e) { console.error('first run:', e && e.message); }   // never blocks the app
+  startServices();
   createWindow();
   syncTray();
   app.on('second-instance', showWindow);
@@ -168,4 +230,4 @@ app.whenReady().then(async () => {
 
 // default: closing the window quits. Tray mode: the window is gone (renderer destroyed) but the app and its tray icon stay.
 app.on('window-all-closed', () => { platform.stopCollector(); if (!trayOn()) app.quit(); });
-app.on('before-quit', () => platform.stopCollector());
+app.on('before-quit', () => { platform.stopCollector(); localapi.stop().catch(() => {}); });

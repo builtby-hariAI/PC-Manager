@@ -17,19 +17,31 @@ const energy = require('./energy');
 const games = require('./games');
 const report = require('./report');
 const hariai = require('./hariai');
+const gamemode = require('./gamemode');
+const stats = require('./stats');
+const ready = require('./ready');
+const icons = require('./icons');
+const clips = require('./clips');
+const netstats = require('./netstats');
+const bench = require('./bench');
+const crashlog = require('./crashlog');
+const help = require('./help');
+const setupbyhari = require('./setupbyhari');
 
 const VERSION = require('../../package.json').version;
 
-// still only in the legacy PowerShell server (see docs/ENDPOINTS.md); the AI / life / brain / inbox / voice routes are in hariai.js
-const NOT_PORTED_GET = new Set(['icons', 'bench/status', 'clips', 'netstats', 'ready']);
-const NOT_PORTED_POST = new Set(['ready', 'ready/fix']);
+// nothing is left only in the legacy PowerShell server; the AI / life / brain / inbox / voice routes answer through hariai.js
+const NOT_PORTED_GET = new Set();
+const NOT_PORTED_POST = new Set();
 
 // every action id the page may ask about (same list as the old Get-HGActionList); unported ones report available:false
 const ACTION_IDS = ['game-mode', 'game-mode-engage', 'stop-ai', 'start-ai-chat', 'start-ai-studio', 'start-voice-studio', 'recenter-gift', 'fit-wallpaper', 'flush-dns', 'restart-explorer',
   'open-reliability', 'open-eventviewer', 'open-devmgr', 'open-storage', 'open-update', 'open-display', 'open-sound', 'open-background', 'open-diskcleanup', 'test-internet', 'benchmark',
-  'widget-on', 'widget-off', 'repair', 'rename-app', 'rename-shortcut', 'set-icon', 'fan-profile', 'launch-game', 'open-clip', 'reveal-clip', 'pair-phone', 'forget-phones'];
+  'widget-on', 'widget-off', 'repair', 'rename-app', 'rename-shortcut', 'set-icon', 'fan-profile', 'launch-game', 'open-clip', 'reveal-clip', 'pair-phone', 'forget-phones', 'game-mode-restore'];
 
 const ID_RE = /^[a-z0-9-]{1,40}$/;
+const noEngine = () => ({ ok: false, message: 'Game Mode is not ready yet.', code: 503 });
+const gm = () => gamemode.engine();
 const notPorted = () => ({ ok: false, notPorted: true, message: 'This part is not in the new app yet.', code: 501 });
 
 // health / components: the existing PowerShell checks, in a short-lived child, answered from a small in-memory cache
@@ -44,6 +56,8 @@ async function child(what, freshMs, timeoutMs) {
   return rec.v || rec.p;
 }
 
+const healthCached = () => (childCache.get('health') || {}).v || null;
+
 async function handle(method, ep, query, body) {
   if (method === 'GET') {
     switch (ep) {
@@ -51,11 +65,11 @@ async function handle(method, ep, query, body) {
       case 'status': return { ok: true, version: VERSION, buildDate: null, ...(await platform.systemStatus()) };
       case 'sensors': return platform.readSensors();
       case 'apps': return platform.resolveApps();
-      case 'actions': { const av = { ...platform.actionAvailability(), 'launch-game': !!games.readList() }; return ACTION_IDS.map((id) => ({ id, available: !!av[id] })); }
+      case 'actions': { const av = { ...platform.actionAvailability(), 'launch-game': !!games.readList(), ...(gm() ? { 'game-mode-engage': true, 'game-mode-restore': true } : {}), 'open-clip': true, 'reveal-clip': true }; return ACTION_IDS.map((id) => ({ id, available: !!av[id] })); }
       case 'settings': return { ok: true, settings: settings.load() };
       case 'sessions': return telemetry.sessions();
       case 'records': return telemetry.records();
-      case 'crashes': return telemetry.crashes(query);
+      case 'crashes': { const r = telemetry.crashes(query); if (query.get('id') || r.code) return r; const ev = await crashlog.summary(); return { ...r, counts: ev.counts, events: ev.items, days: ev.days }; }
       case 'netlog': return { ok: true, nonLocal: 0, counts: {}, recentNonLocal: [] };   // the shell makes no outbound requests of its own yet
       case 'health': return child('health', 60000, 90000);
       case 'components': return child('components', 15000, 30000);
@@ -68,6 +82,15 @@ async function handle(method, ep, query, body) {
       case 'codestats': return codestats.codestats();
       case 'energy': return energy.energy(query);
       case 'games': return games.games();
+      case 'home': return stats.stats({ gameMode: gm() ? gm().status() : { ok: true, active: false } });
+      case 'gamemode': return gm() ? gm().status() : noEngine();
+      case 'ready': return ready.ready();
+      case 'icons': return icons.icons();
+      case 'clips': return clips.list();
+      case 'netstats': return netstats.netstats();
+      case 'bench/status': return bench.status();
+      case 'help': return help.info({ version: VERSION, health: healthCached() });
+      case 'setupbyhari': return setupbyhari.info();
       default: break;
     }
     if (ep.startsWith('game-art/')) return games.gameArt(ep.slice(9));
@@ -86,10 +109,22 @@ async function handle(method, ep, query, body) {
         const id = body && body.id;
         if (typeof id !== 'string' || !ID_RE.test(id)) return { ok: false, message: 'Bad id', code: 400 };
         if (id === 'launch-game') return games.launchGame(body);
+        if (id === 'game-mode-engage') return gm() ? gm().engage({ browsers: body && body.browsers, remember: !!(body && body.remember), dryRun: !!(body && body.dryRun) }) : noEngine();
+        if (id === 'game-mode-restore') return gm() ? gm().restore({ dryRun: !!(body && body.dryRun) }) : noEngine();
+        if (id === 'open-clip') return clips.act('open', body && body.clip);
+        if (id === 'reveal-clip') return clips.act('reveal', body && body.clip);
         return (await platform.runAction(id, body)) || notPorted();
       }
       case 'launch-project': return projects.launchProject(body && body.id);
       case 'cleanup/empty-recycle': return cleanup.emptyRecycle();
+      case 'gamemode': {
+        if (!gm()) return noEngine();
+        if (!body || typeof body.active !== 'boolean') return { ok: false, message: 'Say active: true or false.', code: 400 };
+        return gm().set(body.active, { browsers: body.browsers, remember: !!body.remember, dryRun: !!body.dryRun });
+      }
+      case 'ready/fix': return ready.fix(body && body.id);
+      case 'help/ask': return help.ask(body, { stats: await stats.stats().catch(() => null), health: healthCached() });
+      case 'setupbyhari/unlock': return setupbyhari.unlock(body);
       case 'report': {
         const [h, j] = await Promise.all([child('health', 60000, 90000), journal.journal()]);
         const r = await report.build({ health: h, journal: j });

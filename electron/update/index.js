@@ -47,7 +47,10 @@ function start(opts) {
   kit.on('checking', () => { state.checking = true; emit(); });
   kit.on('update-available', (i) => { state.available = (i && i.version) || true; emit(); });
   kit.on('up-to-date', () => { state.checking = false; state.lastCheck = new Date().toISOString(); state.error = null; emit(); });
-  kit.on('update-ready', (i) => { state.checking = false; state.ready = i.version; state.lastCheck = new Date().toISOString(); emit(); });
+  kit.on('update-ready', (i) => {
+    state.checking = false; state.ready = i.version; state.lastCheck = new Date().toISOString(); emit();
+    try { require('../notify').updateReady(i.version); } catch { /* notifier not ready (tests) */ }   // "Update ready" toast, held back while a game runs
+  });
   kit.on('error', (e) => { state.checking = false; state.error = String((e && e.message) || e).slice(0, 200); emit(); });
 
   const flag = gameMode.flagPath(opts.gameModeDir);

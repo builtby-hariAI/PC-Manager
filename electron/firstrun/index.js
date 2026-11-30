@@ -7,6 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const migrate = require('../../migrate');
 const handoff = require('./ai-handoff');
+const setupByHari = require('../../migrate/setup-by-hari');
 
 const stateFile = (userData) => path.join(userData, 'firstrun.json');
 function readState(userData) { try { return JSON.parse(fs.readFileSync(stateFile(userData), 'utf8')); } catch { return null; } }
@@ -53,10 +54,11 @@ async function run({ userData, env, confirm, elevate, now = new Date(), log = ()
     return { status: 'import-failed', importResult };
   }
 
+  const sbh = setupByHari.write(userData, det);   // before retire removes the old folder: Hari's note, before/after and changelog for this friend
   const backupDir = path.join(userData, 'migration-backup-' + now.toISOString().replace(/[-:]/g, '').replace(/\..*/, '').replace('T', '_'));
   const rep = await migrate.retire(det, { backupDir, importResult, schtasks: env.schtasks, elevate, dryRun: false, now });
   const status = rep.retired ? 'retired' : 'retired-with-issues';
-  writeState(userData, { migration: 'done', at: now.toISOString(), retired: rep.retired, copied: importResult.copied, backupDir, handoffDir: ai.found ? handoffDir : null, uacPrompts: rep.uacPrompts, errors: rep.errors });
+  writeState(userData, { migration: 'done', at: now.toISOString(), retired: rep.retired, copied: importResult.copied, backupDir, handoffDir: ai.found ? handoffDir : null, uacPrompts: rep.uacPrompts, errors: rep.errors, setUpByHari: sbh.written });
   return { status, importResult, retire: rep, backupDir, handoffDir: ai.found ? handoffDir : null };
 }
 
