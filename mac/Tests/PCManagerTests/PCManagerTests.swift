@@ -68,3 +68,13 @@ final class PCManagerTests: XCTestCase {
         XCTAssertEqual(Fmt.menuBarText(s), "CPU 12%  RAM 57%")
     }
 }
+
+final class UpdaterConfigTests: XCTestCase {
+    func testPlaceholdersKeepUpdaterOff() {
+        let feed = "https://raw.githubusercontent.com/builtby-hariAI/PC-Manager/main/updates/appcast.xml"
+        XCTAssertFalse(UpdaterModel.isConfigured(feed: feed, key: "REPLACE_ME_SPARKLE_PUBLIC_ED_KEY"))
+        XCTAssertFalse(UpdaterModel.isConfigured(feed: feed, key: ""))
+        XCTAssertFalse(UpdaterModel.isConfigured(feed: "http://insecure/appcast.xml", key: "abc="))
+        XCTAssertTrue(UpdaterModel.isConfigured(feed: feed, key: "abc123="))
+    }
+}

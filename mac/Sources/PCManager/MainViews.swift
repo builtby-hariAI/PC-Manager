@@ -58,7 +58,7 @@ struct PopoverView: View {
 // MARK: - Main window
 
 enum Page: String, CaseIterable, Identifiable {
-    case dashboard, storage, cleanup, loginItems, launchpad, guides, settings, about
+    case dashboard, storage, cleanup, loginItems, launchpad, nearby, guides, settings, about
     var id: String { return rawValue }
     var title: String {
         switch self {
@@ -67,6 +67,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .cleanup: return "Cleanup"
         case .loginItems: return "Login items"
         case .launchpad: return "Launch pad"
+        case .nearby: return "Nearby share"
         case .guides: return "Guides"
         case .settings: return "Settings"
         case .about: return "About"
@@ -79,6 +80,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .cleanup: return "trash"
         case .loginItems: return "person.crop.circle.badge.checkmark"
         case .launchpad: return "square.grid.3x3"
+        case .nearby: return "dot.radiowaves.left.and.right"
         case .guides: return "book"
         case .settings: return "gearshape"
         case .about: return "info.circle"
@@ -126,6 +128,7 @@ struct MainView: View {
         case .cleanup: CleanupView()
         case .loginItems: LoginItemsView()
         case .launchpad: LaunchpadView()
+        case .nearby: NearbyView()
         case .guides: GuidesView()
         case .settings: SettingsView()
         case .about: AboutView()

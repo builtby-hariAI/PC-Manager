@@ -18,6 +18,7 @@ mac/
   Package.swift              app package (PCManager) + Sparkle 2 dependency
   Sources/PCManager/         SwiftUI/AppKit app
   Tests/PCManagerTests/      Markdown parser, cleanup safety, formatting
+  Packages/Nearby/           Nearby share (LocalSend v2), vendored from HariAI, see VENDORED.md
   Packages/PCMSensors/       sensor library (ported from Stats, MIT) + pcm-mac-helper CLI + XCTests
   build.sh  test.sh
 ```
@@ -26,14 +27,14 @@ mac/
 
 ```
 mac/test.sh                  build + unit tests + helper snapshot validated against the schema
-mac/build.sh                 universal build -> mac/dist/PC Manager.app, .zip, .dmg, SHA256SUMS.txt
+mac/build.sh                 universal build -> mac/dist/PC Manager.app, .zip, .dmg, SHA256SUMS-mac.txt
 VERSION=0.2.0 mac/build.sh
 swift run PCManager          quick dev run (no bundle: no Sparkle plist keys, version shows "dev")
 ```
 
 Nothing is uploaded. Release steps (draft release, appcast) follow MASTER-BUILD-PLAN section 4.
 
-## Sparkle 2 setup (before the first release)
+## Sparkle 2 setup (before the first release; full steps in hari-app-kit docs/MAC-RELEASE.md and docs/handoff/mac-nearby-sparkle.md)
 
 1. Build once, then generate the key: `.build/artifacts/sparkle/Sparkle/bin/generate_keys` (private key goes to the Mac's Keychain; **back it up**).
 2. Run `ED_KEY=<public key> FEED_URL=https://<host>/updates/appcast.xml mac/build.sh`. Until both placeholders (`REPLACE_ME`)
