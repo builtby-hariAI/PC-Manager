@@ -157,3 +157,15 @@ test('logs: the 30-day cleanup covers every log folder (userData/logs, Game Mode
   for (const f of olds) assert.ok(!fs.existsSync(f), f);
   for (const f of keep) assert.ok(fs.existsSync(f), f);
 });
+
+test('default channel: pre-release version with no saved choice follows Beta; an explicit choice always wins', () => {
+  const run = (version, initial) => { const au = fakeAu(); const dir = tmp(); const c = start({ version, settings: fakeSettings(initial), userData: dir, gameModeDir: dir, autoUpdater: au, env: {} }); const st = c.state(); c.stop(); return { au, st }; };
+  let r = run('0.2.0-beta.1', {});
+  assert.equal(r.au.channel, 'beta'); assert.equal(r.st.channel, 'beta'); assert.equal(r.st.beta, true);
+  r = run('0.2.0', {});
+  assert.equal(r.au.channel, 'latest'); assert.equal(r.st.beta, false);
+  r = run('0.2.0-beta.1', { [updates.BETA_KEY]: false });
+  assert.equal(r.au.channel, 'latest'); assert.equal(r.st.beta, false);
+  r = run('0.2.0', { [updates.BETA_KEY]: true });
+  assert.equal(r.au.channel, 'beta'); assert.equal(r.st.beta, true);
+});

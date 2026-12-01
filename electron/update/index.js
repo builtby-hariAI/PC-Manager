@@ -24,7 +24,8 @@ function start(opts) {
   const logDir = path.join(opts.userData, 'logs');
   logs.cleanOldLogs(logDir);
   const logFile = path.join(logDir, 'updater.log');
-  const betaOn = () => opts.settings.load().ui[config.BETA_KEY] === true;
+  // An explicit saved choice (true/false) wins; with no choice a pre-release build (version has a '-') follows Beta, a stable build follows Stable.
+  const betaOn = () => { const v = opts.settings.load().ui[config.BETA_KEY]; return typeof v === 'boolean' ? v : String(opts.version || '').includes('-'); };
 
   const state = { ready: null, available: null, checking: false, beta: betaOn(), channel: betaOn() ? 'beta' : 'latest', paused: false, lastCheck: null, error: null, devFeed: null };
   const emit = () => { try { if (opts.onState) opts.onState({ ...state }); } catch { /* UI gone */ } };

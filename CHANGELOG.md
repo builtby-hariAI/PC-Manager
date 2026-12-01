@@ -2,6 +2,11 @@
 
 All notable changes to PC Manager. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [0.2.0-beta.2] - Windows Beta
+
+### Fixed
+- Beta builds now get Beta updates by default (an explicit channel choice in Settings still wins).
+
 ## [0.2.0-beta.1] - Windows Beta
 
 ### Added
