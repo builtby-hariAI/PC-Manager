@@ -439,7 +439,7 @@
   }
   function refreshPreview() {
     if (!ui) return;
-    const p = ui.container.querySelector('.hg-cz-preview');
+    const p = ui.container.querySelector('.hg-cz-preview') || document.querySelector('.hg-cz-preview'); // settings.js moves the cards out of the container
     if (p && p.__temp) p.__temp.textContent = fmtTemp(52);
   }
 

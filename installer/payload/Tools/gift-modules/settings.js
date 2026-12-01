@@ -37,6 +37,7 @@
   const OFFLINE_WHY = "Needs the app's background part, which is not running right now.";
 
   let st = null; // live state for the current render
+  const extra = {}; // cards the shell hands over: layouts (Edit the menu, Reset all layouts), appearance and share (the desktop app's own switches)
 
   /* ---------- small helpers ---------- */
   function h(tag, attrs, ...kids) {
@@ -498,8 +499,12 @@
       toggle('showNote', "Show Hari's note when the app opens"));
 
     // Theme and accent colour live in "Make it yours" (customize.js) when it is loaded.
-    if (window.HGCustomize) return card('Names and icons', 'What the dashboard and the AI app are called, and the pictures on their shortcuts.', dashNameRow, aiNameRow, pinNote, iconRow, aiIconRow, noteRow);
-    return card('Personalize', 'Make the apps yours.', dashNameRow, aiNameRow, pinNote, iconRow, aiIconRow, accentRow, themeRow, noteRow);
+    const own = {
+      names: card('Names and icons', 'What the dashboard and the AI app are called, and the pictures on their shortcuts.', dashNameRow, aiNameRow, pinNote, iconRow, aiIconRow),
+      welcome: card('Welcome note', null, noteRow)
+    };
+    if (!window.HGCustomize) own.look = card('Look', 'The colour of buttons and charts, and light or dark.', accentRow, themeRow);
+    return own;
   }
 
   function renderIcons() {
@@ -572,7 +577,7 @@
   }
 
   function secWidget() {
-    const tg = toggle('widgetEnabled', 'Mini widget', async (on, btn) => {
+    const tg = st.ui.widgetSwitch = toggle('widgetEnabled', 'Mini widget', async (on, btn) => {
       if (!helperOK()) { toast(OFFLINE_WHY); return false; }
       btn._busy = true; btn.disabled = true;
       try {
@@ -802,6 +807,9 @@
       h('dl', { class: 'hg-settings-dl' },
         h('dt', null, 'Version'), h('dd', null, st.ui.version),
         h('dt', null, 'Build date'), h('dd', null, st.ui.build)),
+      // visible on the card itself: the footer About link lives in a hidden view, so this is the working way to the Licenses window
+      h('p', { class: 'hg-settings-about' },
+        h('button', { class: 'hg-settings-btn', type: 'button', 'data-testid': 'about-licenses', onclick: () => { try { if (window.pcm && typeof window.pcm.about === 'function') window.pcm.about(); } catch { /* ignore */ } } }, 'Licenses')),
       h('p', { class: 'hg-settings-sign' }, 'Built for {{OWNER_NAME_JS}} by Hari, Nov 2026'));
   }
   function renderAbout() {
@@ -869,7 +877,7 @@
     if (w !== undefined && truthy(w) !== st.s.widgetEnabled && st.ui.root) {
       st.s.widgetEnabled = truthy(w);
       try { st.ctx.settings.set('widgetEnabled', st.s.widgetEnabled); } catch { /* ignore */ }
-      const sw = st.ui.root.querySelector('[aria-label="Mini widget"]');
+      const sw = st.ui.widgetSwitch;
       if (sw) sw.setAttribute('aria-checked', String(st.s.widgetEnabled));
     }
   }
@@ -888,23 +896,369 @@
     }
   }
 
+  /* ---------- topics and pages ---------- */
+  // Every topic shows as a tab at the top. Only the chosen topic's settings show below, split into pages
+  // (Previous / Next) when they do not fit, so nothing ever scrolls. Paging maths lives in settings-pages.js.
+  const PG = () => window.HGSettingsPages;
+  const ICONS = {
+    names: '<path d="M4 20l4-1 11-11a2.1 2.1 0 0 0-3-3L5 16l-1 4z"/><path d="M14 7l3 3"/>',
+    greeting: '<circle cx="12" cy="12" r="8.5"/><path d="M8.5 14c1 1.5 2.2 2 3.5 2s2.5-.5 3.5-2"/><path d="M9 9.5h.01M15 9.5h.01"/>',
+    text: '<path d="M4 19l5-13 5 13"/><path d="M6 14.5h6"/><path d="M16 11h4M18 11v8"/>',
+    colour: '<path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-1.2-1-1.5-1-2.6 0-.9.7-1.7 1.7-1.7H17a4 4 0 0 0 4-4C21 6.6 17 3 12 3z"/><path d="M7.5 11h.01M10 7.5h.01M14.5 7.5h.01"/>',
+    home: '<path d="M4 11l8-7 8 7"/><path d="M6 10v10h12V10"/><path d="M10 20v-5h4v5"/>',
+    nav: '<path d="M4 7h16M4 12h16M4 17h10"/>',
+    charts: '<path d="M4 20V5"/><path d="M4 20h16"/><path d="M7 15l4-4 3 3 5-6"/>',
+    fans: '<circle cx="12" cy="12" r="1.8"/><path d="M12 10.2C12 6 10 4 8 4.5c-1.8.5-1.5 3 .6 4.3z"/><path d="M13.8 12c4.2 0 6.2 2 5.7 4-.5 1.8-3 1.5-4.3-.6z"/><path d="M12 13.8c0 4.2-2 6.2-4 5.7-1.8-.5-1.5-3 .6-4.3z"/>',
+    fun: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M18 16l.7 1.8 1.8.7-1.8.7L18 21l-.7-1.8-1.8-.7 1.8-.7z"/>',
+    alerts: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 0 0 4 0"/>',
+    data: '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/><path d="M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/>',
+    desktop: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M9 20h6M12 16v4"/>',
+    life: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+    ai: '<rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 3v3M15 3v3M9 18v3M15 18v3M3 9h3M3 15h3M18 9h3M18 15h3"/>',
+    weekly: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>',
+    voice: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/>',
+    startup: '<rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M3.5 9h17"/>',
+    phone: '<rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/>',
+    warranty: '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',
+    backup: '<path d="M12 4v11"/><path d="M8 11l4 4 4-4"/><path d="M5 19h14"/>',
+    repair: '<path d="M14.5 6.5a4 4 0 0 0-5 5L4 17l3 3 5.5-5.5a4 4 0 0 0 5-5l-2.5 2.5-2.5-.5-.5-2.5z"/>',
+    about: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'
+  };
+  function iconSvg(id) {
+    const wrap = h('span', { class: 'hg-settings-tabicon', 'aria-hidden': 'true' });
+    wrap.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">' + (ICONS[id] || ICONS.about) + '</svg>';
+    return wrap;
+  }
+  // [id, tab label, blocks]. A block is a card (or the live preview); missing blocks are skipped, so a topic
+  // that has nothing to show is left out and nothing is invented.
+  function topicDefs(own, cz) {
+    return [
+      ['names', 'Names and icons', [own.names]],
+      ['greeting', 'Greeting', [cz.greeting, own.welcome]],
+      ['text', 'Text and spacing', [cz.text]],
+      ['colour', 'Colour', [cz.preview, cz.colour, own.look]],
+      ['home', 'Home page', [cz.home, own.dashboard]],
+      ['nav', 'Sidebar menu', [cz.nav, own.layouts]],
+      ['charts', 'Charts and units', [cz.charts]],
+      ['fans', 'Fan names', [cz.fans]],
+      ['fun', 'Fun extras', [cz.fun]],
+      ['alerts', 'Alerts', [cz.alerts, own.alerts]],
+      ['data', 'Stats and data', [own.stats, own.share]],
+      ['desktop', 'Desktop', [own.widget, own.wallpaper]],
+      ['life', 'Life tracking', [cz.lifetrack]],
+      ['ai', 'Local AI', [cz.aichat]],
+      ['weekly', 'Week note', [cz.weekly]],
+      ['voice', 'Voice and orb', [cz.voice]],
+      ['startup', 'App and startup', [cz.appid, own.appearance]],
+      ['phone', 'Phone', [own.phone]],
+      ['warranty', 'Warranty', [cz.warranty]],
+      ['backup', 'Backup', [cz.backup]],
+      ['repair', 'Repair', [own.repair]],
+      ['about', 'About', [own.about]]
+    ].map(([id, label, blocks]) => ({ id, label, blocks: blocks.filter(b => b && !b.hidden).map(splitBlock) }))
+      .filter(t => t.blocks.length);
+  }
+  // Split a card into pieces that can sit on different pages: the title and first row stay together,
+  // then one piece per row. Empty or hidden trailing bits stay glued to the piece before them.
+  const HEAD_RE = /(^|\s)(hg-cz-cardhead|hg-settings-h2|hg-settings-sub)(\s|$)/;
+  // Remember each split: once the pieces move into page frames the original card is emptied, so it must not be split twice.
+  const splitCache = new WeakMap();
+  function splitBlock(el) {
+    if (!splitCache.has(el)) splitCache.set(el, splitOnce(el));
+    return splitCache.get(el);
+  }
+  function splitOnce(el) {
+    if (!el.classList.contains('hg-settings-card')) return { el, atom: true, parts: [[el]] };
+    const kids = Array.from(el.children);
+    let i = 0;
+    const head = [];
+    while (i < kids.length && HEAD_RE.test(kids[i].className || '')) head.push(kids[i++]);
+    const parts = [];
+    for (; i < kids.length; i++) {
+      const k = kids[i];
+      const glue = parts.length && (k.hidden || /(^|\s)hg-settings-out(\s|$)/.test(k.className || ''));
+      if (glue) parts[parts.length - 1].push(k); else parts.push([k]);
+    }
+    if (!parts.length) parts.push([]);
+    parts[0] = head.concat(parts[0]);
+    const h2 = head.find(n => n.tagName === 'H2') || (head.length && head[0].querySelector && head[0].querySelector('h2'));
+    return { el, atom: false, parts, title: h2 ? h2.textContent : '' };
+  }
+
+  function stripIds(root) {
+    if (root.removeAttribute) root.removeAttribute('id');
+    if (root.querySelectorAll) root.querySelectorAll('[id]').forEach(n => n.removeAttribute('id'));
+    return root;
+  }
+  const cloneForMeasure = n => stripIds(n.cloneNode(true));
+
+  // Build the topic list from the freshly built own cards and the customize cards, then show it.
+  function setTopics(keepId) {
+    const own = st.own || {}, cz = st.cz || {};
+    const pg = st.pg;
+    pg.topics = topicDefs(own, cz);
+    const want = keepId || pg.activeId || (pg.topics[0] && pg.topics[0].id);
+    pg.activeId = pg.topics.some(t => t.id === want) ? want : (pg.topics[0] && pg.topics[0].id);
+    buildTabs();
+    layout(pg.activeId !== st.pg.shownId, true);
+    pg.shownId = pg.activeId;
+  }
+  function buildTabs() {
+    const pg = st.pg, list = st.ui.tabs;
+    list.textContent = '';
+    pg.topics.forEach(t => {
+      const on = t.id === pg.activeId;
+      const b = h('button', {
+        class: 'hg-settings-tab', type: 'button', role: 'tab', id: 'hg-settings-tab-' + t.id,
+        'aria-selected': String(on), 'aria-controls': 'hg-settings-panel', tabindex: on ? '0' : '-1', 'data-topic': t.id,
+        onclick: () => selectTopic(t.id)
+      }, iconSvg(t.id), h('span', { class: 'hg-settings-tablabel' }, t.label));
+      list.append(b);
+    });
+  }
+  function selectTopic(id, focus) {
+    const pg = st.pg;
+    if (!pg.topics.some(t => t.id === id)) return;
+    const changed = id !== pg.activeId;
+    pg.activeId = id;
+    if (changed) { pg.page = 0; pg.anchor = null; }
+    st.ui.tabs.querySelectorAll('.hg-settings-tab').forEach(b => {
+      const on = b.getAttribute('data-topic') === id;
+      b.setAttribute('aria-selected', String(on));
+      b.tabIndex = on ? 0 : -1;
+      if (on && focus) b.focus();
+    });
+    layout(changed);
+    pg.shownId = id;
+  }
+  const activeTopic = () => st.pg.topics.find(t => t.id === st.pg.activeId);
+
+  // Turn a topic into measurable units. Returns the flat unit list (blocks in order).
+  function makeUnits(topic) {
+    const units = [];
+    topic.blocks.forEach((b, bi) => b.parts.forEach((nodes, pi) => units.push({ block: bi, card: bi, first: pi === 0, nodes, atom: b.atom, h: 0, chrome: 0, cont: 0 })));
+    return units;
+  }
+  // Measure every unit with throw-away copies in a hidden box of the real page width, so live controls,
+  // focus and typing are never disturbed.
+  function measure(topic, units) {
+    const box = st.ui.measure, page = st.ui.page;
+    box.textContent = '';
+    const z = ZOOMS[st.level || 0] || 1; // the squeeze levels zoom the page and the measuring box alike
+    box.style.width = (page.getBoundingClientRect().width / z) + 'px';
+    const cs = getComputedStyle(page);
+    const gap = (parseFloat(cs.rowGap) || 0) * z;
+    const shellFor = b => { const s = document.createElement('section'); s.className = b.el.className; box.append(s); return s; };
+    const chromeOf = new Map(), contOf = new Map();
+    topic.blocks.forEach((b, bi) => {
+      if (b.atom) { chromeOf.set(bi, 0); contOf.set(bi, 0); return; }
+      const e = shellFor(b), c = e.offsetHeight;
+      e.append(h('h2', { class: 'hg-settings-h2 hg-settings-cont' }, 'x'));
+      chromeOf.set(bi, c); contOf.set(bi, Math.max(0, e.offsetHeight - c));
+      e.remove();
+    });
+    units.forEach(u => {
+      const b = topic.blocks[u.block];
+      if (b.atom) {
+        const w = document.createElement('div'); box.append(w);
+        w.append(cloneForMeasure(b.el));
+        u.h = w.getBoundingClientRect().height; u.chrome = 0; u.cont = 0;
+        return;
+      }
+      const s = shellFor(b);
+      u.nodes.forEach(n => s.append(cloneForMeasure(n)));
+      u.chrome = chromeOf.get(u.block); u.cont = contOf.get(u.block);
+      u.h = Math.max(0, s.getBoundingClientRect().height - u.chrome);
+    });
+    box.textContent = '';
+    return gap;
+  }
+  // Re-measure and re-split the active topic. Keeps the reader on the same piece when the sizes change.
+  // Squeeze levels (class on the root, page zoom): normal, tight spacing, then smaller and smaller pages.
+  const SQUEEZE = ['', '', 'hg-settings-z90', 'hg-settings-z80', 'hg-settings-z70'];
+  const ZOOMS = [1, 1, 0.9, 0.8, 0.7];
+  function layout(reset, force) {
+    if (!st || st.destroyed || !st.pg.topics.length || !visible()) return;
+    const pg = st.pg, topic = activeTopic();
+    if (!topic) return;
+    const P = PG();
+    const units = makeUnits(topic);
+    let level = 0, gap, pages, avail, over = false;
+    // Something too tall for the panel gets squeezed step by step: tighter spacing, then a smaller page, until it fits.
+    for (; level < SQUEEZE.length; level++) {
+      st.ui.root.classList.toggle('hg-settings-tight', level >= 1);
+      SQUEEZE.forEach((c, i) => { if (c) st.ui.root.classList.toggle(c, i === level); });
+      st.level = level;
+      avail = panelRoom();
+      gap = measure(topic, units);
+      pages = P.paginate(units, avail, gap);
+      over = P.overflows(units, pages, avail, gap);
+      if (!over) break;
+    }
+    if (level >= SQUEEZE.length) level = SQUEEZE.length - 1;
+    st.spill = over; // a piece still taller than the panel is clipped, never scrolled (the tests keep real pieces small enough)
+    const sig = JSON.stringify(pages) + '|' + topic.id + '|' + level;
+    let page = pg.page;
+    if (reset) page = 0;
+    else if (pg.anchor != null) page = P.pageOfUnit(pages, pg.anchor);
+    page = P.clampPage(page, pages.length);
+    const same = !force && sig === pg.sig && st.ui.page.firstChild;
+    pg.units = units; pg.pages = pages; pg.page = page; pg.sig = sig;
+    if (!same) showPage(); else syncPager();
+  }
+  // Height the settings panel has for one page, worked out from the window so it holds in every mode.
+  function panelRoom() {
+    const u = st.ui;
+    return Math.floor(st.rootH - (u.root.offsetHeight - u.panel.offsetHeight)) - 4;
+  }
+  function showPage() {
+    const pg = st.pg, topic = activeTopic(), page = st.ui.page;
+    const ae = document.activeElement;
+    page.textContent = '';
+    const idxs = pg.pages[pg.page] || [];
+    pg.anchor = idxs.length ? idxs[0] : null;
+    let run = null;
+    for (const i of idxs) {
+      const u = pg.units[i], b = topic.blocks[u.block];
+      if (b.atom) { page.append(b.el); run = null; continue; }
+      if (!run || run.block !== u.block) {
+        const shell = document.createElement('section');
+        shell.className = b.el.className;
+        const dz = b.el.getAttribute('data-cz'); if (dz) shell.setAttribute('data-cz', dz);
+        if (!u.first && b.title) shell.append(h('h2', { class: 'hg-settings-h2 hg-settings-cont' }, b.title + ' (continued)'));
+        page.append(shell);
+        run = { block: u.block, shell };
+      }
+      run.shell.append(...u.nodes);
+    }
+    const panel = st.ui.panel;
+    panel.setAttribute('aria-labelledby', 'hg-settings-tab-' + topic.id);
+    if (ae && ae !== document.body && page.contains(ae)) { try { ae.focus({ preventScroll: true }); } catch { /* ignore */ } }
+    if (st.ui.pageObs) st.ui.pageObs.takeRecords();
+    syncOnline();
+    syncPager();
+  }
+  function syncPager() {
+    const pg = st.pg, P = PG(), n = pg.pages.length || 1, p = pg.page;
+    const u = st.ui;
+    u.pager.classList.toggle('hg-settings-single', n < 2);
+    u.prev.disabled = !P.canPrev(p);
+    u.next.disabled = !P.canNext(p, n);
+    u.pageLabel.textContent = P.label(p, n);
+    u.dots.textContent = '';
+    for (let i = 0; i < n && n > 1 && n <= 8; i++) { // past 8 pages the dots would crowd; the label says where you are
+      u.dots.append(h('button', {
+        class: 'hg-settings-dot-btn', type: 'button', 'aria-label': 'Go to page ' + (i + 1) + ' of ' + n,
+        'aria-current': i === p ? 'page' : null, onclick: () => goPage(i)
+      }));
+    }
+  }
+  function goPage(p) {
+    const pg = st.pg, P = PG();
+    const np = P.clampPage(p, pg.pages.length);
+    if (np === pg.page && st.ui.page.firstChild) return;
+    pg.page = np; showPage();
+  }
+  const flip = dir => goPage(PG().step(st.pg.page, st.pg.pages.length, dir));
+  function moveTopic(dir, focus) {
+    const pg = st.pg, P = PG();
+    const i = pg.topics.findIndex(t => t.id === pg.activeId);
+    const j = P.stepTopic(i, pg.topics.length, dir);
+    if (pg.topics[j]) selectTopic(pg.topics[j].id, focus);
+  }
+  let relayoutTimer = 0;
+  function scheduleLayout() {
+    if (!st || st.destroyed) return;
+    clearTimeout(relayoutTimer);
+    const mine = st;
+    relayoutTimer = setTimeout(() => { if (st === mine && !st.destroyed) { fit(); layout(false); } }, 120);
+  }
+  // Give the settings box the exact height left under it, and freeze the page behind it.
+  // The shell keeps this view mounted while you visit other pages, so only freeze the page while it is showing.
+  const visible = () => !!(st && st.ui.root && st.ui.root.getClientRects().length);
+  // Height the page keeps under the view in normal flow: later siblings plus bottom padding, borders and margins up to the body.
+  function roomBelow(root) {
+    let sum = 0;
+    const px = v => parseFloat(v) || 0;
+    for (let e = root; e && e !== document.body && e.parentElement; e = e.parentElement) {
+      const p = e.parentElement, pcs = getComputedStyle(p);
+      sum += px(getComputedStyle(e).marginBottom);
+      if (pcs.display === 'block' || pcs.display === 'flow-root') {
+        for (let n = e.nextElementSibling; n; n = n.nextElementSibling) {
+          const cs = getComputedStyle(n);
+          if (cs.display === 'none' || cs.position === 'fixed' || cs.position === 'absolute') continue;
+          sum += n.offsetHeight + px(cs.marginTop) + px(cs.marginBottom);
+        }
+      }
+      sum += px(pcs.paddingBottom) + px(pcs.borderBottomWidth);
+    }
+    return Math.ceil(sum);
+  }
+  function fit() {
+    const root = st.ui.root;
+    // freeze first: the lock class also trims the shell's bottom padding, which roomBelow() must not count
+    document.documentElement.classList.toggle('hg-settings-lock', visible());
+    if (!visible()) { applyFrame(); return; }
+    if (window.scrollY) window.scrollTo(0, 0);
+    const top = root.getBoundingClientRect().top;
+    let zoom = 1; // the "text size" setting zooms the page body
+    try { zoom = parseFloat(getComputedStyle(document.body).zoom) || 1; } catch { /* ignore */ }
+    // whatever the page keeps under the view (its footer, bottom padding) also has to stay on screen
+    const below = roomBelow(root);
+    st.rootH = Math.max(340, Math.floor((window.innerHeight - top - 16) / zoom) - below);
+    applyFrame();
+  }
+  function applyFrame() {
+    const root = st.ui.root, ok = visible(); // always frozen and fitted while showing: no scrolling anywhere
+    root.style.height = ok ? st.rootH + 'px' : '';
+    document.documentElement.classList.toggle('hg-settings-lock', ok);
+  }
+  function onKey(e) {
+    if (!st || st.destroyed || e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return;
+    const t = e.target;
+    if (t !== document.body && !(t && st.ui.root.contains(t))) return;
+    const field = t && t.closest ? !!t.closest('input[type="text"],input[type="search"],input[type="number"],input[type="url"],input:not([type]),textarea,select,[contenteditable=""],[contenteditable="true"],[role="radio"],[role="slider"]') : false;
+    const inTabs = t && t.closest ? !!t.closest('[role="tablist"]') : false;
+    const act = PG().keyAction(e.key, { field, inTabs });
+    if (!act) return;
+    e.preventDefault();
+    if (act === 'prev') flip(-1);
+    else if (act === 'next') flip(1);
+    else if (act === 'topicPrev' || act === 'topicNext') moveTopic(act === 'topicNext' ? 1 : -1, inTabs);
+    else if (act === 'first' || act === 'last') { const ts = st.pg.topics; if (ts.length) selectTopic((act === 'first' ? ts[0] : ts[ts.length - 1]).id, true); }
+    else if (act === 'tabs') { const b = st.ui.tabs.querySelector('.hg-settings-tab[aria-selected="true"]'); if (b) b.focus(); }
+  }
+
   /* ---------- render / destroy ---------- */
+  // Build every card fresh (as before), then hand them to the topic pager.
   function rebuild() {
     if (!st || st.destroyed) return;
     st.helperBtns = [];
-    const body = st.ui.body;
-    body.textContent = '';
-    const groupHead = (t, sub) => h('div', { class: 'hg-cz-group' }, h('h2', null, t), sub ? h('p', null, sub) : null);
-    let custom = null;
+    const own = secPersonalize();
+    own.alerts = secAlerts(); own.stats = secStats(); own.widget = secWidget(); own.dashboard = secDashboard();
+    own.wallpaper = secWallpaper(); own.phone = secPhone(); own.repair = secRepair(); own.about = secAbout();
+    own.layouts = extra.layouts; own.appearance = extra.appearance; own.share = extra.share; // handed over by adoptCard
+    st.own = own;
+    st.cz = {};
     if (window.HGCustomize && typeof window.HGCustomize.render === 'function') {
-      custom = h('div', { class: 'hg-settings-custom' });
-      try { window.HGCustomize.render(custom, st.ctx); } catch (e) { custom = null; if (window.console) console.error('[customize]', e); }
+      try { window.HGCustomize.render(st.ui.src, st.ctx); adoptCustom(); } catch (e) { if (window.console) console.error('[customize]', e); }
     }
-    if (custom) body.append(groupHead('Make it yours', 'Looks, layout and names. Every change shows right away, and each group has its own reset.'), secPersonalize(), custom,
-      groupHead('Everything else', 'Alerts, data, the desktop widget and repairs.'));
-    else body.append(secPersonalize());
-    body.append(secAlerts(), secStats(), secWidget(), secDashboard(), secWallpaper(), secPhone(), secRepair(), secAbout());
-    syncOnline();
+    setTopics();
+  }
+  // Pick the cards out of what customize.js drew. It redraws itself (resets, edits), so this runs again then.
+  function adoptCustom() {
+    const wrap = st.ui.src.querySelector('.hg-cz');
+    if (!wrap || wrap === st.czWrap) return false;
+    st.czWrap = wrap;
+    const cz = {};
+    Array.from(wrap.children).forEach(k => {
+      const g = k.getAttribute && k.getAttribute('data-cz');
+      if (g) cz[g] = k;
+      else if (k.classList.contains('hg-cz-preview')) cz.preview = k;
+    });
+    st.cz = cz;
+    if (st.ui.srcObs) st.ui.srcObs.takeRecords();
+    return true;
   }
 
   function render(container, ctx) {
@@ -913,24 +1267,48 @@
     st = {
       ctx: ctx || {}, container, s: local.s, stamp: local.stamp, helper: null, dirty: false,
       icons: undefined, status: undefined, sensors: undefined, nameDraft: null, aiNameDraft: null,
-      helperBtns: [], ui: {}, destroyed: false
+      helperBtns: [], ui: {}, destroyed: false, own: {}, cz: {}, czWrap: null,
+      pg: { topics: [], activeId: null, page: 0, pages: [], units: [], anchor: null, sig: '' }
     };
     applyLook();
     const saveNote = h('span', { class: 'hg-settings-savenote', hidden: true, role: 'status', 'aria-live': 'polite' });
     const banner = h('div', { class: 'hg-settings-banner', hidden: true, role: 'note' },
-      "The app's background part is not running, so buttons that change Windows are turned off for now. ",
-      'Everything you change here is still saved on this PC.');
-    const body = h('div', { class: 'hg-settings-body' });
+      "The app's background part is not running, so buttons that change Windows are off for now. ",
+      'Changes are still saved on this PC.');
+    const tabs = h('div', { class: 'hg-settings-tabs', role: 'tablist', 'aria-label': 'Settings topics' });
+    const page = h('div', { class: 'hg-settings-body hg-settings-page' });
+    const panel = h('div', { class: 'hg-settings-panel', id: 'hg-settings-panel', role: 'tabpanel' }, page);
+    const prev = h('button', { class: 'hg-settings-btn hg-settings-pgbtn', type: 'button', onclick: () => flip(-1) }, 'Previous');
+    const next = h('button', { class: 'hg-settings-btn hg-settings-pgbtn', type: 'button', onclick: () => flip(1) }, 'Next');
+    const dots = h('div', { class: 'hg-settings-dots' });
+    const pageLabel = h('span', { class: 'hg-settings-pagelabel', 'aria-live': 'polite' });
+    const pager = h('nav', { class: 'hg-settings-pager', 'aria-label': 'Settings pages' }, prev, h('div', { class: 'hg-settings-pgmid' }, dots, pageLabel, saveNote), next);
+    const measureBox = h('div', { class: 'hg-settings-measure', 'aria-hidden': 'true' });
+    const src = h('div', { class: 'hg-settings-src', hidden: true });
     const root = h('div', { class: 'hg-settings' },
-      h('header', { class: 'hg-settings-head' },
-        h('div', null,
-          h('h1', { class: 'hg-settings-h1' }, 'Settings'),
-          h('p', { class: 'hg-settings-lede' }, 'Every change saves by itself. Tap ⓘ to learn more about a setting.')),
-        saveNote),
-      banner, body);
-    st.ui = { root, body, saveNote, banner };
+      h('h1', { class: 'hg-settings-sr' }, 'Settings'),
+      banner, tabs, panel, pager, measureBox, src);
+    st.ui = { root, page, panel, tabs, pager, prev, next, dots, pageLabel, measure: measureBox, src, saveNote, banner };
     container.textContent = '';
     container.append(root);
+    fit();
+    // customize.js redraws itself on resets and edits: pick up the new cards and show them again
+    if (typeof MutationObserver === 'function') {
+      st.ui.srcObs = new MutationObserver(() => { if (st && !st.destroyed && adoptCustom()) setTopics(); });
+      st.ui.srcObs.observe(src, { childList: true });
+      // content that grows or shrinks on its own (status, icons, messages): re-split if the pages change
+      st.ui.pageObs = new MutationObserver(scheduleLayout);
+      st.ui.pageObs.observe(page, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
+    }
+    if (typeof ResizeObserver === 'function') {
+      st.ui.resObs = new ResizeObserver(scheduleLayout);
+      st.ui.resObs.observe(panel);
+    }
+    st.onResize = () => scheduleLayout();
+    window.addEventListener('resize', st.onResize);
+    window.addEventListener('hashchange', st.onResize);
+    st.onKey = onKey;
+    document.addEventListener('keydown', st.onKey);
     rebuild();
     loadSettings();
     loadIcons();
@@ -984,7 +1362,12 @@
     st.destroyed = true;
     clearInterval(st.timer);
     clearTimeout(st.noteTimer);
+    clearTimeout(relayoutTimer);
     if (st.obs) st.obs.disconnect();
+    for (const k of ['srcObs', 'pageObs', 'resObs']) { const o = st.ui && st.ui[k]; if (o) o.disconnect(); }
+    if (st.onResize) { window.removeEventListener('resize', st.onResize); window.removeEventListener('hashchange', st.onResize); }
+    if (st.onKey) document.removeEventListener('keydown', st.onKey);
+    document.documentElement.classList.remove('hg-settings-lock');
     if (st.off) { try { st.off(); } catch { /* ignore */ } }
     clearTimeout(st.pushTimer);
     if (st.off2) { try { st.off2(); } catch { /* ignore */ } }
@@ -998,6 +1381,14 @@
     title: 'Settings',
     icon: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
     render,
-    destroy
+    destroy,
+    // The shell hands over its own "Layouts" card so it shows inside the Sidebar menu topic.
+    adoptCard(el, slot) {
+      slot = slot || 'layouts';
+      if (!el || extra[slot] === el && st && st.own && st.own[slot] === el) return;
+      extra[slot] = el;
+      try { el.style.marginTop = ''; } catch { /* ignore */ }
+      if (st && !st.destroyed) { st.own[slot] = el; setTopics(); }
+    }
   };
 })();
