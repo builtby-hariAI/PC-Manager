@@ -1,8 +1,8 @@
 {
   "kit": "hari-app-kit",
-  "commit": "65cfd4d",
+  "commit": "4c5b962",
   "branch": "main",
-  "tag": "v0.3.0",
+  "tag": "v0.3.1",
   "dirty": false,
   "packages": [
     "updater",
