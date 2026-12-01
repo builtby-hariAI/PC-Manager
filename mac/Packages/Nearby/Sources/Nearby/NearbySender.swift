@@ -133,13 +133,16 @@ public struct NearbySender: Sendable {
                 let status = try await transport.upload(to: peer, pathAndQuery: url, source: src, size: m.size) { bytes in
                     onProgress(NearbyProgress(sessionId: sid, fileId: m.id, fileName: m.fileName, bytes: bytes, total: m.size, peer: peer.info.alias, done: false))
                 }
+                try Task.checkCancellation()   // cancelled while this file was going out: it does not count as sent
                 if status != 200 { throw status == 422 ? NearbyError.checksumMismatch : NearbyError.uploadFailed(status) }
                 sent.append(m.fileName)
             }
         } catch {
             // tell the receiver so it removes partial files
-            _ = try? await transport.request(to: peer, method: "POST", pathAndQuery: "\(NearbyProto.api)/cancel?sessionId=\(enc(sid))", body: nil)
-            throw error
+            // (in a task of its own: inside a cancelled send the request would be cancelled before it left)
+            let transport = self.transport
+            await Task { _ = try? await transport.request(to: peer, method: "POST", pathAndQuery: "\(NearbyProto.api)/cancel?sessionId=\(enc(sid))", body: nil) }.value
+            throw Task.isCancelled ? CancellationError() : error
         }
         return NearbySendResult(sessionId: sid, sent: sent, skipped: skipped)
     }

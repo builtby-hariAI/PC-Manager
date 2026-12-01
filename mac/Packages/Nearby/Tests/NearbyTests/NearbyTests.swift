@@ -224,6 +224,42 @@ final class ProbedPeerTests: XCTestCase {
     }
 }
 
+/// Answers prepare-upload with a token for every file; the upload cancels the calling task and still reports 200,
+/// like a transfer that was cancelled just as its last file went through.
+private struct CancelDuringUploadTransport: NearbyTransport {
+    let cancelNotices = Counter()
+    final class Counter: @unchecked Sendable {
+        private let lock = NSLock(); private var n = 0
+        var value: Int { lock.lock(); defer { lock.unlock() }; return n }
+        func bump() { lock.lock(); n += 1; lock.unlock() }
+    }
+    func request(to peer: NearbyPeer, method: String, pathAndQuery: String, body: JSONValue?) async throws -> NearbyResponse {
+        if pathAndQuery.hasPrefix("\(NearbyProto.api)/cancel") { cancelNotices.bump(); return NearbyResponse(200, nil) }
+        var tokens: [String: JSONValue] = [:]
+        for id in (body?["files"]?.object ?? [:]).keys { tokens[id] = .string("t") }
+        return NearbyResponse(200, .object(["sessionId": .string("s"), "files": .object(tokens)]))
+    }
+    func upload(to peer: NearbyPeer, pathAndQuery: String, source: NearbyFileSource, size: Int64, progress: @escaping @Sendable (Int64) -> Void) async throws -> Int {
+        withUnsafeCurrentTask { $0?.cancel() }
+        return 200
+    }
+}
+
+final class SenderCancellationTests: XCTestCase {
+    /// A send cancelled during its (last) upload throws instead of reporting the file as sent, and still tells the receiver.
+    func testACancelledSendThrowsEvenWhenTheUploadAnswered200() async {
+        let transport = CancelDuringUploadTransport()
+        let sender = NearbySender(transport: transport, myInfo: NearbyInfo(alias: "me", fingerprint: "aa", port: 1))
+        let peer = NearbyPeer(info: NearbyInfo(alias: "x", fingerprint: "bb", port: 1), address: "127.0.0.1", port: 1)
+        let result = await Task { try await sender.send([.data(name: "a.txt", Data([1]))], to: peer) }.result
+        switch result {
+        case .success: XCTFail("a cancelled send must not report success")
+        case .failure(let error): XCTAssertTrue(error is CancellationError, "\(error)")
+        }
+        XCTAssertEqual(transport.cancelNotices.value, 1, "the receiver is told, so it removes partial files")
+    }
+}
+
 #if canImport(Network) && canImport(Security)
 import Network
 
@@ -509,6 +545,35 @@ final class TransportShutdownTests: XCTestCase {
         let result = await req.result
         if case .success = result { XCTFail("nothing answers there") }
         XCTAssertLessThan(Date().timeIntervalSince(started), 5, "shutdown must not wait for the 10 s timeout")
+    }
+
+    /// An upload in flight (a peer that never answers) ends when the Swift Task running it is cancelled, well before its timeout.
+    func testCancellingTheTaskEndsAnUploadInFlight() async {
+        let t = NearbyURLSessionTransport(withoutIdentity: ())
+        defer { t.shutdown() }
+        let silent = NearbyPeer(info: NearbyInfo(alias: "x", fingerprint: "bb", port: 53317), address: "10.255.255.1", port: 53317)
+        let started = Date()
+        let up = Task { try await t.upload(to: silent, pathAndQuery: "\(NearbyProto.api)/upload", source: .data(name: "a", Data(count: 1 << 20)), size: 1 << 20, progress: { _ in }) }
+        try? await Task.sleep(nanoseconds: 200_000_000)
+        up.cancel()
+        let result = await up.result
+        if case .success = result { XCTFail("a cancelled upload must throw") }
+        XCTAssertLessThan(Date().timeIntervalSince(started), 5, "cancelling must not wait for the timeout")
+    }
+
+    /// A Task cancelled before the upload even starts never leaves it running: the URLSession task is cancelled as soon as it exists.
+    func testAnUploadStartedInACancelledTaskEndsAtOnce() async {
+        let t = NearbyURLSessionTransport(withoutIdentity: ())
+        defer { t.shutdown() }
+        let silent = NearbyPeer(info: NearbyInfo(alias: "x", fingerprint: "bb", port: 53317), address: "10.255.255.1", port: 53317)
+        let started = Date()
+        let up = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return try await t.upload(to: silent, pathAndQuery: "\(NearbyProto.api)/upload", source: .data(name: "a", Data([1])), size: 1, progress: { _ in })
+        }
+        let result = await up.result
+        if case .success = result { XCTFail("a cancelled upload must throw") }
+        XCTAssertLessThan(Date().timeIntervalSince(started), 5, "cancelling must not wait for the timeout")
     }
 
     /// A request whose session was evicted from the pinned cache (more than 32 other peers since) still ends at shutdown.

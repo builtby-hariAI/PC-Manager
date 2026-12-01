@@ -246,8 +246,7 @@ final class NearbyModel: ObservableObject {
                 let r = try await service.send(files.map { .file($0) }, to: dev.peer, pin: pinValue, onProgress: { [weak self] p in
                     Task { @MainActor in self?.progress = p.total > 0 ? Double(p.bytes) / Double(p.total) : nil }
                 })
-                status = r.nothingToDo ? "\(dev.alias) declined or took nothing." : "Sent \(r.sent.count) file(s) to \(dev.alias)."
-                if !r.nothingToDo { droppedFiles = [] }
+                sendFinished(batch: files, sent: r.sent, nothingToDo: r.nothingToDo, alias: dev.alias)
             } catch let e as NearbyError {
                 status = Self.describe(e, alias: dev.alias)
             } catch {
@@ -255,6 +254,24 @@ final class NearbyModel: ObservableObject {
             }
             progress = nil
         }
+    }
+
+    /// The end of a send of `batch`: only the files of that batch the receiver really took (`sent`, by file name) leave
+    /// the list. Files it skipped stay for another try, and so does anything picked or dropped while the transfer ran.
+    /// Not private so the tests can reach it without the listener (which needs the Keychain).
+    func sendFinished(batch: [URL], sent: [String], nothingToDo: Bool, alias: String) {
+        if nothingToDo { status = "\(alias) declined or took nothing."; return }
+        var names = sent
+        var done = 0
+        for u in batch {
+            guard let n = names.firstIndex(of: u.lastPathComponent) else { continue }
+            names.remove(at: n)
+            done += 1
+            if let i = droppedFiles.firstIndex(of: u) { droppedFiles.remove(at: i) }
+        }
+        let skipped = batch.count - done
+        status = skipped == 0 ? "Sent \(done) file(s) to \(alias)."
+                              : "Sent \(done) of \(batch.count) to \(alias) (\(skipped) skipped by the receiver)."
     }
 
     private static func describe(_ e: NearbyError, alias: String) -> String {

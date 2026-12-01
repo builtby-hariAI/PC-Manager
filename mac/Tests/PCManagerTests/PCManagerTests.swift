@@ -55,6 +55,27 @@ final class PCManagerTests: XCTestCase {
         XCTAssertNil(model.incoming)
     }
 
+    /// A finished send removes only what the receiver took from the batch that was sent: skipped files and files
+    /// added while the transfer ran stay in the list, and the status says the acceptance was partial.
+    @MainActor
+    func testFinishedSendKeepsSkippedAndLaterFiles() {
+        let a = URL(fileURLWithPath: "/tmp/a.txt"), b = URL(fileURLWithPath: "/tmp/b.txt"), c = URL(fileURLWithPath: "/tmp/c.txt")
+        let later = URL(fileURLWithPath: "/tmp/later.txt")
+        let model = NearbyModel()
+        model.droppedFiles = [a, b, c, later]                   // `later` was dropped during the transfer of a, b, c
+        model.sendFinished(batch: [a, b, c], sent: ["a.txt", "c.txt"], nothingToDo: false, alias: "Phone")
+        XCTAssertEqual(model.droppedFiles, [b, later])
+        XCTAssertEqual(model.status, "Sent 2 of 3 to Phone (1 skipped by the receiver).")
+
+        model.sendFinished(batch: [b], sent: ["b.txt"], nothingToDo: false, alias: "Phone")
+        XCTAssertEqual(model.droppedFiles, [later])
+        XCTAssertEqual(model.status, "Sent 1 file(s) to Phone.")
+
+        model.sendFinished(batch: [later], sent: [], nothingToDo: true, alias: "Phone")   // declined: nothing leaves the list
+        XCTAssertEqual(model.droppedFiles, [later])
+        XCTAssertEqual(model.status, "Phone declined or took nothing.")
+    }
+
     func testDropSlotsCollectFromManyQueuesInDropOrder() {
         let n = 2000
         let slots = DropSlots(count: n)

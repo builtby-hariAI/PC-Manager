@@ -8,7 +8,21 @@ import Security
 /// Sender transport: URLSession over HTTPS with our client certificate, pinned to the peer's fingerprint.
 /// The default trust evaluation is replaced by "the leaf certificate's SHA-256 equals the fingerprint we know".
 /// The check runs when a connection is made, so connections are never shared between trust policies (see SessionKey).
-final class TaskBox: @unchecked Sendable { var task: URLSessionTask? }
+/// The URLSession task behind one awaited call, so cancelling the Swift Task cancels it. Cancellation can come from any
+/// thread, and before the task exists: it is remembered, and the task is cancelled as soon as it is registered.
+final class TaskBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var task: URLSessionTask?
+    private var cancelled = false
+    func set(_ t: URLSessionTask) {
+        lock.lock(); task = t; let c = cancelled; lock.unlock()
+        if c { t.cancel() }
+    }
+    func cancel() {
+        lock.lock(); cancelled = true; let t = task; lock.unlock()
+        t?.cancel()
+    }
+}
 
 /// The certificate an unverified register probe really saw: the SHA-256 of the leaf, as lowercase hex (the same
 /// hashing and form the pinning uses). nil until the TLS handshake of the probe has shown one.
@@ -218,10 +232,10 @@ public final class NearbyURLSessionTransport: NSObject, NearbyTransport, URLSess
             try await withCheckedThrowingContinuation { (k: CheckedContinuation<(Data, URLResponse?), Error>) in
                 do {
                     let t = try makeTask(for: peer, replyCap: Self.jsonReplyCap, probe: probe, finish: { k.resume(with: $0) }) { s in s.dataTask(with: r) }
-                    box.task = t; t.resume()
+                    t.resume(); box.set(t)
                 } catch { k.resume(throwing: error) }
             }
-        } onCancel: { box.task?.cancel() }
+        } onCancel: { box.cancel() }
         return NearbyResponse((resp as? HTTPURLResponse)?.statusCode ?? 0, try? JSONValue.parse(data))
     }
 
@@ -229,18 +243,21 @@ public final class NearbyURLSessionTransport: NSObject, NearbyTransport, URLSess
         var r = try makeRequest(peer, "POST", pathAndQuery)
         r.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
         r.setValue(String(size), forHTTPHeaderField: "Content-Length")
-        return try await withCheckedThrowingContinuation { (k: CheckedContinuation<Int, Error>) in
-            let done: Finish = { k.resume(with: $0.map { ($0.1 as? HTTPURLResponse)?.statusCode ?? 0 }) }
-            do {
-                let t = try makeTask(for: peer, progress: progress, replyCap: Self.uploadReplyCap, finish: done) { s in
-                    switch source {
-                    case .file(let u): return s.uploadTask(with: r, fromFile: u)   // streamed from disk
-                    case .data(_, let d): return s.uploadTask(with: r, from: d)
+        let box = TaskBox()
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (k: CheckedContinuation<Int, Error>) in
+                let done: Finish = { k.resume(with: $0.map { ($0.1 as? HTTPURLResponse)?.statusCode ?? 0 }) }
+                do {
+                    let t = try makeTask(for: peer, progress: progress, replyCap: Self.uploadReplyCap, finish: done) { s in
+                        switch source {
+                        case .file(let u): return s.uploadTask(with: r, fromFile: u)   // streamed from disk
+                        case .data(_, let d): return s.uploadTask(with: r, from: d)
+                        }
                     }
-                }
-                t.resume()
-            } catch { k.resume(throwing: error) }
-        }
+                    t.resume(); box.set(t)
+                } catch { k.resume(throwing: error) }
+            }
+        } onCancel: { box.cancel() }   // cancelling the send stops the bytes, not just the wait
     }
 
     // MARK: delegate
