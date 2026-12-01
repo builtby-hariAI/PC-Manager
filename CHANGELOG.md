@@ -4,6 +4,14 @@ All notable changes to PC Manager. Versions follow [Semantic Versioning](https:/
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-01
+
+First stable release. Includes everything from the betas, plus:
+
+### Changed
+- Settings is a paged view with topics, keyboard navigation (arrows flip pages and topics, Escape closes) and focus that follows the page.
+- The app and its installer are versioned 1.0.0.
+
 ## [0.2.0-beta.3] - Windows Beta
 
 ### Added
