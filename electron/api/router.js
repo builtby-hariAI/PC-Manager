@@ -3,33 +3,35 @@
 // The page's /api/* surface, served in-process (no TCP port). See docs/ENDPOINTS.md for the full inventory.
 // Ported: the routes the Home / dashboard / guides / launch pad views need. Every other known route answers
 // 501 { ok:false, notPorted:true } so the page degrades instead of breaking; unknown routes answer 404.
+// Route modules load on first use, not at startup (RAM): a Proxy that requires the file on first property access.
+const lazy = (file) => { let m = null; return new Proxy({}, { get: (_t, k) => (m || (m = require(file)))[k] }); };
 const platform = require('../platform');
 const settings = require('../settings');
 const telemetry = require('./telemetry');
-const history = require('./history');
-const journal = require('./journal');
-const projects = require('./projects');
-const updates = require('./updates');
+const history = lazy('./history');
+const journal = lazy('./journal');
+const projects = lazy('./projects');
+const updates = lazy('./updates');
 const cleanup = require('./cleanup');
-const storage = require('./storage');
-const codestats = require('./codestats');
-const energy = require('./energy');
-const games = require('./games');
-const report = require('./report');
-const hariai = require('./hariai');
+const storage = lazy('./storage');
+const codestats = lazy('./codestats');
+const energy = lazy('./energy');
+const games = lazy('./games');
+const report = lazy('./report');
+const hariai = lazy('./hariai');
 const gamemode = require('./gamemode');
 const stats = require('./stats');
-const ready = require('./ready');
-const icons = require('./icons');
-const clips = require('./clips');
-const netstats = require('./netstats');
-const bench = require('./bench');
-const crashlog = require('./crashlog');
-const help = require('./help');
-const setupbyhari = require('./setupbyhari');
+const ready = lazy('./ready');
+const icons = lazy('./icons');
+const clips = lazy('./clips');
+const netstats = lazy('./netstats');
+const bench = lazy('./bench');
+const crashlog = lazy('./crashlog');
+const help = lazy('./help');
+const setupbyhari = lazy('./setupbyhari');
 const fs = require('fs');
 const path = require('path');
-const { createRunner } = require('../../fixes/runner');
+const createRunner = (...a) => require('../../fixes/runner').createRunner(...a);
 
 const VERSION = require('../../package.json').version;
 
