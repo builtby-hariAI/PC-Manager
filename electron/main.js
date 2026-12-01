@@ -203,7 +203,7 @@ function startServices() {
   });
   notify.set(n); n.start();
   // opt-in "share live stats with my devices (Tailscale only)": off by default; runs only while the app is open
-  const sh = shareStats.create({ settings, getStats: () => stats.stats(), getGameMode: () => { const e = gamemode.engine(); return { active: !!(e && e.isActive()) }; }, getGaming: () => require('./api/gamedetect').detect() });
+  const sh = shareStats.create({ settings, getSensors: () => platform.readSensors(), getStatus: () => platform.systemStatus(), getGame: () => require('./api/gamedetect').detectNamed() });
   shareSvc = sh; sh.sync(); settings.onChange(() => sh.sync());
 }
 

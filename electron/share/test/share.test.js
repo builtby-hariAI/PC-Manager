@@ -185,7 +185,7 @@ test('the server follows the setting and stops when it is turned off or the app 
   const ui = { 'ui.shareStats': false, 'ui.shareStatsPort': 0 };
   const settings = { load: () => ({ ui }) };
   const t = fakeTs();
-  const svc = share.create({ settings, getStats: async () => null, getGameMode: () => null, getGaming: () => null, tailscale: t, allowLoopbackForTests: true });
+  const svc = share.create({ settings, getSensors: async () => null, getStatus: async () => null, getGame: async () => ({ detected: false }), getProcs: async () => null, tailscale: t, allowLoopbackForTests: true });
   await svc.sync(); assert.strictEqual(svc.server.running(), false);   // OFF by default
   ui['ui.shareStats'] = true; await svc.sync(); assert.strictEqual(svc.server.running(), true);
   const { port } = svc.server.address();

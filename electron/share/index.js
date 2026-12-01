@@ -4,16 +4,21 @@
 // ui keys: ui.shareStats (bool), ui.shareStatsPort (1024-65535), ui.shareStatsAllow (list of node ids / full MagicDNS names / "user:<login>"; default = same tailnet user only, never a shared-in node).
 const server = require('./server');
 const tailscale = require('./tailscale');
-const { buildSnapshot } = require('./snapshot');
+const os = require('os');
+const { buildHubSnapshot, buildGameFeed, createGameTracker } = require('./hubfeed');
+const procs = require('./procs');
 
-function create({ settings, getStats, getGameMode, getGaming, tailscale: ts = tailscale.create(), allowLoopbackForTests = false }) {
+// getSensors / getStatus: full sensor + basic status readers; getGame: () => { detected, name } (the Game Mode detector); getFps: () => number | null (no safe FPS source yet)
+function create({ settings, getSensors, getStatus, getGame, getFps = () => null, getProcs = procs.create(), host = () => os.hostname(), tailscale: ts = tailscale.create(), allowLoopbackForTests = false }) {
   const cfg = () => { const ui = settings.load().ui || {}; return { on: ui['ui.shareStats'] === true, port: ui['ui.shareStatsPort'], allow: ui['ui.shareStatsAllow'] }; };
+  const tracker = createGameTracker({ detectNamed: getGame, fps: getFps });
   const srv = server.create({
     tailscale: ts, allowLoopbackForTests, getSettings: cfg,
     getSnapshot: async (meta) => {
-      const [st, gm, det] = await Promise.all([getStats().catch(() => null), Promise.resolve().then(getGameMode).catch(() => null), Promise.resolve().then(getGaming).catch(() => null)]);
-      return buildSnapshot({ stats: st, gameMode: gm, detect: det }, meta);
+      const [sensors, status, top, game] = await Promise.all([Promise.resolve().then(getSensors).catch(() => null), Promise.resolve().then(getStatus).catch(() => null), Promise.resolve().then(getProcs).catch(() => null), tracker().catch(() => null)]);
+      return buildHubSnapshot({ sensors, status, procs: top, game, host: host() }, meta);
     },
+    getGame: async (meta) => buildGameFeed(await tracker().catch(() => null), meta),
   });
   let chain = Promise.resolve(), lastKey = '';
   // serialized so a quick on/off/on never leaves two servers

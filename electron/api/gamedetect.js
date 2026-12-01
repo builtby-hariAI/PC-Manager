@@ -3,7 +3,7 @@
 // Game start signal for GET /v1/game_detect (HariAI polls it to unload the AI by itself; full Game Mode still needs a click).
 // A game counts as running when (1) a process from games.json matches a known game exe or install folder, or
 // (2) the app in front covers a whole monitor (fullscreen) and is not the desktop, a browser or a video/chat app.
-// No game title leaves this module: the answer is { detected, reason, launcher? }.
+// detect() never returns a game title: { detected, reason, launcher? }. Only detectNamed() (used by the opt-in Tailscale share) adds one.
 const path = require('path');
 const { execFile } = require('child_process');
 const games = require('./games');
@@ -13,15 +13,16 @@ const NOT_GAMES = new Set(['explorer.exe', 'shellexperiencehost.exe', 'searchhos
 
 // exe names / install folders that games.json lists (fields are optional: the scanner mostly records launch URIs)
 function knownGames(list) {
-  const exes = new Map(), dirs = [];
+  const exes = new Map(), dirs = [], exeNames = new Map();
   for (const g of (list && list.games) || []) {
     const launcher = typeof g.launcher === 'string' ? g.launcher.toLowerCase() : 'game';
-    const add = (x) => { if (typeof x === 'string' && /\.exe$/i.test(path.basename(x))) exes.set(path.basename(x).toLowerCase(), launcher); };
+    const title = [g.name, g.title, g.displayName].find((x) => typeof x === 'string' && x.trim()) || null;
+    const add = (x) => { if (typeof x === 'string' && /\.exe$/i.test(path.basename(x))) { exes.set(path.basename(x).toLowerCase(), launcher); exeNames.set(path.basename(x).toLowerCase(), title); } };
     add(g.exe); add(g.exeName); add(g.process); (Array.isArray(g.processes) ? g.processes : []).forEach(add);
     if (g.launch && g.launch.kind === 'exe') add(g.launch.exe);
-    for (const k of ['installDir', 'installPath', 'path', 'dir']) if (typeof g[k] === 'string' && g[k].length > 5) dirs.push({ dir: g[k].replace(/[\\/]+$/, '').toLowerCase() + '\\', launcher });
+    for (const k of ['installDir', 'installPath', 'path', 'dir']) if (typeof g[k] === 'string' && g[k].length > 5) dirs.push({ dir: g[k].replace(/[\\/]+$/, '').toLowerCase() + '\\', launcher, title });
   }
-  return { exes, dirs };
+  return { exes, dirs, exeNames };
 }
 
 // pure: the part the tests drive. procs = [{name, path?}], fg = { name, fullscreen } | null
@@ -35,6 +36,23 @@ function decide({ procs = [], fg = null, list = null }) {
   }
   if (fg && fg.fullscreen && !NOT_GAMES.has(String(fg.name || '').toLowerCase())) return { detected: true, reason: 'fullscreen' };
   return { detected: false, reason: null };
+}
+
+// pure: the title of the running game for the opt-in Tailscale share only (never for /v1/game_detect): the games.json title when known, else the foreground exe name. null when no game.
+function nameFor({ procs = [], fg = null, list = null }) {
+  const d = decide({ procs, fg, list });
+  if (!d.detected) return null;
+  const k = knownGames(list);
+  if (d.reason === 'known-game') {
+    for (const p of procs) {
+      const n = String(p.name || '').toLowerCase();
+      if (k.exes.has(n)) return k.exeNames.get(n) || n.replace(/\.exe$/, '');
+      const pp = String(p.path || '').toLowerCase();
+      const hit = pp && k.dirs.find((x) => pp.startsWith(x.dir));
+      if (hit) return hit.title || n.replace(/\.exe$/, '');
+    }
+  }
+  return String((fg && fg.name) || 'game').replace(/\.exe$/i, '') || 'game';
 }
 
 // ---- real inputs (Windows). The foreground/fullscreen part is EVENT-DRIVEN (fgwatch.js: SetWinEventHook + SHQueryUserNotificationState in a helper
@@ -58,19 +76,22 @@ async function realInputs() {
 }
 
 // cached 4 s so a poller (HariAI every few seconds) costs at most one short child per 4 s
-let last = { t: 0, v: null, p: null };
-async function detect({ inputs = realInputs, now = Date.now, list = games.readList(), ttlMs = 4000 } = {}) {
-  if (last.v && now() - last.t < ttlMs) return last.v;
+let last = { t: 0, v: null, p: null, name: null };
+function run({ inputs = realInputs, now = Date.now, list = games.readList(), ttlMs = 4000 } = {}) {
+  if (last.v && now() - last.t < ttlMs) return Promise.resolve(last);
   if (last.p) return last.p;
   last.p = Promise.resolve(inputs()).then((i) => {
     const r = { ok: true, ...decide({ procs: i.procs, fg: i.fg, list }), checkedAt: new Date(now()).toISOString() };
-    last = { t: now(), v: r, p: null };
-    return r;
-  }).catch(() => { last.p = null; return { ok: true, detected: false, reason: null }; });
+    last = { t: now(), v: r, p: null, name: nameFor({ procs: i.procs, fg: i.fg, list }) };
+    return last;
+  }).catch(() => { last.p = null; return { v: { ok: true, detected: false, reason: null }, name: null }; });
   return last.p;
 }
-const resetCache = () => { last = { t: 0, v: null, p: null }; };
+async function detect(o) { return (await run(o)).v; }
+// same detection, plus the game title; only the opt-in Tailscale share uses this
+async function detectNamed(o) { const r = await run(o); return { ...r.v, name: r.name }; }
+const resetCache = () => { last = { t: 0, v: null, p: null, name: null }; };
 
 const stopWatcher = () => { if (watcher) watcher.stop(); };
 
-module.exports = { detect, decide, knownGames, resetCache, setCacheDir, stopWatcher, NOT_GAMES };
+module.exports = { detect, detectNamed, nameFor, decide, knownGames, resetCache, setCacheDir, stopWatcher, NOT_GAMES };

@@ -1,6 +1,6 @@
 // Built by Hari - MIT License
 'use strict';
-// Opt-in, READ-ONLY stats endpoint for the owner's own devices on Tailscale. One route: GET /stats.
+// Opt-in, READ-ONLY stats endpoint for the owner's own devices on Tailscale. Two routes: GET /stats and GET /stats/game.
 // Binds ONLY to this PC's Tailscale IPv4 (never 0.0.0.0, never the LAN). Every request is checked against Tailscale whois.
 // Logs nothing but counts.
 const http = require('http');
@@ -9,7 +9,7 @@ const { isTailnetIp } = require('./tailscale');
 const DEFAULT_PORT = 47870;
 const RATE = 2;   // requests per second per source
 
-function create({ tailscale, getSnapshot, getSettings, now = Date.now, allowLoopbackForTests = false }) {
+function create({ tailscale, getSnapshot, getGame, getSettings, now = Date.now, allowLoopbackForTests = false }) {
   let srv = null, bound = null, seq = 0;
   const counts = { served: 0, forbidden: 0, notFound: 0, badMethod: 0, rateLimited: 0 };
   const buckets = new Map();   // src -> { tokens, at }
@@ -57,9 +57,9 @@ function create({ tailscale, getSnapshot, getSettings, now = Date.now, allowLoop
       if (!rate(src)) { counts.rateLimited++; return send(res, 429, { ok: false }, { 'retry-after': '1' }); }
       if (!(await allowed(src))) { counts.forbidden++; return send(res, 403, { ok: false }); }
       const path = (req.url || '').split('?')[0];
-      if (path !== '/stats') { counts.notFound++; return send(res, 404, { ok: false }); }
+      if (path !== '/stats' && !(path === '/stats/game' && getGame)) { counts.notFound++; return send(res, 404, { ok: false }); }
       if (req.method !== 'GET') { counts.badMethod++; return send(res, 405, { ok: false }, { allow: 'GET' }); }
-      const snap = await getSnapshot({ seq: ++seq, ts: now() });
+      const snap = path === '/stats/game' ? await getGame({ seq: ++seq, ts: now() }) : await getSnapshot({ seq: ++seq, ts: now() });
       counts.served++;
       return send(res, 200, snap);
     } catch { try { send(res, 500, { ok: false }); } catch { /* socket gone */ } }
