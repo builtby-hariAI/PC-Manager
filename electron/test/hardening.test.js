@@ -183,6 +183,6 @@ test('null sensors: the compact home shows an em dash or "Unknown" for missing v
   const js = fs.readFileSync(path.join(__dirname, '..', 'home', 'compact.js'), 'utf8');
   const html = fs.readFileSync(path.join(__dirname, '..', 'home', 'compact.html'), 'utf8');
   assert.ok(!js.includes("'--'") && !js.includes("'n/a'"));
-  assert.ok((js.includes(String.fromCharCode(92) + 'u2014') || js.includes('—')) && js.includes("'Unknown'"));
-  assert.ok(!/id="(cpu|gpu|ram|temp)-n">--</.test(html));
+  assert.ok((js.includes(String.fromCharCode(92) + 'u2014') || js.includes('—')) && js.includes("'Waiting for the sensors'"));
+  assert.ok(!/id="(cpu|gpu|ram|fan)-n">--</.test(html));
 });

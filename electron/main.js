@@ -1,6 +1,6 @@
 // Built by Hari - MIT License
 'use strict';
-const { app, BrowserWindow, protocol, shell, dialog, ipcMain, Menu, Tray, nativeImage, Notification } = require('electron');
+const { app, BrowserWindow, protocol, shell, dialog, ipcMain, Menu, Tray, nativeImage, Notification, nativeTheme } = require('electron');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
@@ -23,6 +23,7 @@ const licenses = lazy('./licenses');
 const firstrun = require('./firstrun');
 const firstrunWindow = lazy('./firstrun/confirm');
 const home = require('./home/home');
+const themeBg = require('./theme/bg');
 const welcome = lazy('./welcome');
 const setupbyhari = require('./api/setupbyhari');
 const gamemode = require('./api/gamemode');
@@ -69,7 +70,7 @@ function payloadDir() {
   return cands.find((p) => fs.existsSync(path.join(p, 'StartHere', 'index.html'))) || cands[1];
 }
 
-const THEME_FILES = /^\/theme\/(?:pcm-theme\.css|fonts\/inter-latin-(?:400|500|600|700)\.woff2)$/;
+const THEME_FILES = /^\/theme\/(?:(?:pcm-theme|tokens|components)\.css|fonts\/inter-latin-wght-normal\.woff2)$/;
 const json = (status, obj) => new Response(JSON.stringify(obj), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } });
 
 function registerProtocol() {
@@ -139,7 +140,7 @@ let welcomePending = false;
 function createWindow() {
   welcomePending = welcome.needsWelcome(settings.load());
   win = new BrowserWindow({
-    ...(startFull() && !welcomePending ? FULL : COMPACT), show: false, backgroundColor: '#181c3c', title: 'PC Manager', autoHideMenuBar: true, icon: brandIcon(256),
+    ...(startFull() && !welcomePending ? FULL : COMPACT), show: false, backgroundColor: themeBg.windowBg(nativeTheme.shouldUseDarkColors), title: 'PC Manager', autoHideMenuBar: true, icon: brandIcon(256),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true,
@@ -157,12 +158,13 @@ function createWindow() {
   win.loadURL(ORIGIN + (welcomePending ? '/welcome' : startFull() ? '/' : '/home'));
 }
 
-// The window opens to the compact home; "Full dashboard" widens it and loads the full page, and back.
+// 1.0: the window opens to the full dashboard; the compact view is one click away. The last choice is remembered (ui["ui.startView"] = 'full' | 'compact').
 const FULL = { width: 1280, height: 860, minWidth: 900, minHeight: 600 };
 const COMPACT = { width: 480, height: 780, minWidth: 360, minHeight: 520 };
-const startFull = () => settings.load().ui['ui.startView'] === 'full';
+const startFull = () => settings.load().ui['ui.startView'] !== 'compact';
 function switchView(full, hash) {
   if (!win || win.isDestroyed()) return false;
+  try { settings.patch({ ui: { 'ui.startView': full ? 'full' : 'compact' } }); } catch { /* the choice is only a convenience */ }
   const d = full ? FULL : COMPACT;
   win.setMinimumSize(d.minWidth, d.minHeight);
   win.setSize(d.width, d.height);

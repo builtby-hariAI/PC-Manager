@@ -1,0 +1,26 @@
+// Built by Hari - MIT License
+'use strict';
+// The name the greeting may use: the Windows account name when it looks like a person's name, else '' (the greeting then says just "Good evening").
+// Never a placeholder and never a hard-coded name. Nothing leaves the PC.
+const os = require('os');
+
+const GENERIC = /^(you|user|users|admin|administrator|owner|guest|default|defaultuser|pc|home|player|gamer|student|public|temp|wdagutilityaccount)$/i;
+
+// pure: the first usable name from a typed one (Settings) or an account name, tidied: letters, spaces, apostrophes, dashes; 1..24 chars
+function cleanName(raw) {
+  let n = String(raw == null ? '' : raw).replace(/[^A-Za-z\u00c0-\u024f '\-.]/g, ' ').replace(/[._]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 24).trim();
+  if (!n || GENERIC.test(n) || (n.match(/[A-Za-zÀ-ɏ]/g) || []).length < 2) return '';
+  if (n === n.toLowerCase()) n = n.replace(/(^|[ '-])([a-z\u00e0-\u024f])/g, (m, a, b) => a + b.toUpperCase());   // account names are often all lower case
+  return n;
+}
+
+// custom = ui["ui.greetName"] from settings (may be '' or the build's default placeholder)
+function displayName(custom, info) {
+  const typed = cleanName(custom);
+  if (typed) return typed;
+  let u = info;
+  if (u === undefined) { try { u = os.userInfo(); } catch { u = null; } }
+  return cleanName(u && u.username);
+}
+
+module.exports = { cleanName, displayName, GENERIC };

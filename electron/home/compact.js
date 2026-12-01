@@ -27,22 +27,31 @@
   }
   function push(a, v) { if (n(v)) { a.push(v); if (a.length > 60) a.shift(); } }
 
+  // ---- greeting: "Good evening, Name" when the app knows a name (typed in Settings, else the Windows account), else just "Good evening"
+  function greeting(name) {
+    var h = new Date().getHours(), lead = 'Good ' + (h >= 5 && h < 12 ? 'morning' : h >= 12 && h < 18 ? 'afternoon' : 'evening');
+    var typed = String((S.settings.ui || {})['ui.greetName'] || '').trim();
+    var n = /^(you|)$/i.test(typed) || typed.length > 24 ? String(name || '') : typed;
+    return n ? lead + ', ' + n : lead;
+  }
+
   // ---- live tiles
   function paint(h) {
     var cpu = h.cpu || {}, gpu = h.gpu || {}, ram = h.ram || {};
+    var tt = function (v) { return n(v) ? v + ' \u00b0C' : ''; };
+    var cleanName = function (s, max) { return String(s || '').replace(/\(R\)|\(TM\)|CPU|Processor|NVIDIA GeForce /g, '').replace(/\s+/g, ' ').trim().slice(0, max); };
+    setText('title', greeting(h.name));
     setText('cpu-n', n(cpu.loadPct) ? cpu.loadPct + '%' : '\u2014');
-    setText('cpu-s', cpu.name ? cpu.name.replace(/\(R\)|\(TM\)|CPU|Processor/g, '').replace(/\s+/g, ' ').trim().slice(0, 34) : ' ');
+    setText('cpu-s', [tt(cpu.tempC), cleanName(cpu.name, 28)].filter(Boolean).join(' \u00b7 ') || 'Waiting for the sensors');
     setText('gpu-n', n(gpu.loadPct) ? gpu.loadPct + '%' : '\u2014');
-    setText('gpu-s', gpu.name ? (gpu.name.replace('NVIDIA GeForce ', '').slice(0, 24) + (n(gpu.vramUsedMB) && n(gpu.vramTotalMB) ? ' · ' + (gpu.vramUsedMB / 1024).toFixed(1) + '/' + (gpu.vramTotalMB / 1024).toFixed(0) + ' GB' : '')) : 'No graphics reading');
+    setText('gpu-s', gpu.name || n(gpu.tempC) ? [tt(gpu.tempC), cleanName(gpu.name, 22), n(gpu.vramUsedMB) && n(gpu.vramTotalMB) ? (gpu.vramUsedMB / 1024).toFixed(1) + '/' + (gpu.vramTotalMB / 1024).toFixed(0) + ' GB' : ''].filter(Boolean).join(' \u00b7 ') : 'No graphics card found');
     setText('ram-n', n(ram.usedGB) ? ram.usedGB.toFixed(1) + ' GB' : '\u2014');
-    setText('ram-s', n(ram.totalGB) ? 'of ' + ram.totalGB.toFixed(0) + ' GB · ' + (ram.pct || 0) + '%' : ' ');
+    setText('ram-s', n(ram.totalGB) ? 'of ' + ram.totalGB.toFixed(0) + ' GB \u00b7 ' + (ram.pct || 0) + '%' : ' ');
     var b = $('ram-b'); if (b) b.style.width = (ram.pct || 0) + '%';
-    var hot = Math.max(n(cpu.tempC) ? cpu.tempC : 0, n(gpu.tempC) ? gpu.tempC : 0);
     var a = S.settings.alerts || {}, ct = a.cpuTempC || 86, gt = a.gpuTempC || 84;
-    setText('temp-n', hot ? hot + ' °C' : '\u2014');
-    var t = $('temp-n'); if (t) t.className = 'num ' + (hot ? (cpu.tempC >= ct || gpu.tempC >= gt ? 'dn' : (cpu.tempC >= ct - 8 || gpu.tempC >= gt - 8 ? 'wn' : 'up')) : '');
-    setText('temp-s', 'CPU ' + (n(cpu.tempC) ? cpu.tempC + ' °C' : 'Unknown'));
-    setText('temp-s2', 'GPU ' + (n(gpu.tempC) ? gpu.tempC + ' °C' : 'Unknown'));
+    var tone = function (t, lim) { return !n(t) ? '' : t >= lim ? 'bad' : t >= lim - 8 ? 'warn' : ''; };
+    var setTone = function (id, v) { var e = $(id); if (!e) return; if (v) e.setAttribute('data-tone', v); else e.removeAttribute('data-tone'); };
+    setTone('t-cpu', tone(cpu.tempC, ct)); setTone('t-gpu', tone(gpu.tempC, gt));
     var f = $('fans');
     if (f) {
       var list = h.fans || [];
@@ -50,6 +59,7 @@
       if (!list.length) f.textContent = h.source === 'basic' ? 'Fan readings need the sensors. Start them from the Ready check.' : 'No fan readings yet';
       list.forEach(function (x) { var s = document.createElement('span'); s.textContent = x.name + ' ' + x.rpm + ' rpm'; f.appendChild(s); });
     }
+    setText('fan-n', (h.fans || []).length ? h.fans[0].rpm + ' rpm' : '\u2014');
     push(S.hist.cpu, cpu.loadPct); push(S.hist.gpu, gpu.loadPct); spark('cpu-g', S.hist.cpu); spark('gpu-g', S.hist.gpu);
     setText('sub', h.source === 'basic' ? 'Basic readings (sensors are off)' : 'Live from this PC');
     gm(h.gameMode);
@@ -59,10 +69,10 @@
   function fmtTime(iso) { try { return new Date(iso).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); } catch (e) { return ''; } }
   function gm(g) {
     g = g || { active: false }; var was = S.gm.active; S.gm = g;
-    $('gm-banner').hidden = !g.active;
-    setText('gm-since', g.since ? 'since ' + fmtTime(g.since) : '');
-    setText('gm-s', g.active ? 'On' : 'Off');
-    var b = $('gm-btn'); if (b && !S.busy) { b.textContent = g.active ? 'Turn off' : 'Turn on'; b.className = g.active ? 'btn2' : 'btn'; }
+    var card = $('qa-gm'); if (card) card.classList.toggle('on', !!g.active);
+    setText('gm-s', g.active ? 'On' + (g.since ? ' since ' + fmtTime(g.since) : '') : 'Off');
+    setText('gm-hint', g.active ? 'Your game has the whole PC.' : 'Gives your game the whole PC.');
+    var b = $('gm-btn'); if (b && !S.busy) { b.textContent = g.active ? 'Turn off' : 'Turn on'; b.className = g.active ? 'btn2 lg' : 'btn lg'; }
     if (was !== g.active && S.bound) cues.play(g.active ? 'on' : 'off');
   }
   function toggleGm() {
@@ -78,13 +88,13 @@
 
   // ---- ready pill, cleanup, health
   function ready() {
+    var pill = function (tone, text) { cls('ready-pill', 'pill lg ' + tone); setText('ready-text', text); };
     api('GET', '/api/ready').then(function (d) {
       var s = d && d.summary;
-      if (!s) { cls('ready-pill', 'pill wait'); setText('ready-text', 'Reconnecting...'); return; }
+      if (!s) { pill('warn', 'Reconnecting...'); return; }
       var bad = s.needFix, wait = s.starting;
-      cls('ready-pill', 'pill ' + (bad ? 'bad' : wait ? 'wait' : 'ok'));
-      setText('ready-text', bad ? (bad === 1 ? '1 thing needs a fix' : bad + ' things need a fix') : wait ? 'Almost ready' : 'All systems ready');
-    }, function () { cls('ready-pill', 'pill wait'); setText('ready-text', 'Reconnecting...'); });
+      pill(bad ? 'bad' : wait ? 'warn' : 'ok', bad ? (bad === 1 ? '1 thing needs a fix' : bad + ' things need a fix') : wait ? 'Almost ready' : 'All systems ready');
+    }, function () { pill('warn', 'Reconnecting...'); });
   }
   function cleanup() {
     api('GET', '/api/cleanup').then(function (d) {
@@ -181,6 +191,14 @@
     $('shb-lock').addEventListener('click', function () { api('POST', '/api/setupbyhari/unlock', { unlocked: false }).then(loadShb); });
   }
 
+  // ---- settings behind the gear, help behind "Get help"
+  function bindChrome() {
+    var flip = function (btnId, boxId, on) { var b = $(btnId), x = $(boxId); if (!b || !x) return; var open = on === undefined ? x.hidden : on; x.hidden = !open; b.setAttribute('aria-expanded', open ? 'true' : 'false'); if (open && boxId === 'prefs') x.scrollIntoView({ block: 'nearest' }); };
+    $('gear').addEventListener('click', function () { flip('gear', 'prefs'); });
+    $('h-toggle').addEventListener('click', function () { flip('h-toggle', 'h-more'); });
+    $('h-orb').addEventListener('click', function () { flip('h-toggle', 'h-more', true); var q = $('h-q'); if (q && !$('h-ask').hidden) q.focus(); });
+  }
+
   // ---- window navigation: "Full dashboard" and the quick links resize the window through the preload bridge
   function bindNav() {
     document.addEventListener('click', function (e) {
@@ -206,6 +224,7 @@
   document.addEventListener('visibilitychange', function () { if (document.hidden) stop(); else start(); });
 
   $('gm-btn').addEventListener('click', toggleGm);
+  bindChrome();
   bindPrefs(); bindHelp(); bindShb(); bindNav();
   loadSettings().then(function () { S.bound = true; });
   loadHelp(); loadShb(); ready(); cleanup(); setInterval(function () { if (!document.hidden) ready(); }, 30000);

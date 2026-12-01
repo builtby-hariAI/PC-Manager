@@ -10,7 +10,7 @@
   const DEFAULTS = {
     appName: "PC Manager",
     appIcon: null,
-    accent: 'sky',
+    accent: 'shore',
     theme: 'dark',
     showNote: true,
     alertsEnabled: true,
@@ -22,7 +22,8 @@
 
   const ACCENTS = [
     // Preset names match the shell's ctx.settings.set('accent', ...) presets.
-    { id: 'sky', name: 'Sky blue', hex: '#1b7fd1', dark: '#6cc4ff', tag: "Hari's pick" },
+    { id: 'shore', name: 'Shore blue', hex: '#4257b3', dark: '#86b4e8', tag: 'default' },
+    { id: 'sky', name: 'Sky blue', hex: '#1b7fd1', dark: '#6cc4ff' },
     { id: 'indigo', name: 'Indigo', hex: '#4f46e5', dark: '#a5b4fc' },
     { id: 'teal', name: 'Teal', hex: '#0f766e', dark: '#5eead4' },
     { id: 'green', name: 'Green', hex: '#15803d', dark: '#86efac' },
@@ -140,11 +141,11 @@
         if (ACCENTS.some(a => a.id === v)) return v;
         if (typeof v !== 'string') return d;
         const lv = v.toLowerCase();
-        if (lv === '#38d0ff') return 'sky'; // the helper's old built-in default, never picked by hand
+        if (lv === '#38d0ff') return 'shore'; // the helper's old built-in default, never picked by hand
         const m = ACCENTS.find(a => a.hex.toLowerCase() === lv || a.dark.toLowerCase() === lv);
         if (m) return m.id;
         return HEX_RE.test(v) ? v : d; }
-      case 'theme': return v === 'light' ? 'light' : 'dark';
+      case 'theme': return v === 'light' ? 'light' : v === 'auto' ? 'auto' : 'dark';
       case 'historyDays': { const n = Number(v); return HISTORY.some(x => x[0] === n) && v !== null && v !== '' ? n : d; }
       default: return typeof v === 'boolean' ? v : d;
     }
@@ -962,6 +963,27 @@
     ].map(([id, label, blocks]) => ({ id, label, blocks: blocks.filter(b => b && !b.hidden).map(splitBlock) }))
       .filter(t => t.blocks.length);
   }
+  // The 22 topics above are the source of truth (every setting must sit in one of them). The left list shows them grouped into 6 sections;
+  // a section's pages are its topics' blocks in order. Topics missing from SECTIONS would still show, in "About", so nothing is ever lost.
+  const SECTIONS = [
+    ['look', 'Look and feel', 'colour', ['names', 'greeting', 'text', 'colour', 'home', 'nav', 'charts', 'fun', 'desktop', 'voice', 'startup']],
+    ['notify', 'Notifications', 'alerts', ['alerts']],
+    ['sensors', 'Sensors and fans', 'fans', ['fans', 'data']],
+    ['life', 'Life and AI', 'life', ['life', 'ai', 'weekly', 'phone']],
+    ['care', 'Backup and repair', 'backup', ['warranty', 'backup', 'repair']],
+    ['about', 'About', 'about', ['about']]
+  ];
+  function groupTopics(topics) {
+    const used = new Set();
+    const out = SECTIONS.map(([id, label, icon, ids]) => {
+      const blocks = [];
+      for (const tid of ids) { const t = topics.find(x => x.id === tid); if (t) { used.add(tid); blocks.push(...t.blocks); } }
+      return { id, label, icon, blocks };
+    });
+    const last = out[out.length - 1];
+    for (const t of topics) if (!used.has(t.id)) last.blocks.push(...t.blocks);
+    return out.filter(t => t.blocks.length);
+  }
   // Split a card into pieces that can sit on different pages: the title and first row stay together,
   // then one piece per row. Empty or hidden trailing bits stay glued to the piece before them.
   const HEAD_RE = /(^|\s)(hg-cz-cardhead|hg-settings-h2|hg-settings-sub)(\s|$)/;
@@ -1000,7 +1022,7 @@
   function setTopics(keepId) {
     const own = st.own || {}, cz = st.cz || {};
     const pg = st.pg;
-    pg.topics = topicDefs(own, cz);
+    pg.topics = groupTopics(topicDefs(own, cz));
     const want = keepId || pg.activeId || (pg.topics[0] && pg.topics[0].id);
     pg.activeId = pg.topics.some(t => t.id === want) ? want : (pg.topics[0] && pg.topics[0].id);
     buildTabs();
@@ -1016,7 +1038,7 @@
         class: 'hg-settings-tab', type: 'button', role: 'tab', id: 'hg-settings-tab-' + t.id,
         'aria-selected': String(on), 'aria-controls': 'hg-settings-panel', tabindex: on ? '0' : '-1', 'data-topic': t.id,
         onclick: () => selectTopic(t.id)
-      }, iconSvg(t.id), h('span', { class: 'hg-settings-tablabel' }, t.label));
+      }, iconSvg(t.icon || t.id), h('span', { class: 'hg-settings-tablabel' }, t.label));
       list.append(b);
     });
   }

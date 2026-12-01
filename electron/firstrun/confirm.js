@@ -1,5 +1,7 @@
 // Built by Hari - MIT License
 'use strict';
+// the window colour before first paint follows Windows (read from the one token file)
+const windowBg = () => { const bg = require('../theme/bg'); try { return bg.windowBg(require('electron').nativeTheme.shouldUseDarkColors); } catch { return bg.FALLBACK.dark; } };
 // The confirmation window (Hari Signature look, see confirm.html). Returns 'migrate' or 'later'. Closing the window = 'later'.
 const path = require('node:path');
 
@@ -8,7 +10,7 @@ function ask(view, { BrowserWindow, ipcMain, parent }) {
     let done = false;
     const win = new BrowserWindow({
       width: 560, height: 640, show: false, resizable: false, minimizable: false, maximizable: false, autoHideMenuBar: true,
-      parent: parent || undefined, modal: !!parent, backgroundColor: '#181c3c', title: 'PC Manager setup',
+      parent: parent || undefined, modal: !!parent, backgroundColor: windowBg(), title: 'PC Manager setup',
       webPreferences: { preload: path.join(__dirname, 'confirm-preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, devTools: false, spellcheck: false },
     });
     const own = (e) => e.sender === win.webContents;

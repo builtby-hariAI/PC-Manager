@@ -13,7 +13,7 @@ const onChange = (f) => { listeners.push(f); };
 
 function defaults() {
   return {
-    appName: 'PC Manager', iconId: 'gift', theme: 'dark', accent: '#38d0ff', historyDays: 90,
+    appName: 'PC Manager', iconId: 'gift', theme: 'auto', accent: '#38d0ff', historyDays: 90,
     alerts: { enabled: true, gpuTempC: 84, cpuTempC: 86, diskFreePct: 10 },
     widget: { enabled: false },
     ui: { ...DEFAULT_UI },

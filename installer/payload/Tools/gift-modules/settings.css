@@ -149,9 +149,9 @@
 @media (prefers-reduced-motion: reduce) { .hg-settings-switch, .hg-settings-knob, .hg-settings-swatch { transition: none; } }
 
 /* one-tap name suggestion chip */
-.hg-settings-chip { font: inherit; font-size: 12.5px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--accent, #1b7fd1); background: transparent; color: var(--accent, #1b7fd1); cursor: pointer; }
-.hg-settings-chip:hover { background: color-mix(in srgb, var(--accent, #1b7fd1) 14%, transparent); }
-.hg-settings-chip:focus-visible { outline: 2px solid var(--accent, #1b7fd1); outline-offset: 2px; }
+.hg-settings-chip { font: inherit; font-size: 12.5px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--accent); background: transparent; color: var(--accent); cursor: pointer; }
+.hg-settings-chip:hover { background: var(--a-soft); }
+.hg-settings-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 
 /* ---- Topic tabs on top, one page of settings below, nothing scrolls ---- */
@@ -205,10 +205,65 @@ html.hg-settings-lock main { padding-bottom: 16px; }
 .hg-settings-tab { height: 30px; }
 .hg-settings-pgmid .hg-settings-savenote { padding: 2px 8px; }
 
-/* the desktop shell's floating Compact view button would cover the Next button */
-html.hg-settings-lock #pcm-compact-btn { display: none; }
 
 /* squeeze levels, used only when a single piece is taller than the panel: the tight spacing above plus a smaller page */
 .hg-settings-z90 .hg-settings-page, .hg-settings-z90 .hg-settings-measure { zoom: .9; }
 .hg-settings-z80 .hg-settings-page, .hg-settings-z80 .hg-settings-measure { zoom: .8; }
 .hg-settings-z70 .hg-settings-page, .hg-settings-z70 .hg-settings-measure { zoom: .7; }
+
+
+/* ===== Hari Signature v1 (tokens only): left section list, roomier cards, one control set ===== */
+.hg-settings{--hs-r:var(--r);--hs-field:var(--sf);font-size:var(--fs-md)}
+.hg-settings > .hg-settings{display:grid;grid-template-columns:200px minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;column-gap:var(--s-6);row-gap:var(--s-3);align-items:stretch}
+.hg-settings-tabs{grid-column:1;grid-row:1 / -1;display:flex;flex-direction:column;gap:2px;align-content:start;align-self:start}
+.hg-settings-banner{grid-column:2;grid-row:1}
+.hg-settings-panel{grid-column:2;grid-row:2}
+.hg-settings-pager{grid-column:2;grid-row:3}
+.hg-settings-tab{min-height:var(--h);height:auto;padding:0 var(--s-3);gap:var(--s-3);font-size:var(--fs-md);font-weight:var(--fw-m);color:var(--mu);background:transparent;border:0;border-radius:var(--br);transition:background-color var(--dur-2) var(--ease),color var(--dur-2) var(--ease)}
+.hg-settings-tab:hover{color:var(--tx);background:var(--a-softer);border:0}
+.hg-settings-tab[aria-selected="true"]{color:var(--tx);font-weight:var(--fw-s);background:var(--a-soft);border:0;box-shadow:none}
+@media (max-width:760px){
+  .hg-settings > .hg-settings{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto}
+  .hg-settings-tabs{grid-column:1;grid-row:1;flex-direction:row;flex-wrap:wrap}
+  .hg-settings-banner{grid-column:1;grid-row:2}.hg-settings-panel{grid-column:1;grid-row:3}.hg-settings-pager{grid-column:1;grid-row:4}
+}
+.hg-settings-card{padding:var(--pad-lg) var(--pad-lg) var(--s-1);border-radius:var(--r);border-color:var(--bd)}
+.hg-settings-h2{font:var(--fw-s) var(--fs-lg)/1.3 var(--font);margin:0 0 var(--s-1)}
+.hg-settings-sub{font-size:var(--fs-sm);color:var(--mu)}
+.hg-settings-row{border-top:1px solid var(--bd);padding:var(--pad) 0}
+.hg-settings-name{font-size:var(--fs-md);font-weight:var(--fw-s)}
+.hg-settings-desc{font-size:var(--fs-sm);color:var(--mu)}
+.hg-settings-input{height:var(--h);min-height:var(--h);font-size:var(--fs-md);background:var(--sf);border:1px solid var(--bd-strong);border-radius:var(--br);transition:border-color var(--dur-2) var(--ease)}
+.hg-settings-input:hover{border-color:var(--bd-strong)}
+.hg-settings-input:focus{border-color:var(--a);box-shadow:0 0 0 1px var(--a)}
+.hg-settings-btn{height:var(--h);min-height:var(--h);padding:0 var(--s-4);font-size:var(--fs-sm);font-weight:var(--fw-s);background:var(--sf);color:var(--tx);border:1px solid var(--bd-strong);border-radius:var(--br)}
+.hg-settings-btn:hover:not(:disabled){background:var(--a-softer);border-color:var(--bd-strong)}
+.hg-settings-btn-primary{background:var(--a);border-color:var(--a);color:var(--on);box-shadow:var(--shadow-glow)}
+.hg-settings-btn-primary:hover:not(:disabled){background:var(--a);border-color:var(--a);filter:none;transform:translateY(-1px)}
+.hg-settings-pgbtn{height:var(--h-sm);min-height:var(--h-sm)}
+/* switch: 44 x 26, hit area 44 tall */
+.hg-settings-switch{width:44px;height:26px;background:var(--sf2);border:1px solid var(--bd-strong);transition:background-color var(--dur-2) var(--ease)}
+.hg-settings-switch::before{content:"";position:absolute;inset:-9px 0}
+.hg-settings-knob{top:3px;left:3px;width:18px;height:18px;background:var(--bd-strong);box-shadow:none;transition:transform var(--dur-2) var(--ease)}
+.hg-settings-switch:hover:not(:disabled){background:var(--sf2)}
+.hg-settings-switch[aria-checked="true"]{background:var(--a);border-color:var(--a);box-shadow:var(--shadow-glow)}
+.hg-settings-switch[aria-checked="true"] .hg-settings-knob{transform:translateX(18px);background:var(--on)}
+/* segmented */
+.hg-settings-seg{background:var(--sf2);border:1px solid var(--bd);border-radius:var(--br)}
+.hg-settings-segbtn{min-height:var(--h-sm);padding:0 var(--s-3);font-size:var(--fs-sm);font-weight:var(--fw-m);border-radius:var(--r-sm)}
+.hg-settings-segbtn[aria-checked="true"]{background:var(--sf);color:var(--tx);font-weight:var(--fw-s);box-shadow:var(--e-1)}
+/* accent swatches stay: 32 px, ring when selected */
+.hg-settings-swatch{width:var(--h-sm);height:var(--h-sm);display:grid;place-items:center}
+.hg-settings-swatch-dot{width:100%;height:100%;box-shadow:0 0 0 1px var(--bd-strong)}
+.hg-settings-swatch[aria-checked="true"]{box-shadow:0 0 0 2px var(--sf),0 0 0 4px var(--a)}
+/* save note = status pill */
+.hg-settings-savenote{border:0;background:var(--up-soft);color:var(--tx);font-size:var(--fs-xs);font-weight:var(--fw-s)}
+.hg-settings-savenote-ok::before{background:var(--up)}
+.hg-settings-savenote-local{background:var(--warn-soft);color:var(--tx)}
+.hg-settings-savenote-local::before{background:var(--a2)}
+.hg-settings-banner{border:1px solid var(--bd);border-left:4px solid var(--a2);border-radius:var(--br);background:var(--sf)}
+.hg-settings-dot-btn{border-color:var(--bd-strong)}
+.hg-settings-dot-btn[aria-current="page"]{background:var(--a);border-color:var(--a);box-shadow:var(--shadow-glow)}
+.hg-settings-icon{border-radius:var(--r);border-color:var(--bd);background:var(--sf)}
+.hg-settings-icon[aria-checked="true"]{border-color:var(--a);background:var(--a-soft);box-shadow:0 0 0 1px var(--a)}
+.hg-settings-chip{border-radius:var(--r-pill);border-color:var(--a-line)}

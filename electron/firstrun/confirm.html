@@ -1,29 +1,24 @@
 <!doctype html>
-<!-- Built by Hari - MIT License. First-launch confirmation screen, Hari Signature tokens (same names as electron/theme/pcm-theme.css section 1). -->
-<html lang="en" data-theme="dark">
+<!-- Built by Hari - MIT License. First-launch confirmation screen, Hari Signature v1: tokens from ../theme/tokens.css, light or dark follows Windows. -->
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src file:; script-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src file: 'unsafe-inline'; font-src file:; script-src 'unsafe-inline'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PC Manager setup</title>
+<link rel="stylesheet" href="../theme/tokens.css">
 <style>
-@font-face{font-family:"Inter";font-weight:400;src:url("../theme/fonts/inter-latin-400.woff2") format("woff2")}
-@font-face{font-family:"Inter";font-weight:600;src:url("../theme/fonts/inter-latin-600.woff2") format("woff2")}
-@font-face{font-family:"Inter";font-weight:700;src:url("../theme/fonts/inter-latin-700.woff2") format("woff2")}
-:root{color-scheme:light;--bg:#eef1fb;--sf:#ffffff;--sf2:#e1e6f7;--bd:#c9d1ee;--tx:#141a3a;--mu:#565f8a;--a:#4257b3;--a2:#b3593a;--on:#ffffff;--glow:5px;--r:10px;--font:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif}
-:root[data-theme="dark"]{color-scheme:dark;--bg:#181c3c;--sf:#20254b;--sf2:#292f5c;--bd:#363d70;--tx:#eceefb;--mu:#a5aace;--a:#86b4e8;--a2:#e39a78;--on:#06182a;--glow:10px}
-*{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:var(--bg);color:var(--tx);font:400 14px/1.5 var(--font);display:flex;align-items:center;justify-content:center;padding:20px}
-main{width:100%;background:var(--sf);border:1px solid var(--bd);border-radius:var(--r);padding:22px;box-shadow:0 0 var(--glow) color-mix(in srgb,var(--a) 35%,transparent)}
-h1{margin:0 0 6px;font:700 20px var(--font)} p{margin:6px 0;color:var(--mu)}
-h2{margin:16px 0 6px;font:600 13px var(--font);color:var(--a);text-transform:uppercase;letter-spacing:.04em}
+
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--tx);font:var(--fw-r) var(--fs-md)/var(--lh) var(--font);display:flex;align-items:center;justify-content:center;padding:20px}
+main{width:100%;background:var(--sf);border:1px solid var(--bd);border-radius:var(--r);padding:var(--s-5);box-shadow:var(--e-2)}
+h1{margin:0 0 6px;font:var(--fw-b) var(--fs-2xl) var(--font)} p{margin:6px 0;color:var(--mu)}
+h2{margin:var(--s-4) 0 6px;font:var(--fw-s) var(--fs-sm) var(--font);color:var(--a)}
 ul{margin:0;padding-left:18px} li{margin:3px 0;word-break:break-word}
-.note{margin-top:14px;padding:10px 12px;background:var(--sf2);border-radius:8px;color:var(--tx)}
+.note{margin-top:14px;padding:10px 12px;background:var(--sf2);border-radius:var(--br);color:var(--tx)}
 .row{display:flex;gap:10px;justify-content:flex-end;margin-top:20px}
-button{font:600 13px var(--font);padding:9px 16px;border-radius:8px;border:1px solid var(--bd);background:var(--sf2);color:var(--tx);cursor:pointer}
-button.go{background:var(--a);color:var(--on);border-color:var(--a)}
-button:focus-visible{outline:2px solid var(--a2);outline-offset:2px}
-.foot{margin-top:14px;font-size:12px;color:var(--mu);text-align:right}
+button{font:var(--fw-s) var(--fs-sm) var(--font);min-height:var(--h);padding:0 var(--s-4);border-radius:var(--br);border:1px solid var(--bd-strong);background:var(--sf);color:var(--tx);cursor:pointer}
+button.go{background:var(--a);color:var(--on);border-color:var(--a);box-shadow:var(--shadow-glow)}
+.foot{margin-top:14px;font-size:var(--fs-xs);color:var(--mu);text-align:right}
 </style>
 </head>
 <body>

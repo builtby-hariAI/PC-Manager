@@ -4,6 +4,16 @@ All notable changes to PC Manager. Versions follow [Semantic Versioning](https:/
 
 ## [Unreleased]
 
+### Changed (Hari Signature v1 design)
+- One shared token file (`electron/theme/tokens.css`) replaces the copies in the page theme, the compact view and the first-run window; one bundled Inter variable font replaces the four static files (no web fonts). One component set (`components.css`, scoped under `.v1`).
+- The window opens to the full dashboard; the compact view is one click away and the last choice is remembered.
+- Home is rebuilt around a greeting ("Good evening", plus the name when the app knows one: the name typed in Settings, else the Windows account name): four live tiles (processor, graphics, memory, storage), a Game Mode card, a temperatures chart, quick fixes (only clean-up and starting the sensors or the AI engine, when they apply) and a sensor table. The HUD strip and the ring hero are gone; the old widgets and guides sit under "More widgets and guides". Empty states say so in one friendly line; nothing shows sample numbers.
+- Game Mode has its own page under Games (first tab) with a clear on and off state, what it paused, and one button style.
+- Settings: a left list of six sections (Look and feel, Notifications, Sensors and fans, Life and AI, Backup and repair, About), the same paged view; Theme has three preview cards including "Match Windows" (now the default); the accent swatches stay and the default accent is Shore blue; the background grid is Soft or Stronger and never off; darker control borders (3:1).
+- Compact view: greeting title, icons on the tiles, fans as a tile, one wide Game Mode card with a 44 px button, settings behind a gear. The health-check card is gone.
+- The "Compact view" button moved from floating over the page into the sidebar footer. The window and the first-run window take their colour from Windows before the first paint.
+- The "Note from Hari" overlay no longer opens when there is no note.
+
 ## [1.0.0] - 2026-12-01
 
 First stable release. Includes everything from the betas, plus:

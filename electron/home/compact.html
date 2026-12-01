@@ -6,84 +6,88 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="hg-token" content="__HG_TOKEN__">
 <title>PC Manager</title>
+<link rel="stylesheet" href="/theme/tokens.css">
+<link rel="stylesheet" href="/theme/components.css">
 <link rel="stylesheet" href="/home/compact.css">
 <script>(function(){try{var r=document.documentElement,m=window.matchMedia("(prefers-color-scheme: dark)"),t=null;try{t=localStorage.getItem("hg-theme-v2")}catch(e){}
 r.setAttribute("data-theme",t==="light"||t==="dark"?t:(m.matches?"dark":"light"));
 if(!t&&m.addEventListener)m.addEventListener("change",function(){r.setAttribute("data-theme",m.matches?"dark":"light")})}catch(e){}})();</script>
 </head>
-<body>
+<body class="v1">
 <main class="app" id="app">
   <header class="top">
     <div>
-      <h1 class="ttl" id="title" tabindex="0">PC Manager</h1>
+      <h1 class="ttl" id="title" tabindex="0">Good evening</h1>
       <p class="sub" id="sub">Live from this PC</p>
     </div>
     <div class="tools">
       <button class="icon-btn" id="mute" type="button" aria-pressed="false" title="Sound cues on. Click to mute everything"><svg class="ic" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="wave" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg><span class="sr">Sound</span></button>
       <button class="icon-btn" id="theme" type="button" title="Switch light or dark"><svg class="ic" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg><span class="sr">Theme</span></button>
+      <button class="icon-btn" id="gear" type="button" aria-expanded="false" aria-controls="prefs" title="Settings"><svg class="ic" viewBox="0 0 24 24"><path d="M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/></svg><span class="sr">Settings</span></button>
     </div>
   </header>
 
   <div class="status-row">
-    <a class="pill wait" id="ready-pill" href="/#ready"><span class="dot"></span><span id="ready-text">Checking...</span></a>
-    <a class="btn2" id="full" href="/">Full dashboard<svg class="ic" viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></svg></a>
+    <a class="pill lg warn" id="ready-pill" href="/#ready"><span class="dot"></span><span id="ready-text">Checking...</span></a>
+    <a class="btn-quiet" id="full" href="/">Full dashboard<svg class="ic" viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></svg></a>
   </div>
 
-  <div class="gm-banner" id="gm-banner" hidden role="status"><span class="ring"></span><b>Game Mode is on</b><span id="gm-since"></span></div>
-
-  <section class="tiles" aria-label="Live stats">
-    <div class="card tile" id="t-cpu"><span class="lab">CPU</span><span class="num" id="cpu-n">&mdash;</span><span class="dl" id="cpu-s">&nbsp;</span><svg class="spark" id="cpu-g" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true"><path class="ln"/></svg></div>
-    <div class="card tile" id="t-gpu"><span class="lab">GPU</span><span class="num" id="gpu-n">&mdash;</span><span class="dl" id="gpu-s">&nbsp;</span><svg class="spark" id="gpu-g" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true"><path class="ln"/></svg></div>
-    <div class="card tile" id="t-ram"><span class="lab">Memory</span><span class="num" id="ram-n">&mdash;</span><span class="dl" id="ram-s">&nbsp;</span><div class="bar"><i id="ram-b"></i></div></div>
-    <div class="card tile" id="t-temp"><span class="lab">Temperatures</span><span class="num" id="temp-n">&mdash;</span><span class="dl" id="temp-s">&nbsp;</span><span class="dl mu" id="temp-s2">&nbsp;</span></div>
-    <div class="card tile wide" id="t-fan"><span class="lab">Fans</span><span class="fans" id="fans">No fan readings yet</span></div>
+  <section class="grid2 tiles" aria-label="Live stats">
+    <div class="card tile rise" id="t-cpu"><span class="lab"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 8h8v8H8zM5 5h14v14H5zM9 2v3M15 2v3M9 19v3M15 19v3M2 9h3M2 15h3M19 9h3M19 15h3"/></svg>Processor</span><span class="num" id="cpu-n">&mdash;</span><span class="dl mu" id="cpu-s">&nbsp;</span><svg class="spark" id="cpu-g" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true"><path class="ln"/></svg></div>
+    <div class="card tile rise" id="t-gpu"><span class="lab"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H4zM9 20h6M12 16v4"/></svg>Graphics</span><span class="num" id="gpu-n">&mdash;</span><span class="dl mu" id="gpu-s">&nbsp;</span><svg class="spark" id="gpu-g" viewBox="0 0 100 24" preserveAspectRatio="none" aria-hidden="true"><path class="ln"/></svg></div>
+    <div class="card tile rise" id="t-ram"><span class="lab"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h16v8H4zM8 8v8M12 8v8M16 8v8M6 16v3M18 16v3"/></svg>Memory</span><span class="num" id="ram-n">&mdash;</span><span class="dl mu" id="ram-s">&nbsp;</span><div class="bar"><i id="ram-b"></i></div></div>
+    <div class="card tile rise" id="t-fan"><span class="lab"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12m-2 0a2 2 0 1 0 4 0 2 2 0 1 0-4 0M12 10c0-4 1-6 3.5-6S18 8 14 11M14 12c4 0 6 1 6 3.5S16 18 13 14M12 14c0 4-1 6-3.5 6S6 16 10 13M10 12c-4 0-6-1-6-3.5S8 6 11 10"/></svg>Fans</span><span class="num" id="fan-n">&mdash;</span><span class="dl mu fan-list" id="fans">No fan readings yet</span></div>
   </section>
 
-  <section class="quick" aria-label="Quick actions">
-    <div class="card qa" id="qa-gm"><span class="lab">Game Mode</span><span class="qa-s" id="gm-s">Off</span><button class="btn" id="gm-btn" type="button">Turn on</button><span class="qa-note" id="gm-note"></span></div>
-    <div class="card qa" id="qa-clean"><span class="lab">Cleanup</span><span class="qa-s" id="clean-s">Checking...</span><a class="btn2" href="/#cleanup">Open</a></div>
-    <div class="card qa" id="qa-health"><span class="lab">Health</span><span class="qa-s" id="health-s">One-tap check</span><a class="btn2" href="/#diag">Run check</a></div>
+  <section class="card gm" id="qa-gm" aria-label="Game Mode">
+    <span class="gm-dot" id="gm-dot" aria-hidden="true"></span>
+    <div class="grow"><span class="lab"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3 5 13h6l-1 8 8-10h-6z"/></svg>Game Mode</span><b class="gm-s" id="gm-s">Off</b><p class="hint" id="gm-hint">Gives your game the whole PC.</p><span class="qa-note" id="gm-note"></span></div>
+    <button class="btn lg" id="gm-btn" type="button">Turn on</button>
   </section>
+
+  <section class="card qa" id="qa-clean" aria-label="Clean-up"><span class="lab"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4 20 10M11 7l6 6-4 4c-2 2-6 3-9 3 0-3 1-7 3-9z"/></svg>Clean-up</span><b id="clean-s">Checking...</b><a class="btn2 sm" href="/#cleanup">Clean up</a></section>
 
   <section class="card panel" id="shb" hidden>
-    <div class="ch-h"><b>Set up by Hari</b><button class="link" id="shb-lock" type="button">Hide</button></div>
+    <div class="ch-h"><b>Set up by Hari</b><button class="btn-quiet" id="shb-lock" type="button">Hide</button></div>
     <p class="note" id="shb-note"></p>
     <div id="shb-ba"></div>
     <details id="shb-log"><summary>What Hari changed</summary><div class="cells"><table><thead><tr><th>Date</th><th>Area</th><th>What</th><th>Undo</th></tr></thead><tbody id="shb-rows"></tbody></table></div></details>
   </section>
 
-  <details class="card panel" id="help">
-    <summary>Help</summary>
-    <div class="help">
+  <section class="card help-card" id="help" aria-label="Help">
+    <button class="orb sm" id="h-orb" type="button" aria-label="Ask HariAI" title="Ask HariAI"><span class="eyes"><i></i><i></i></span></button>
+    <div class="grow"><b>Something feel off?</b><p class="hint">Ask HariAI about this PC, or report a problem.</p></div>
+    <button class="btn2 sm" id="h-toggle" type="button" aria-expanded="false" aria-controls="h-more">Get help</button>
+    <div class="help" id="h-more" hidden>
       <button class="btn2" id="h-report" type="button">Report a problem</button>
       <div id="h-ask-wrap">
-        <div class="ask" id="h-ask" hidden><input id="h-q" type="text" maxlength="1000" placeholder="Ask HariAI about this PC" aria-label="Ask HariAI"><button class="btn2" id="h-send" type="button">Ask</button></div>
+        <div class="ask" id="h-ask" hidden><input class="input" id="h-q" type="text" maxlength="1000" placeholder="Ask HariAI about this PC" aria-label="Ask HariAI"><button class="btn2" id="h-send" type="button">Ask</button></div>
         <p class="answer" id="h-ans" hidden></p>
         <div class="card inner" id="h-get" hidden><b>Get HariAI</b><span class="dl mu" id="h-get-t"></span><button class="btn2" id="h-get-b" type="button">Get HariAI</button></div>
       </div>
       <button class="btn2" id="h-discord" type="button" hidden>Join the Discord</button>
     </div>
-  </details>
+  </section>
 
-  <details class="card panel" id="prefs">
-    <summary>Notifications and Game Mode settings</summary>
+  <section class="card panel" id="prefs" hidden aria-label="Settings">
+    <h2 class="h3">Notifications and Game Mode</h2>
     <div class="form">
       <label class="chk"><input type="checkbox" id="p-temps"> Tell me when temperatures are high</label>
       <label class="chk"><input type="checkbox" id="p-problems"> Tell me about problems (low disk space, crashes)</label>
       <label class="chk"><input type="checkbox" id="p-update"> Tell me when an update is ready</label>
       <div class="row3">
-        <label>CPU limit (C)<input type="number" id="p-cpu" min="50" max="110"></label>
-        <label>GPU limit (C)<input type="number" id="p-gpu" min="50" max="110"></label>
-        <label>Disk free (%)<input type="number" id="p-disk" min="1" max="50"></label>
+        <label>CPU limit (C)<input class="input" type="number" id="p-cpu" min="50" max="110"></label>
+        <label>GPU limit (C)<input class="input" type="number" id="p-gpu" min="50" max="110"></label>
+        <label>Disk free (%)<input class="input" type="number" id="p-disk" min="1" max="50"></label>
       </div>
       <label>Game Mode and browsers
-        <select id="p-browsers"><option value="ask">Ask me each time</option><option value="close">Close them</option><option value="keep">Leave them open</option></select>
+        <select class="select" id="p-browsers"><option value="ask">Ask me each time</option><option value="close">Close them</option><option value="keep">Leave them open</option></select>
       </label>
-      <label>Discord invite link<input type="text" id="p-discord" maxlength="80" placeholder="https://discord.gg/your-invite"></label>
+      <label>Discord invite link<input class="input" type="text" id="p-discord" maxlength="80" placeholder="https://discord.gg/your-invite"></label>
       <button class="btn2" id="p-tour" type="button">Show the tour again</button>
       <p class="dl mu" id="p-msg">&nbsp;</p>
     </div>
-  </details>
+  </section>
 
   <footer class="foot">PC Manager v__VERSION__ &middot; Built by Hari</footer>
 </main>

@@ -75,15 +75,6 @@ main { min-width: 0; padding: 0 clamp(16px, 3.2vw, 40px) 64px; }
 .inner { max-width: 1160px; margin: 0 auto; }
 
 /* ---------- HUD status bar ---------- */
-.hud { position: sticky; top: 0; z-index: 25; margin: 0 calc(-1 * clamp(16px, 3.2vw, 40px)) 24px; padding: 10px clamp(16px, 3.2vw, 40px); background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--line); }
-.hud-in { max-width: 1160px; margin: 0 auto; display: flex; align-items: center; gap: 8px 22px; flex-wrap: wrap; }
-.hud .ro { display: grid; gap: 1px; min-width: 0; }
-.hud .ro .label { font-size: 9.5px; color: var(--faint); }
-.hud .ro b { font: 600 14px/1.2 var(--mono); color: var(--ink); white-space: nowrap; }
-.hud .ro b small { color: var(--muted); font-weight: 500; font-size: 11.5px; }
-.hud .clock b { font-size: 18px; letter-spacing: .02em; color: var(--accent); text-shadow: 0 0 10px rgba(108,196,255,.25); }
-.hud .sep { width: 1px; height: 28px; background: var(--line); }
-.hud .link { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; font: 600 11px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 6px 10px; background: var(--panel); }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex: none; display: inline-block; }
 .dot.on { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
 .dot.off { background: var(--faint); }
@@ -103,9 +94,6 @@ main { min-width: 0; padding: 0 clamp(16px, 3.2vw, 40px) 64px; }
   .nav a { white-space: nowrap; padding: 6px 11px; border: 1px solid var(--line); background: var(--panel); font-size: 13.5px; flex: none; }
   .nav a[aria-current="page"]::before { display: none; }
   .theme-btn.mobile { display: inline-flex; padding: 7px; }
-  .hud { position: static; margin-bottom: 18px; }
-  .hud .sep, .hud .ro.opt { display: none; }
-  .hud .link { margin-left: 0; }
 }
 
 /* ---------- Views ---------- */
@@ -399,10 +387,6 @@ main { padding-bottom: 80px; }
 .nav a[aria-current="page"] { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
 .nav a[aria-current="page"]::before { box-shadow: none; }
 .brand-mark { filter: none; }
-.hud { background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: saturate(1.2) blur(8px); padding-top: 8px; padding-bottom: 8px; margin-bottom: 28px; }
-.hud .clock b { color: var(--ink); text-shadow: none; font-size: 16px; }
-.hud .ro b { font-family: var(--body); font-weight: 600; font-variant-numeric: tabular-nums; }
-.hud .link { background: var(--panel); }
 .dot.on { box-shadow: none; }
 .meter > i, .progress > div, .drive .bar > i { box-shadow: none; }
 .view > h2, .vh { font-weight: 650; letter-spacing: -0.02em; }
@@ -596,9 +580,6 @@ details.step > summary { padding-right: 4px; }
 .cmds td:last-child { width: 70px; text-align: right; }
 .models { margin: 8px 0 0; padding-left: 20px; }
 @media (max-width: 640px) { .cmds td:first-child { width: auto; } }
-.hud .ro b { display: inline-block; font-variant-numeric: tabular-nums; white-space: nowrap; }
-#hud-clock { min-width: 8ch; } #hud-cpu { min-width: 23ch; } #hud-ram { min-width: 12ch; } #hud-gtemp { min-width: 15ch; } #hud-vram { min-width: 11ch; } #ring-val { min-width: 4ch; }
-@media (max-width: 880px) { #hud-cpu, #hud-gtemp { min-width: 0; } }
 .nav-group { display: block; margin: 10px 10px 2px; font: 600 10.5px/1.2 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--faint); }
 .nav a.nav-sub { padding-left: 26px; font-size: 14px; }
 .nav a.nav-sub svg.i { width: 15px; height: 15px; }
@@ -678,13 +659,6 @@ html:not(.mode-file) .hide-missing.missing { display: none !important; }
 .sai-head-b { display: flex; flex-wrap: wrap; gap: 8px; }
 .sai-head .sai-wake { font-size: 15px; padding: 10px 18px; }
 .subtabs-inner { margin-top: -6px; }
-#home .hero.has-orb { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px; align-items: start; }
-#home .hero .jv-home { min-width: 220px; }
-#home .hero.has-orb .bignums { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-@media (min-width: 1800px) { #home .hero.has-orb .bignums { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-@media (max-width: 520px) { #home .hero.has-orb .bignums { grid-template-columns: minmax(0, 1fr); } }
-#home .hero .jv-home[hidden] { display: none; }
-@media (max-width: 900px) { #home .hero.has-orb { grid-template-columns: minmax(0, 1fr); } }
 .sai-big { display: flex; align-items: center; gap: 12px 14px; flex-wrap: wrap; margin: 0 0 14px; }
 .sai-big:has(> .sai[hidden]) { display: none; }
 .act.sai { font-size: 16px; padding: 12px 22px; min-height: 50px; border-color: var(--accent-line); }
@@ -761,6 +735,12 @@ window.HGFanName = function (raw) {
   <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M4 4l16 16"/><path d="M9.9 5.8A9.8 9.8 0 0 1 12 5.5c6 0 9.5 6.5 9.5 6.5a17 17 0 0 1-3.2 4M6.1 7.6A16.8 16.8 0 0 0 2.5 12S6 18.5 12 18.5a9.6 9.6 0 0 0 4.2-1"/></symbol>
   <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/></symbol>
   <symbol id="i-theme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-ram" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="9" rx="1.5"/><path d="M7 7v9M11 7v9M15 7v9M6 19v-3M18 19v-3"/></symbol>
+  <symbol id="i-disk" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></symbol>
+  <symbol id="i-broom" viewBox="0 0 24 24"><path d="M14 4l6 6"/><path d="M13 5l-7 7 3 3 7-7"/><path d="M6 12l-3 6 6 3"/></symbol>
+  <symbol id="i-temp" viewBox="0 0 24 24"><path d="M10 14.5V5a2 2 0 0 1 4 0v9.5a4 4 0 1 1-4 0z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></symbol>
 </svg>
 <a class="skip" href="#main">Skip to content</a>
 <div class="app">
@@ -791,54 +771,47 @@ window.HGFanName = function (raw) {
 </aside>
 
 <main id="main">
-<div class="hud" role="status" aria-label="System readouts">
-  <div class="hud-in">
-    <div class="ro clock"><span class="label">Local time <i data-info="clock.local" data-text="The time on this PC. It syncs itself with internet time."></i></span><b id="hud-clock">--:--:--</b></div>
-    <span class="sep" aria-hidden="true"></span>
-    <div class="ro"><span class="label">CPU <i data-info="cpu.temp" data-text="Processor load and temperature. The temperature comes from the sensor service, which starts with admin rights when you sign in; until then it says waiting for sensors."></i></span><b id="hud-cpu">--</b><span class="meter"><i id="m-cpu"></i></span></div>
-    <div class="ro"><span class="label">RAM <i data-info="ram.used"></i></span><b id="hud-ram">--</b><span class="meter"><i id="m-ram"></i></span></div>
-    <div class="ro"><span class="label">GPU temp <i data-info="gpu.temp"></i></span><b id="hud-gtemp">--</b><span class="meter"><i id="m-gtemp"></i></span></div>
-    <div class="ro"><span class="label">VRAM <i data-info="gpu.vram"></i></span><b id="hud-vram">--</b><span class="meter"><i id="m-vram"></i></span></div>
-    <div class="ro opt"><span class="label">Date <i data-info="date.local" data-text="Today on this PC."></i></span><b id="hud-date">--</b></div>
-    <span class="link" id="hud-link"><span class="dot" id="link-dot"></span><span id="link-text">Static page</span></span><span class="hud-ready" id="hud-ready"></span>
-  </div>
-</div>
 <div class="inner">
 
 
 <!-- ======================= HOME ======================= -->
 <section class="view" id="home" aria-labelledby="home-h">
-  <header class="hero" id="hero">
-    <div>
-      <div class="from"><i aria-hidden="true"></i><span class="label">PC Manager by Hari</span></div>
-      <h1 id="home-h"><span class="greet" id="greet">What's up</span>, <span id="greet-name">{{OWNER_NAME}}</span>.</h1>
-      <p class="hs-status" id="hs-status" data-tone="muted" aria-live="polite"><span class="hs-dot" aria-hidden="true"></span><span id="hs-status-t">Checking your PC...</span></p>
-      <div class="bignums" id="bignums" aria-label="Live numbers">
-        <div class="bn" data-bn="cpuTemp"><span class="bn-l">CPU temperature <i data-info="cpu.temp"></i></span><b class="bn-v">--</b><span class="bn-s">Processor</span></div>
-        <div class="bn" data-bn="gpuTemp"><span class="bn-l">GPU temperature <i data-info="gpu.temp"></i></span><b class="bn-v">--</b><span class="bn-s">Graphics card</span></div>
-        <div class="bn" data-bn="storageFree"><span class="bn-l">Storage free</span><b class="bn-v">--</b><span class="bn-s">free on Data ({{GAMES_DRIVE}})</span></div>
-        <div class="bn" data-bn="timeOn"><span class="bn-l">On for</span><b class="bn-v">--</b><span class="bn-s">since the last restart</span></div>
+  <div class="v1 v1-page" id="home-v1">
+    <header class="page-h" id="hero">
+      <div>
+        <h1 class="hello" id="home-h"><span id="greet">Good evening</span><span id="greet-comma" hidden>, </span><span id="greet-name" hidden></span></h1>
+        <p class="v1-status" id="hs-status" data-tone="muted" aria-live="polite"><span id="hs-status-t">Checking your PC...</span></p>
       </div>
-      <div class="gm-big"><button class="act gm" type="button" data-action="game-mode"><svg class="i" aria-hidden="true"><use href="#i-bolt"/></svg>Game Mode</button><span>Press it before you play. It closes background apps and stops the AI tools, so your game gets the whole PC.</span> <i data-info="app.gamemode"></i></div>
-      <div class="sai-big"><button class="act sai hide-missing" type="button" data-launch="my-ai-start" data-exact data-name="{{AI_NAME}}"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg>{{AI_NAME}}</button><span class="sai-sub">Your local assistant. One click starts it and opens your notes.</span> <i data-info="ai.myai" data-text="Starts your offline AI, opens {{AI_NAME}} in Obsidian and VS Code. Nothing leaves this PC."></i><span class="sai-st" data-sai-st><span class="dot off"></span><span class="sai-st-t">AI off</span></span></div>
-      <p class="sys" id="sysline">Static mode. Open from the desktop shortcut for live systems.</p>
-    </div>
-    <div class="jv-home" id="jarvis-home" data-tour="orb" hidden></div>
-  </header>
-
-  <div id="note-src" hidden>{{HARI_NOTE}}</div>
-
-  <div id="mypc-hero" class="mypc-hero" hidden></div>
-
-
-  <section class="panel fhcard" id="fh-card" hidden aria-labelledby="fhc-h">
+      <span class="hud-ready" id="hud-ready"></span>
+    </header>
+    <span id="link-dot" class="dot off" hidden></span><span id="link-text" hidden>Static page</span><span id="sysline" hidden>Static mode.</span>
+    <section class="panel fhcard" id="fh-card" hidden aria-labelledby="fhc-h">
     <div class="fhc-row">
       <div><span class="label" id="fhc-h">Your first hour</span><b class="fhc-n" id="fh-card-n">0 of 10 done</b><span class="count">Next: <span id="fh-card-next"></span></span></div>
       <a class="act primary" href="#first-hour"><svg class="i" aria-hidden="true"><use href="#i-checks"/></svg>Continue the checklist</a>
     </div>
     <div class="progress"><div id="fh-card-bar"></div></div>
   </section>
+    <section class="grid4" id="home-kpis" aria-label="Live readings"></section>
+    <section class="card lg gm-card" id="home-gm" aria-label="Game Mode"></section>
+    <div class="two">
+      <section class="card lg sheet" aria-labelledby="home-temps-h">
+        <div class="card-h"><h2 class="h3" id="home-temps-h">Temperatures</h2><span class="hint">Since you opened PC Manager</span></div>
+        <svg class="chart" id="home-temps-chart" viewBox="0 0 560 170" role="img" aria-label="Temperatures" hidden></svg>
+        <div class="legend" id="home-temps-legend" hidden></div>
+        <div class="empty" id="home-temps-empty"><b>Collecting readings</b><p class="hint">The chart fills in as the sensors report. Give it a minute.</p></div>
+      </section>
+      <section class="card lg" aria-labelledby="home-fixes-h"><h2 class="h3" id="home-fixes-h">Quick fixes</h2><div id="home-fixes-body"></div></section>
+    </div>
+    <section class="card cells sheet" id="home-sensors" aria-label="Sensors"><div id="home-sensors-body"></div></section>
+    <div class="card lg" id="home-ai"><span class="tile-ic"><svg class="i" aria-hidden="true"><use href="#i-chat"/></svg></span><div class="grow"><b>{{AI_NAME}}</b><p class="hint">Your local assistant. One click starts it and opens your notes. <span class="sai-st" data-sai-st><span class="dot off"></span><span class="sai-st-t">AI off</span></span></p></div><button class="btn2 hide-missing" type="button" data-launch="my-ai-start" data-exact data-name="{{AI_NAME}}">Start {{AI_NAME}}</button></div>
+  </div>
 
+  <div id="note-src" hidden>{{HARI_NOTE}}</div>
+
+  <details class="v1-more" id="home-more">
+    <summary>More widgets and guides</summary>
+  <div id="mypc-hero" class="mypc-hero" hidden></div>
   <div data-section="dashboard">
   <div class="dash-bar">
     <h2 class="vh" style="margin:0"><svg class="i h2i" aria-hidden="true"><use href="#i-grid"/></svg>Dashboard <i data-info="app.dashboard"></i></h2>
@@ -872,6 +845,7 @@ window.HGFanName = function (raw) {
     <a class="gcard" href="#g-private"><span class="bi" aria-hidden="true"><svg class="i"><use href="#i-lock"/></svg></span><span><b>Private browsing</b><small>~2 min</small></span></a><!--/IF:TOR-->
     <a class="gcard" href="#g-help"><span class="bi" aria-hidden="true"><svg class="i"><use href="#i-help"/></svg></span><span><b>If something goes wrong</b><small>~5 min</small></span></a>
   </div>
+  </details>
 </section>
 
 <!-- ======================= BEFORE / AFTER ======================= -->
@@ -1168,9 +1142,12 @@ window.HGFanName = function (raw) {
 
 <!-- ======================= GAMING ======================= -->
 <section class="view" id="gaming" aria-labelledby="gaming-h">
-  <h2 id="gaming-h"><svg class="i h2i" aria-hidden="true"><use href="#i-pad"/></svg>Gaming</h2>
+  <div class="v1" id="gm-v1">
+    <header class="page-h"><div><h2 class="ttl" id="gaming-h">Game Mode</h2><p class="sub">Press it before you play. Everything comes back when you turn it off.</p></div></header>
+    <div class="v1-page" id="gm-body"></div>
+  </div>
+  <h3 class="sub gm-more">Launchers, clips and cooling</h3>
   <p class="lede">Every launcher is installed and pinned on the right side of the desktop. Games go on <b>{{GAMES_DRIVE}}</b>, the games drive: pick it when a launcher asks where to install. <a href="#fh-games">Where each game goes</a>.</p>
-  <div class="gm-top"><button class="act primary" type="button" data-action="game-mode"><svg class="i"><use href="#i-power"/></svg>Game Mode</button><p>Press it before you play. It closes background apps and stops the AI tools so the game gets the full PC. <i data-info="app.gamemode"></i></p></div>
   <div class="grid">
     <div class="card"><h3><span class="icon" aria-hidden="true"><svg class="i"><use href="#i-play"/></svg></span>Launchers ready</h3><p>Right side of the desktop. <a href="#g-play">First-game guide</a>.</p>
       <ul><li>Steam &rarr; <span class="path">{{GAMES_DRIVE}}\Steam</span></li><li>Epic Games &rarr; <span class="path">{{GAMES_DRIVE}}\Epic</span></li><li>Battle.net &rarr; <span class="path">{{GAMES_DRIVE}}\Battle.net</span></li><li>Riot Client &rarr; <span class="path">{{GAMES_DRIVE}}\Riot Games</span></li><li>Ubisoft Connect &rarr; <span class="path">{{GAMES_DRIVE}}\Ubisoft</span></li><li>Rockstar &rarr; <span class="path">{{GAMES_DRIVE}}\Rockstar Games</span></li></ul>
@@ -1560,6 +1537,8 @@ window.addEventListener("unhandledrejection", function (e) { if (window.console)
   function toast(msg, kind) { toastEl.textContent = msg; toastEl.className = "toast show" + (kind ? " " + kind : ""); clearTimeout(toastT); toastT = setTimeout(function () { toastEl.className = "toast" + (kind ? " " + kind : ""); }, 4200); }
 
   /* ---- theme toggle: light <-> dark (light is the default) ---- */
+  /* "Match Windows": the page follows the system theme until the person picks light or dark (a local choice, kept in this app only) */
+  function themeAuto() { return store("hg-theme-auto") === "1"; }
   function themeLabel() { var t = root.getAttribute("data-theme") === "light" ? "light" : "dark"; $$("[data-theme-label]").forEach(function (el) { el.textContent = t; }); }
   $$("[data-theme-toggle]").forEach(function (b) {
     b.addEventListener("click", function () { var next = root.getAttribute("data-theme") === "light" ? "dark" : "light"; if (typeof settingsApi !== "undefined" && settingsApi) settingsApi.set("theme", next); else { root.setAttribute("data-theme", next); store("hg-theme-v2", next); themeLabel(); } });
@@ -1588,14 +1567,7 @@ window.addEventListener("unhandledrejection", function (e) { if (window.console)
   window.addEventListener("hashchange", route);
   route();
 
-  /* ---- clock + greeting ---- */
-  function pad(n) { return (n < 10 ? "0" : "") + n; }
-  function tick() {
-    var d = new Date(), h = d.getHours();
-    $("#hud-clock").textContent = pad(h) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
-    $("#hud-date").textContent = d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
-  }
-  tick(); setInterval(tick, 1000);
+  /* ---- greeting: homev1.js (HGHomeV1.greet) keeps the Home heading; there is no clock strip any more ---- */
 
   /* ---- launch buttons: match the static buttons to the helper's app list ---- */
   var APPS = [];
@@ -1705,7 +1677,7 @@ window.addEventListener("unhandledrejection", function (e) { if (window.console)
     return diff <= 0 ? "today at " + t : diff === 1 ? "yesterday at " + t : "on " + d.toLocaleDateString([], { month: "short", day: "numeric" }) + " at " + t;
   }
   function meter(id, pct, hot) { var el = document.getElementById(id); if (!el) return; el.style.width = Math.max(0, Math.min(100, pct || 0)) + "%"; el.parentNode.classList.toggle("hot", !!hot); }
-  function link(state, text) { var d = $("#link-dot"); d.className = "dot " + state; setText("link-text", text); }
+  function link(state, text) { var d = $("#link-dot"); if (d) d.className = "dot " + state; setText("link-text", text); }
   var lastOk = 0;
   /* a short restart is a few seconds; only a long outage gets the "open it again" advice */
   function longOutage() { return !!lastOk ? Date.now() - lastOk > 60000 : failN >= 6; }
@@ -1872,7 +1844,7 @@ window.addEventListener("unhandledrejection", function (e) { if (window.console)
 
   /* ---------------- settings store (localStorage, mirrored to /api/settings) ---------------- */
   var SET_KEY = "harisGift.settings";
-  var SET = { showNote: true, alerts: true, historyDays: 90, widget: false, accent: "sky", appName: "", icon: "" };
+  var SET = { showNote: true, alerts: true, historyDays: 90, widget: false, accent: "shore", appName: "", icon: "" };
   try { var saved = JSON.parse(store(SET_KEY) || "{}") || {}; for (var sk in saved) SET[sk] = saved[sk]; } catch (e) {}
   var pushT = null;
   /* arrays of short strings and small objects (nav layout, home cards, fan names) may go to the helper too */
@@ -1884,7 +1856,7 @@ window.addEventListener("unhandledrejection", function (e) { if (window.console)
   }
   /* First-run flags stay in this browser: a tour finished while testing elsewhere must not hide {{OWNER_NAME}}'s first tour. */
   var LOCAL_ONLY = ["tour.done"];
-  var ACCENT_HEX = { sky: "#1b7fd1", indigo: "#4f46e5", teal: "#0f766e", green: "#15803d", graphite: "#334155" };
+  var ACCENT_HEX = { shore: "#4257b3", sky: "#1b7fd1", indigo: "#4f46e5", teal: "#0f766e", green: "#15803d", graphite: "#334155" };
   /* Only the keys changed in THIS tab are sent (a patch), so an old open copy of the app can never overwrite newer settings. */
   var DIRTY = {};
   function readShared() { try { return JSON.parse(store(SET_KEY) || "{}") || {}; } catch (e) { return {}; } }
@@ -1905,7 +1877,7 @@ window.addEventListener("unhandledrejection", function (e) { if (window.console)
       Object.keys(s.ui).forEach(function (k) { if (k.indexOf(".") > 0 && LOCAL_ONLY.indexOf(k) === -1) put(k, s.ui[k]); });
       if (s.ui.fanNames && typeof s.ui.fanNames === "object") put("ui.fanNames", s.ui.fanNames);
     }
-    if ((s.theme === "light" || s.theme === "dark") && !DIRTY.theme && root.getAttribute("data-theme") !== s.theme) { root.setAttribute("data-theme", s.theme); store("hg-theme-v2", s.theme); themeLabel(); ch.push("theme"); }
+    if ((s.theme === "light" || s.theme === "dark") && !DIRTY.theme && !themeAuto() && root.getAttribute("data-theme") !== s.theme) { root.setAttribute("data-theme", s.theme); store("hg-theme-v2", s.theme); themeLabel(); ch.push("theme"); }
     return ch;
   }
   function afterOutsideChange(keys) {
@@ -1923,7 +1895,7 @@ window.addEventListener("unhandledrejection", function (e) { if (window.console)
       else if (k === "alerts") body.alerts = { enabled: !!v };
       else if (k === "widget") body.widget = { enabled: !!v };
       else if (k === "showNote") ui.showNote = !!v;
-      else if (k === "accent") { var ac = ACCENT_HEX[v] || (/^#[0-9a-f]{6}$/i.test(v || "") ? v : null); if (ac) body.accent = ac; ui.accentName = String(v || "sky").slice(0, 40); }
+      else if (k === "accent") { var ac = ACCENT_HEX[v] || (/^#[0-9a-f]{6}$/i.test(v || "") ? v : null); if (ac) body.accent = ac; ui.accentName = String(v || "shore").slice(0, 40); }
       else if (k === "appName") { if (v && /^[A-Za-z0-9 '\-]{1,40}$/.test(String(v).trim())) body.appName = String(v).trim(); }
       else if (k.indexOf(".") > 0 && LOCAL_ONLY.indexOf(k) === -1) {
         if (v == null || typeof v === "boolean" || typeof v === "number" || (typeof v === "string" && v.length <= 200)) ui[k] = v;
@@ -1953,9 +1925,13 @@ window.addEventListener("unhandledrejection", function (e) { if (window.console)
   }
   var setListeners = [];
   var settingsApi = {
-    get: function (k) { return k === "theme" ? (root.getAttribute("data-theme") === "light" ? "light" : "dark") : SET[k]; },
+    get: function (k) { return k === "theme" ? (themeAuto() ? "auto" : root.getAttribute("data-theme") === "light" ? "light" : "dark") : SET[k]; },
     set: function (k, v) {
-      if (k === "theme") { root.setAttribute("data-theme", v === "dark" ? "dark" : "light"); store("hg-theme-v2", v === "dark" ? "dark" : "light"); themeLabel(); }
+      if (k === "theme") {
+        if (v === "auto") { store("hg-theme-auto", "1"); store("hg-theme-v2", null); root.setAttribute("data-theme", window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); }
+        else { store("hg-theme-auto", null); root.setAttribute("data-theme", v === "dark" ? "dark" : "light"); store("hg-theme-v2", v === "dark" ? "dark" : "light"); }
+        themeLabel();
+      }
       else { mergeShared(); SET[k] = v; store(SET_KEY, JSON.stringify(SET)); }
       DIRTY[k] = 1;
       if (k === "accent") applyAccent(); if (k === "appName" || k === "ui.appName") applyName(); if (k === "ui.fanNames" || k === "fanNames") window.HG_FAN_NAMES = v && typeof v === "object" ? v : null;
@@ -1982,16 +1958,15 @@ window.addEventListener("unhandledrejection", function (e) { if (window.console)
   }).catch(function () {});
 
   /* accent: preset name or #hex. Light value, then a lighter one for dark mode */
-  var ACCENTS = { sky: ["#1b7fd1", "#6cc4ff"], indigo: ["#4f46e5", "#a5b4fc"], teal: ["#0f766e", "#5eead4"], green: ["#15803d", "#86efac"], graphite: ["#334155", "#cbd5e1"] };
+  var ACCENTS = { shore: ["#4257b3", "#86b4e8"], sky: ["#1b7fd1", "#6cc4ff"], indigo: ["#4f46e5", "#a5b4fc"], teal: ["#0f766e", "#5eead4"], green: ["#15803d", "#86efac"], graphite: ["#334155", "#cbd5e1"] };
   function rgba(hex, a) { var n = parseInt(hex.slice(1), 16); return "rgba(" + (n >> 16) + "," + (n >> 8 & 255) + "," + (n & 255) + "," + a + ")"; }
   function lighten(hex) { var n = parseInt(hex.slice(1), 16), c = [n >> 16, n >> 8 & 255, n & 255].map(function (x) { return Math.round(x + (255 - x) * 0.45); }); return "#" + c.map(function (x) { return (x < 16 ? "0" : "") + x.toString(16); }).join(""); }
   function applyAccent() {
-    var a = SET.accent || "sky", dark = root.getAttribute("data-theme") === "dark", pair = ACCENTS[a] || (/^#[0-9a-f]{6}$/i.test(a) ? [a, lighten(a)] : null);
-    var props = ["--accent", "--accent-soft", "--accent-line", "--info", "--info-soft"];
-    if (!pair || a === "sky") { props.forEach(function (p) { root.style.removeProperty(p); }); return; }
-    var c = dark ? pair[1] : pair[0];
-    root.style.setProperty("--accent", c); root.style.setProperty("--info", c); root.style.setProperty("--accent-line", rgba(c, .35));
-    root.style.setProperty("--accent-soft", rgba(c, dark ? .12 : .08)); root.style.setProperty("--info-soft", rgba(c, dark ? .12 : .08));
+    /* Shore blue is the default and comes from tokens.css. Any other accent only sets --a; every tint (--a-soft, --a-line, --accent...) follows it. */
+    var a = SET.accent || "shore", dark = root.getAttribute("data-theme") === "dark", pair = ACCENTS[a] || (/^#[0-9a-f]{6}$/i.test(a) ? [a, lighten(a)] : null);
+    var props = ["--a", "--accent", "--accent-soft", "--accent-line", "--info", "--info-soft"];
+    if (!pair || a === "shore") { props.forEach(function (p) { root.style.removeProperty(p); }); return; }
+    root.style.setProperty("--a", dark ? pair[1] : pair[0]);
   }
   /* App name: setting ui.appName ("PC Manager" or "{{AI_NAME}}"); the old free-text appName only counts when ui.appName is not set. */
   function appLabel() {
@@ -2211,7 +2186,7 @@ window.addEventListener("unhandledrejection", function (e) { if (window.console)
     $("#note-overlay").addEventListener("keydown", function (e) { if (e.key === "Escape") hideNote(); if (e.key === "Tab") { e.preventDefault(); var f = [$("#note-dont"), $("#note-go")], i = f.indexOf(document.activeElement); f[(i + (e.shiftKey ? -1 : 1) + 2) % 2].focus(); } });
     var seen = false; try { seen = sessionStorage.getItem("harisGift.noteSeen") === "1"; } catch (e) {}
     var ever = false; try { ever = localStorage.getItem("harisGift.noteEverSeen") === "1"; } catch (e) {}
-    if (SET.showNote && !seen && (location.hash === "" || location.hash === "#home" || !ever)) { showNote(); try { sessionStorage.setItem("harisGift.noteSeen", "1"); localStorage.setItem("harisGift.noteEverSeen", "1"); } catch (e) {} }
+    if (SET.showNote && noteText() && !seen && (location.hash === "" || location.hash === "#home" || !ever)) { showNote(); try { sessionStorage.setItem("harisGift.noteSeen", "1"); localStorage.setItem("harisGift.noteEverSeen", "1"); } catch (e) {} }
   }
 
   /* ---------------- sparklines: last 10 minutes, client-side ---------------- */
@@ -2635,7 +2610,7 @@ window.addEventListener("unhandledrejection", function (e) { if (window.console)
     ["home", "Home", "home", [["home", "Home"]]],
     /* {{AI_NAME}}: tabs show once their module view exists. Life's own pages (Habits, Health, ...) belong here too; life.js draws their inner tabs. */
     ["aig", "{{AI_NAME}}", "chat", [["aichat", "Talk"], ["life", "Life"], ["brain", "Brain"], ["ready", "Ready"], ["iphone", "iPhone"], ["ai", "Tools"]]],
-    ["games", "Games", "pad", [["library", "Launchers"], ["clips", "Clips"], ["gamesessions", "Gaming sessions"], ["gaming", "Game Mode & launchers"], ["fans", "Fans & cooling"]]],
+    ["games", "Games", "pad", [["gaming", "Game Mode"], ["library", "Launchers"], ["clips", "Clips"], ["gamesessions", "Gaming sessions"], ["fans", "Fans & cooling"]]],
     ["statsg", "Stats", "pulse", [["stats", "Live & history"], ["energy", "Energy"], ["storage", "Storage"], ["netstats", "Network"], ["codestats", "Coding stats"]]],
     ["codingg", "Coding", "code", [["coding", "Cheat sheet & projects"]]],
     ["care", "Care", "help", [["diag", "Diagnostics"], ["updates", "Updates"], ["cleanup", "Clean-up"], ["journal", "PC Journal"], ["week", "This week"], ["reportcard", "Report card"]]],
@@ -2710,7 +2685,7 @@ window.addEventListener("unhandledrejection", function (e) { if (window.console)
   }
   window.addEventListener("hashchange", function () { setTimeout(onGroupRoute, 30); });
 
-  (function () { try { if (window.HGGreeting) { var gn = ""; try { gn = window.HGCustomize && HGCustomize.get ? HGCustomize.get("ui.greetName") : SET["ui.greetName"]; } catch (e) {} HGGreeting.apply(gn || "{{OWNER_NAME}}", "{{OWNER_NAME}}"); return; } } catch (e) {} var d = null; try { d = sessionStorage.getItem("harisGift.nick"); if (d == null) { d = Math.random() < 0.2 ? "1" : "0"; sessionStorage.setItem("harisGift.nick", d); } } catch (e) {} if (d === "1") setText("greet-name", "{{OWNER_NAME}}"); })();
+  (function () { try { if (window.HGHomeV1) HGHomeV1.greet(); } catch (e) { if (window.console) console.error("[greeting]", e); } })();
 
   /* app icon: favicon follows the chosen icon (taskbar icon in the Edge app window) */
   function setFavicon(url) { if (!url || !/^data:image\/png;base64,/.test(url)) return; ["fav32", "fav192", "favapple"].forEach(function (id) { var l = document.getElementById(id); if (l) l.href = url; }); try { localStorage.setItem("hg-favicon", url); } catch (e) {} }
@@ -2730,11 +2705,11 @@ window.addEventListener("unhandledrejection", function (e) { if (window.console)
   renderDash();
   /* Ready pill next to the systems status (ready.js) */
   (function () { var el = document.getElementById("hud-ready"); if (!el || !window.HGReady || typeof HGReady.mountPill !== "function") return; try { HGReady.mountPill(el, ctx); } catch (e) { if (window.console) console.error("[ready pill]", e); } })();
-  /* Jarvis orb on Home: only when jarvis.js is present */
+  /* Home (greeting, tiles, Game Mode card, temperatures, quick fixes, sensors) and the Game Mode page: homev1.js */
   (function () {
-    var el = document.getElementById("jarvis-home"), j = window.HGJarvis; if (!el || !j || typeof j.mount !== "function") return;
-    try { el.hidden = false; j.mount(el, ctx); el.parentNode.classList.add("has-orb"); }
-    catch (e) { el.hidden = true; if (window.console) console.error("[jarvis]", e); }
+    if (!window.HGHomeV1) return;
+    try { HGHomeV1.mountHome(document.getElementById("home-v1"), ctx); HGHomeV1.mountGameMode(document.getElementById("gm-body"), ctx); }
+    catch (e) { if (window.console) console.error("[home v1]", e); }
   })();
   try { applyNav(); onGroupRoute(); setTimeout(applyActive, 300); if (location.hash === "#settings") setTimeout(addLayoutsCard, 600); } catch (e) { if (window.console) console.error("[layouts]", e); }
   var firstInfo = document.querySelector(".dash-bar button.info"); if (firstInfo) firstInfo.setAttribute("data-tour", "info");

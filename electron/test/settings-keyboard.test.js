@@ -52,7 +52,7 @@ test('ARIA: tablist, tabs, tabpanel and a live "Page X of Y"', () => {
   const list = d.querySelector('[role="tablist"]');
   assert.ok(list && list.getAttribute('aria-label'));
   const tabs = [...list.querySelectorAll('[role="tab"]')];
-  assert.ok(tabs.length >= 10);
+  assert.equal(tabs.length, 6, 'six sections in the left list');
   assert.equal(tabs.filter(t => t.getAttribute('aria-selected') === 'true').length, 1);
   const panel = d.querySelector('[role="tabpanel"]');
   assert.ok(panel && panel.id);

@@ -338,10 +338,11 @@ test('compact home: token filled in, fixed files only, reduced motion respected,
   const h = home.serve('/home', { token: 'tok123', version: '0.3.0' });
   assert.strictEqual(h.status, 200); assert.ok(h.body.includes('content="tok123"') && h.body.includes('v0.3.0') && !h.body.includes('__HG_'));
   assert.ok(h.csp.includes("script-src 'self'") && !h.csp.includes('unsafe-eval'));
-  for (const id of ['cpu-n', 'gpu-n', 'ram-n', 'temp-n', 'fans', 'gm-btn', 'clean-s', 'health-s', 'full']) assert.ok(h.body.includes(`id="${id}"`), id);
+  for (const id of ['cpu-n', 'gpu-n', 'ram-n', 'fan-n', 'fans', 'gm-btn', 'clean-s', 'gear', 'full']) assert.ok(h.body.includes(`id="${id}"`), id);
   assert.ok(!/https?:\/\/(?!discord\.gg\/your-invite)/.test(h.body), 'no external resources');
   const css = home.serve('/home/compact.css', {}).body.toString();
-  assert.ok(css.includes('prefers-reduced-motion:no-preference') && css.includes('prefers-reduced-motion:reduce') && css.includes('[data-theme="dark"]'));
+  assert.ok(css.includes('prefers-reduced-motion:no-preference') && css.includes('prefers-reduced-motion:reduce'));
+  assert.ok(fs.readFileSync(path.join(__dirname, '../theme/tokens.css'), 'utf8').includes('[data-theme="dark"]'), 'light and dark live in tokens.css');
   assert.strictEqual(home.serve('/home/../settings.js', {}), null); assert.strictEqual(home.serve('/home/nope.js', {}), null);
   const js = home.serve('/home/compact.js', {}).body.toString();
   assert.ok(!/\.innerHTML\s*=/.test(js), 'compact view never sets innerHTML');

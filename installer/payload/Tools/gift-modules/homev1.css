@@ -1,0 +1,44 @@
+/* PC Manager: Home and Game Mode page, Hari Signature v1. Tokens only (see /theme/tokens.css); component classes come from /theme/components.css under .v1. */
+.v1-page{display:flex;flex-direction:column;gap:var(--gap-lg)}
+.v1 .page-h{display:flex;justify-content:space-between;align-items:center;gap:var(--s-4);flex-wrap:wrap}
+.v1 .hello{font-size:var(--fs-3xl);font-weight:var(--fw-b);letter-spacing:-.02em;line-height:var(--lh-tight);margin:0}
+.v1 .v1-status{margin:var(--s-1) 0 0;color:var(--mu);font-size:var(--fs-md);display:flex;gap:var(--s-2);align-items:center}
+.v1 .v1-status::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--mu);flex:none}
+.v1 .v1-status[data-tone="ok"]::before{background:var(--up)}
+.v1 .v1-status[data-tone="warn"]::before{background:var(--a2)}
+.v1 .v1-status[data-tone="bad"]::before{background:var(--dn)}
+.v1 .two{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:var(--gap-lg)}
+@media (max-width:1000px){.v1 .two{grid-template-columns:minmax(0,1fr)}.v1 .grid4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:520px){.v1 .grid4{grid-template-columns:minmax(0,1fr)}}
+.v1 .kpi .num{margin-top:2px}
+.v1 .kpi[data-tone="warn"] .num{color:var(--warn-tx)}
+.v1 .kpi[data-tone="bad"] .num{color:var(--dn)}
+.v1 .fix{display:flex;align-items:center;gap:var(--s-3);padding:var(--s-3) 0;border-top:1px solid var(--bd)}
+.v1 .fix:first-child{border-top:0}
+.v1 .tile-ic{flex:none;width:36px;height:36px;border-radius:var(--br);background:var(--a-soft);color:var(--a);display:grid;place-items:center}
+.v1 .tile-ic.big{width:44px;height:44px}
+.v1 .gm-card{flex-direction:row;align-items:center;gap:var(--s-4);background:linear-gradient(100deg,var(--a-soft),var(--sf) 70%)}
+.v1 .gm-card.on{background:linear-gradient(100deg,var(--up-soft),var(--sf) 70%);border-color:var(--up)}
+.v1 .gm-card .btn-quiet{align-self:center;display:inline-flex;align-items:center;min-height:var(--h-sm);text-decoration:none;font:var(--fw-s) var(--fs-sm) var(--font)}
+@media (max-width:760px){.v1 .gm-card{flex-wrap:wrap}}
+.v1 .gm-hero{flex-direction:row;align-items:center;gap:var(--s-5);flex-wrap:wrap;background:linear-gradient(100deg,var(--up-soft),var(--sf) 75%);border-color:var(--up)}
+.v1 .gm-ring{flex:none;width:56px;height:56px;border-radius:50%;background:var(--up);color:var(--on);display:grid;place-items:center}
+.v1 .gm-stats{display:flex;gap:var(--s-6);flex-wrap:wrap}
+.v1 .launch{display:flex;flex-wrap:wrap;gap:var(--s-2)}
+.v1 .chart-wrap{min-height:170px}
+.v1 .empty.pad{padding:var(--s-6) var(--s-4)}
+.v1 .cells .empty{padding:var(--s-5) var(--s-4)}
+.v1 [hidden]{display:none!important}
+.v1 .legend span{display:inline-flex;align-items:center}
+/* "Edit page": the old dashboard widgets and guides live under it */
+#home .v1-more{margin-top:var(--s-5)}
+#home .v1-more>summary{display:inline-flex;align-items:center;gap:var(--s-2);min-height:var(--h-sm);padding:0 var(--s-3);border-radius:var(--br);border:1px solid var(--bd-strong);background:var(--sf);color:var(--tx);font:var(--fw-s) var(--fs-sm) var(--font);cursor:pointer;list-style:none}
+#home .v1-more>summary::-webkit-details-marker{display:none}
+#home .v1-more>summary:hover{background:var(--a-softer)}
+#home .v1-more[open]>summary{margin-bottom:var(--s-4)}
+#home #home-ai:has(.missing){display:none}
+#home #home-ai{flex-direction:row;align-items:center;gap:var(--s-3)}
+#gaming .v1 .ttl{font-size:var(--fs-2xl);font-weight:var(--fw-b)}
+#gaming .gm-more{margin-top:var(--s-6)}
+#gaming #gm-body{margin-top:var(--s-4)}
+.v1 .chart .dot.b{fill:var(--a2)}

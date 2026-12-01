@@ -10,8 +10,8 @@
      ui.radius          'sharp' | 'normal' | 'round'
      accent             preset id ('sky', 'teal', ...) or '#rrggbb' (shared with the shell)
      theme              'dark' | 'light' (shared with the shell)
-     ui.grid            true | false
-     ui.gridStrength    integer percent 25..200 (100 = Hari's default)
+     ui.grid            (kept for old settings; the grid is always on)
+     ui.gridStrength    100 = Soft (default) | 200 = Stronger
      ui.motion          'auto' (follow Windows) | 'on' | 'off'
      ui.home.bigNumbers array of 4 ids from BIG_NUMBERS
      ui.home.cards      array of card ids from HOME_CARDS, in display order (only the shown ones)
@@ -42,7 +42,8 @@
   ];
   const ACCENTS = [
     // id, name, light, dark, shell knows the id by name
-    ['sky', 'Sky blue', '#1b7fd1', '#6cc4ff', true, "Hari's pick"],
+    ['shore', 'Shore blue', '#4257b3', '#86b4e8', true, 'default'],
+    ['sky', 'Sky blue', '#1b7fd1', '#6cc4ff', true],
     ['rust', 'Rust', '#b3593a', '#e39a78', false, "Hari's second colour"],
     ['teal', 'Teal', '#0f766e', '#5eead4', true],
     ['indigo', 'Indigo', '#4f46e5', '#a5b4fc', true],
@@ -54,7 +55,7 @@
   const FAN_DEFAULTS = { 'Fan #1': 'CPU fan', 'Fan #4': 'Back case fan', 'GPU Fan 1': 'Graphics card fan' };
   const DEFAULTS = {
     'ui.textSize': 'normal', 'ui.density': 'comfortable', 'ui.radius': 'normal',
-    accent: 'sky', theme: 'dark', 'ui.grid': true, 'ui.gridStrength': 100, 'ui.motion': 'auto',
+    accent: 'shore', theme: 'dark', 'ui.grid': true, 'ui.gridStrength': 100, 'ui.motion': 'auto',
     'ui.home.bigNumbers': ['cpuTemp', 'gpuTemp', 'storageFree', 'timeOn'],
     'ui.home.cards': ['week', 'quick', 'ai', 'energy', 'crashes'],
     'ui.nav': { order: [], hidden: [], names: {} },
@@ -139,13 +140,13 @@
       case 'ui.textSize': return v in SCALE ? v : d;
       case 'ui.density': return v === 'compact' ? 'compact' : d;
       case 'ui.radius': return v in RADII ? v : d;
-      case 'theme': return v === 'light' ? 'light' : 'dark';
+      case 'theme': return v === 'light' ? 'light' : v === 'auto' ? 'auto' : 'dark';
       case 'accent': {
         if (typeof v !== 'string') return d;
         if (ACCENTS.some(a => a[0] === v)) return v;
         return HEX_RE.test(v) && v.toLowerCase() !== '#38d0ff' ? v.toLowerCase() : d; }
       case 'ui.grid': case 'ui.charts.summaries': return typeof v === 'boolean' ? v : d;
-      case 'ui.gridStrength': { const n = Math.round(Number(v)); return isFinite(n) && v !== null && v !== '' ? Math.min(200, Math.max(25, n)) : d; }
+      case 'ui.gridStrength': { const n = Math.round(Number(v)); return isFinite(n) && v !== null && v !== '' ? (n >= 150 ? 200 : 100) : d; }
       case 'ui.motion': return v === 'on' || v === 'off' ? v : d;
       case 'ui.home.bigNumbers': {
         const a = strArr(v, BIG_NUMBERS.map(b => b[0]), 4);
@@ -205,22 +206,26 @@
   function enforceAccent() {
     const p = accentPair();
     const dark = root.getAttribute('data-theme') !== 'light';
+    if (p.id === 'shore') { if (!shell()) clearAccentVars(); return; }   // the default comes straight from tokens.css
     if (p.id === 'sky' || p.shellKnows) { if (!shell()) setAccentVars(dark ? p.dark : p.light, dark); return; }
     if (!p.dark && shell()) return; // custom colour: the shell sets it (with its own lighter dark-mode shade)
     setAccentVars(dark ? (p.dark || p.light) : p.light, dark);
   }
   function setAccentVars(c, dark) {
-    const want = { '--accent': c, '--info': c, '--accent-line': rgba(c, 0.35), '--accent-soft': rgba(c, dark ? 0.12 : 0.08), '--info-soft': rgba(c, dark ? 0.12 : 0.08) };
+    // one variable: --a. Every tint (--a-soft, --a-line, --accent ...) is derived from it in tokens.css and pcm-theme.css.
+    const want = { '--a': c };
     for (const [k, v] of Object.entries(want)) if (root.style.getPropertyValue(k) !== v) root.style.setProperty(k, v);
   }
+  function clearAccentVars() { for (const k of ['--a', '--accent', '--info', '--accent-line', '--accent-soft', '--info-soft']) if (root.style.getPropertyValue(k)) root.style.removeProperty(k); }
+  // The page grid is never off. "Soft" is the token default (6% page, 11% charts); "Stronger" doubles it. ui.gridStrength: 100 = Soft, 200 = Stronger.
+  const gridStronger = () => get('ui.gridStrength') >= 150;
   function applyGrid() {
-    const on = get('ui.grid'), pct = get('ui.gridStrength') / 100, dark = root.getAttribute('data-theme') !== 'light';
-    root.setAttribute('data-grid', on ? 'on' : 'off');
-    const base = dark ? '148,163,184' : '15,23,42';
-    const mn = on ? 'rgba(' + base + ',' + (0.03 * pct).toFixed(4) + ')' : 'transparent';
-    const mj = on ? 'rgba(' + base + ',' + (0.06 * pct).toFixed(4) + ')' : 'transparent';
-    if (root.style.getPropertyValue('--grid-minor') !== mn) root.style.setProperty('--grid-minor', mn);
-    if (root.style.getPropertyValue('--grid-major') !== mj) root.style.setProperty('--grid-major', mj);
+    const strong = gridStronger();
+    root.setAttribute('data-grid', 'on');
+    for (const [k, v] of [['--grid-soft', '12%'], ['--grid-strong', '22%']]) {
+      if (strong) { if (root.style.getPropertyValue(k) !== v) root.style.setProperty(k, v); }
+      else if (root.style.getPropertyValue(k)) root.style.removeProperty(k);
+    }
   }
   function apply() {
     const ts = get('ui.textSize');
@@ -490,18 +495,21 @@
     }
     let pt = 0; picker.addEventListener('input', () => { clearTimeout(pt); pt = setTimeout(() => pick(picker.value), 120); });
     setName();
-    const strength = h('input', { class: 'hg-cz-range', type: 'range', min: '25', max: '200', step: '25', value: String(get('ui.gridStrength')), 'aria-label': 'Grid strength', disabled: !get('ui.grid') });
-    const strengthOut = h('output', { class: 'hg-cz-out' }, get('ui.gridStrength') + '%');
-    strength.addEventListener('input', () => { strengthOut.textContent = strength.value + '%'; set('ui.gridStrength', Number(strength.value)); });
+    const themeOpts = [
+      ['auto', 'Match Windows', 'Follows your system', 'hg-cz-prev-s'],
+      ['light', 'Light', 'Shore mist', 'hg-cz-prev-l'],
+      ['dark', 'Dark', 'Dusk indigo', 'hg-cz-prev-d']
+    ];
+    const themeCards = h('div', { class: 'hg-cz-themes', role: 'radiogroup', 'aria-label': 'Theme' }, themeOpts.map(([val, name, hint, cls]) => h('button', {
+      class: 'hg-cz-theme', type: 'button', role: 'radio', 'aria-checked': String(get('theme') === val), 'data-theme-opt': val,
+      onclick: () => { set('theme', val); themeCards.querySelectorAll('.hg-cz-theme').forEach(b => b.setAttribute('aria-checked', String(b.getAttribute('data-theme-opt') === get('theme')))); }
+    }, h('span', { class: 'hg-cz-prev ' + cls, 'aria-hidden': 'true' }, h('i'), h('i'), h('i'), h('i')), h('span', { class: 'hg-cz-theme-name' }, name), h('span', { class: 'hg-settings-why' }, hint))));
     return card('colour', 'Colour and background', null,
-      row('theme', 'Theme', 'Dark is easy on the eyes at night (the default). Light is bright and clear in the day. Same as the theme button in the sidebar.',
-        seg('theme', [['dark', 'Dark'], ['light', 'Light']], 'Theme')),
+      row('theme', 'Theme', 'Pick how the app looks. Match Windows follows light and dark mode on your PC. The theme button in the sidebar changes it too.', themeCards, true),
       row('accent', 'Accent colour', "The colour of buttons, highlights and charts. Each preset has a light and a dark shade so it reads well in both themes. The last circle lets you pick any colour.",
         h('div', { class: 'hg-cz-stackctl' }, h('div', { class: 'hg-settings-inline' }, h('div', { class: 'hg-settings-swatches', role: 'radiogroup', 'aria-label': 'Accent colour' }, sws), picker), name), true),
-      row('grid', 'Background grid', 'The faint graph paper lines behind the pages. Turn it off for a plain background.',
-        sw('ui.grid', 'Background grid', on => { strength.disabled = !on; })),
-      row('gridStrength', 'Grid strength', 'How visible the grid lines are. 100% is how Hari set it.',
-        h('div', { class: 'hg-settings-inline' }, strength, strengthOut)),
+      row('grid', 'Background grid', 'The soft squares behind everything. Stronger makes them easier to see. The grid is always on.',
+        seg('ui.gridStrength', [[100, 'Soft'], [200, 'Stronger']], 'Background grid')),
       row('motion', 'Animations', 'Auto follows the Windows setting "Animation effects". Off stops fades, slides and spinners everywhere in the app.',
         seg('ui.motion', [['auto', 'Auto'], ['on', 'On'], ['off', 'Off']], 'Animations')));
   }

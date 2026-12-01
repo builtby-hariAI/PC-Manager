@@ -228,12 +228,12 @@ test('router: HariAI routes answer 501 with a Get HariAI card; ported routes ans
   assert.strictEqual((await call('POST', '/api/action', { bodyText: JSON.stringify({ id: 'launch-game', game: 99 }) })).status, 404);   // no list in the test userData yet
 });
 
-test('theme: Hari Signature stylesheet injected, bundled font, no network font link', () => {
+test('theme: Hari Signature v1 tokens and look injected, bundled variable font, no network font link', () => {
   const html = page.build({ file: path.join(__dirname, '../../installer/payload/StartHere/index.html'), token: 'abc', version: '1.2.3', showSplash: false });
-  assert.ok(html.includes('href="/theme/pcm-theme.css"'));
+  for (const f of ['tokens', 'components', 'pcm-theme']) assert.ok(html.includes(`href="/theme/${f}.css"`), f);
   assert.ok(!/fonts\.googleapis|fonts\.gstatic/.test(html));
-  const css = fs.readFileSync(path.join(__dirname, '../theme/pcm-theme.css'), 'utf8');
-  for (const tok of ['--bg:#eef1fb', '--bg:#181c3c', '--a:#4257b3', '--a:#86b4e8', '--sf2', '--glow', '--font']) assert.ok(css.includes(tok), tok);
+  const css = fs.readFileSync(path.join(__dirname, '../theme/tokens.css'), 'utf8');
+  for (const tok of ['--bg:#eef1fb', '--bg:#181c3c', '--a:#4257b3', '--a:#86b4e8', '--sf2', '--glow', '--font', '--bd-strong', '--fs-md']) assert.ok(css.includes(tok), tok);
   assert.ok(!/https?:\/\//.test(css));
-  for (const w of [400, 500, 600, 700]) assert.ok(fs.existsSync(path.join(__dirname, `../theme/fonts/inter-latin-${w}.woff2`)));
+  assert.ok(fs.existsSync(path.join(__dirname, '../theme/fonts/inter-latin-wght-normal.woff2')));
 });

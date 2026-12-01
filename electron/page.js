@@ -18,7 +18,7 @@ const htmlEsc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').re
 
 // Hari Signature theme: one override stylesheet (electron/theme/pcm-theme.css) plus a tiny script that follows the system
 // light/dark setting until the user picks one with the page's theme button (which stores hg-theme-v2).
-const THEME_HEAD = '<link rel="stylesheet" href="/theme/pcm-theme.css"><script>(function(){try{var r=document.documentElement,s=null;try{s=localStorage.getItem("hg-theme-v2")}catch(e){}'
+const THEME_HEAD = '<link rel="stylesheet" href="/theme/tokens.css"><link rel="stylesheet" href="/theme/components.css"><link rel="stylesheet" href="/theme/pcm-theme.css"><script>(function(){try{var r=document.documentElement,s=null;try{s=localStorage.getItem("hg-theme-v2")}catch(e){}'
   + 'var m=window.matchMedia("(prefers-color-scheme: dark)");function f(){var t=null;try{t=localStorage.getItem("hg-theme-v2")}catch(e){}if(t!=="light"&&t!=="dark")r.setAttribute("data-theme",m.matches?"dark":"light")}'
   + 'f();if(m.addEventListener)m.addEventListener("change",f)}catch(e){}})();</script>';
 
@@ -62,12 +62,13 @@ const INJECT = `<script>(function(){
     }
     v.adoptCard(cards[0],"appearance"); v.adoptCard(cards[1],"share"); }
   card();
-  (function(){ if(!window.pcm||!window.pcm.openCompact) return; var b=document.createElement("button"); b.type="button"; b.id="pcm-compact-btn"; b.textContent="Compact view";
-    b.style.cssText="position:fixed;right:14px;bottom:14px;z-index:9000;padding:7px 12px;border-radius:8px;border:1px solid var(--bd,#363d70);background:var(--sf,#20254b);color:var(--tx,#eceefb);font:600 12px system-ui,sans-serif;cursor:pointer;opacity:.9";
-    b.addEventListener("click",function(){ window.pcm.openCompact(); }); document.body.appendChild(b); })();
+  // "Compact view" lives in the sidebar footer (next to the theme button), not floating over the page.
+  (function(){ if(!window.pcm||!window.pcm.openCompact) return; var f=document.querySelector(".side-foot"); if(!f||document.getElementById("pcm-compact-btn")) return;
+    var b=document.createElement("button"); b.type="button"; b.id="pcm-compact-btn"; b.className="pcm-side-btn"; b.textContent="Compact view";
+    b.addEventListener("click",function(){ window.pcm.openCompact(); }); var t=f.querySelector(".theme-btn"); if(t&&t.nextSibling) f.insertBefore(b,t.nextSibling); else f.insertBefore(b,f.firstChild); })();
   load();
   if(window.pcm&&window.pcm.splash){ var sp=document.createElement("div"); sp.id="pcm-splash";
-    sp.style.cssText="position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:#0b0f14;color:#e8eef5;font:600 20px system-ui,sans-serif;transition:opacity .5s";
+    sp.style.cssText="position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--tx);font:var(--fw-s) var(--fs-xl) var(--font);transition:opacity var(--dur-3)";
     sp.textContent="PC Manager \\u00b7 Built by Hari"; document.body.appendChild(sp);
     setTimeout(function(){ sp.style.opacity="0"; setTimeout(function(){ sp.remove(); },600); },900); }
 })();</script>`;

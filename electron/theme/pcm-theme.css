@@ -1,77 +1,85 @@
 /* Built by Hari - MIT License
-   Hari Signature theme for PC Manager. Injected by electron/page.js after the page's own CSS (the 1.5 MB page is not edited).
-   Section 1 = the Hari Signature tokens, names identical to design/hari-signature-starter.html and kit packages/ui/theme/hari-signature.css,
-   so that file can replace section 1 later. Section 2 maps the old page's variables onto the tokens. Section 3 = look (haze, cards, glow, grid). */
+   Hari Signature v1 look for the PC Manager page. Injected by electron/page.js after the page's own CSS (the 1.5 MB page is not edited here).
+   Load order: /theme/tokens.css (the one token file: colours, type, space, radius, shadow, motion, haze, grid, Inter), then this file.
+   Section 1 maps the old page's variable names onto the tokens. Section 2 = shell look (sidebar, buttons, cards, tables) in tokens only.
+   The new components (.btn .card .pill ...) live in /theme/components.css and only apply inside a .v1 container. */
 
-/* ===== 1. Tokens (light = Shore mist, dark = Dusk indigo) ===== */
-@font-face{font-family:"Inter";font-weight:400;font-style:normal;font-display:swap;src:url("/theme/fonts/inter-latin-400.woff2") format("woff2")}
-@font-face{font-family:"Inter";font-weight:500;font-style:normal;font-display:swap;src:url("/theme/fonts/inter-latin-500.woff2") format("woff2")}
-@font-face{font-family:"Inter";font-weight:600;font-style:normal;font-display:swap;src:url("/theme/fonts/inter-latin-600.woff2") format("woff2")}
-@font-face{font-family:"Inter";font-weight:700;font-style:normal;font-display:swap;src:url("/theme/fonts/inter-latin-700.woff2") format("woff2")}
-:root{
-  color-scheme:light;
-  --bg:#eef1fb; --sf:#ffffff; --sf2:#e1e6f7; --bd:#c9d1ee; --tx:#141a3a; --mu:#565f8a;
-  --a:#4257b3;  --a2:#b3593a; --on:#ffffff;
-  --up:#0e7a4b; --dn:#c0362d; --bd-strong:#8e99c9;
-  --glow:5px; --r:10px; --br:8px; --pad:14px; --gap:12px;
-  --font:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
-}
-:root[data-theme="dark"]{
-  color-scheme:dark;
-  --bg:#181c3c; --sf:#20254b; --sf2:#292f5c; --bd:#363d70; --tx:#eceefb; --mu:#a5aace;
-  --a:#86b4e8;  --a2:#e39a78; --on:#06182a;
-  --up:#4fd08a; --dn:#ff7b6e; --bd-strong:#6c75b0;
-  --glow:10px;
-}
-
-/* ===== 2. Old page variables -> tokens ===== */
+/* ===== 1. Old page variables -> tokens ===== */
 :root, :root[data-theme="dark"]{
   --bg-deep:var(--bg); --panel:var(--sf); --panel-2:var(--sf2);
   --line:var(--bd); --line-soft:color-mix(in srgb,var(--bd) 60%,transparent);
   --ink:var(--tx); --muted:var(--mu); --faint:var(--mu);
   --accent:var(--a); --accent-ink:var(--on);
-  --accent-soft:color-mix(in srgb,var(--a) 12%,transparent); --accent-line:color-mix(in srgb,var(--a) 45%,transparent);
-  --rust:var(--a2); --rust-soft:color-mix(in srgb,var(--a2) 12%,transparent);
-  --ok:var(--up); --ok-soft:color-mix(in srgb,var(--up) 14%,transparent);
-  --bad:var(--dn); --bad-soft:color-mix(in srgb,var(--dn) 12%,transparent);
-  --warn:var(--a2); --warn-soft:color-mix(in srgb,var(--a2) 14%,transparent);
-  --info:var(--a); --info-soft:color-mix(in srgb,var(--a) 12%,transparent);
+  --accent-soft:var(--a-soft); --accent-line:var(--a-line);
+  --rust:var(--a2); --rust-soft:var(--warn-soft);
+  --ok:var(--up); --ok-soft:var(--up-soft);
+  --bad:var(--dn); --bad-soft:var(--dn-soft);
+  --info:var(--a); --info-soft:var(--a-soft);
   --body:var(--font); --display:var(--font);
-  --shadow:0 1px 2px color-mix(in srgb,var(--tx) 10%,transparent);
+  --shadow:var(--e-0);
   --radius:var(--r); --rb:var(--br);
   --scan:none; --cells:none;
-  --haze:radial-gradient(120% 70% at 85% -10%,color-mix(in srgb,#4b5daa 34%,transparent),transparent 62%),radial-gradient(90% 60% at 0% 105%,color-mix(in srgb,var(--a) 26%,transparent),transparent 62%);
-  --grid-minor:color-mix(in srgb,var(--a) 8%,transparent); --grid-major:color-mix(in srgb,var(--a) 14%,transparent);
-  /* the page used --glow as a whole box-shadow; the token is a length, so the page's uses get --pcm-glow below */
-  --pcm-glow:0 0 var(--glow) color-mix(in srgb,var(--a) 60%,transparent);
+  --haze:radial-gradient(120% 70% at 85% -10%,color-mix(in srgb,var(--haze-1) var(--haze-1-amt),transparent),transparent 62%),radial-gradient(90% 60% at 0% 105%,color-mix(in srgb,var(--haze-2) var(--haze-2-amt),transparent),transparent 62%);
+  --grid-minor:color-mix(in srgb,var(--a) var(--grid-soft),transparent); --grid-major:color-mix(in srgb,var(--a) var(--grid-strong),transparent);
+  /* the page used --glow as a whole box-shadow; the token is a length, so the page's uses get --pcm-glow */
+  --pcm-glow:var(--shadow-glow);
 }
+/* Warning text uses the readable rust */
+.wn,.hu-warn,.warn-t{color:var(--warn-tx)}
 
-/* ===== 3. Look ===== */
-/* Soft grid on the whole app background, under the haze: 26 px cells, accent ~6%, 1 px lines (Hari style rule). Charts and tables keep the stronger grid below. */
-body{font-family:var(--font);background-color:var(--bg);background-image:linear-gradient(color-mix(in srgb,var(--a) 6%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--a) 6%,transparent) 1px,transparent 1px),var(--haze);background-size:26px 26px,26px 26px,auto;background-position:-1px -1px,-1px -1px,0 0;background-attachment:fixed}
-.nav a[aria-current="page"]::before,.meter > i,.kicker i,.stat::after,.progress > div,.drive .bar > i{box-shadow:var(--pcm-glow)}
-.act:hover{box-shadow:var(--pcm-glow)}
-.act.primary,.btn{box-shadow:var(--pcm-glow);border-radius:var(--br)}
-.btn.ghost{box-shadow:none}
-.card,.stat{border-radius:var(--r);box-shadow:none}
-.stat b{font-family:var(--font);font-variant-numeric:tabular-nums;font-weight:700}
+/* ===== 2. Shell look ===== */
+/* The soft grid and haze come from tokens.css (body). Charts and tables keep the stronger grid. */
+body{font-family:var(--font)}
+.meter > i,.kicker i,.progress > div,.drive .bar > i{box-shadow:var(--shadow-glow)}
+
+/* Buttons: one set. .act = ghost, .act.primary / .gm / .warm = primary; legacy .btn follows the same look. */
+.act,.btn{font:var(--fw-s) var(--fs-sm) var(--font);border-radius:var(--br);min-height:var(--h);padding:0 var(--s-4);transition:box-shadow var(--dur-2) var(--ease),transform var(--dur-1) var(--ease),background-color var(--dur-2) var(--ease)}
+.act{background:var(--sf);color:var(--tx);border:1px solid var(--bd-strong)}
+.act:hover{background:var(--a-softer);border-color:var(--bd-strong);box-shadow:none}
+.act.primary,.act.gm,.act.warm,.btn{background:var(--a);color:var(--on);border:0;box-shadow:var(--shadow-glow)}
+.act.primary:hover,.act.gm:hover,.act.warm:hover,.btn:hover{transform:translateY(-1px);filter:none;background:var(--a);box-shadow:0 0 calc(var(--glow)*1.8) color-mix(in srgb,var(--a) 70%,transparent)}
+.act svg.i{color:currentColor}
+.btn.ghost{background:var(--sf);color:var(--tx);border:1px solid var(--bd-strong);box-shadow:none}
+.act.primary,.act.gm,.act.warm{min-height:var(--h-lg)}
+
+/* Cards and tiles: flat, hairline border. Shadows only for things that float. */
+.card,.stat,.panel{border-radius:var(--r);box-shadow:var(--e-0)}
+.stat b{font-family:var(--font);font-variant-numeric:tabular-nums;font-weight:var(--fw-b)}
 .card h3,.label,th{font-family:var(--font)}
-.label{letter-spacing:.06em}
 .chip{font-family:var(--font);border-radius:var(--br);background:var(--sf);color:var(--mu)}
-.pill{font-family:var(--font);background:color-mix(in srgb,var(--a) 16%,var(--sf));color:var(--tx)}
+.pill{font-family:var(--font);background:var(--a-soft);color:var(--tx)}
 code,.path,td.num{font-family:var(--mono)}
-.side{background:color-mix(in srgb,var(--sf) 70%,transparent);backdrop-filter:none}
-/* Excel grid: only on charts and tables */
+
+/* Sidebar: 40 px items with icons, selected = soft accent, no left accent bar */
+.side{background:var(--glass);backdrop-filter:none;border-right:1px solid var(--bd)}
+.nav a{min-height:var(--h);border-radius:var(--br);font-size:var(--fs-md);font-weight:var(--fw-m);color:var(--mu);border:0;transition:background-color var(--dur-2) var(--ease),color var(--dur-2) var(--ease)}
+.nav a:hover{color:var(--tx);background:var(--a-softer)}
+.nav a[aria-current="page"]{background:var(--a-soft);border:0;color:var(--tx);font-weight:var(--fw-s)}
+.nav a[aria-current="page"]::before{content:none;display:none}
+.nav a[aria-current="page"] svg.i{color:var(--a)}
+.side-foot{display:flex;flex-direction:column;gap:var(--s-3)}
+.side-foot .theme-btn,.side-foot .pcm-side-btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--s-2);min-height:var(--h-sm);padding:0 var(--s-3);border-radius:var(--br);border:1px solid var(--bd-strong);background:var(--sf);color:var(--tx);font:var(--fw-s) var(--fs-sm) var(--font);cursor:pointer}
+.side-foot .theme-btn:hover,.side-foot .pcm-side-btn:hover{background:var(--a-softer)}
+.side-foot small{font-size:var(--fs-xs);color:var(--mu)}
+
+/* Tables: header on --sf2, hairline cells, strong grid */
 table,.hgc{background-image:
-  linear-gradient(color-mix(in srgb,var(--a) 11%,transparent) 1px,transparent 1px),
-  linear-gradient(90deg,color-mix(in srgb,var(--a) 11%,transparent) 1px,transparent 1px);
-  background-size:26px 26px;background-position:-1px -1px}
+  linear-gradient(color-mix(in srgb,var(--a) var(--grid-strong),transparent) 1px,transparent 1px),
+  linear-gradient(90deg,color-mix(in srgb,var(--a) var(--grid-strong),transparent) 1px,transparent 1px);
+  background-size:var(--grid-size) var(--grid-size);background-position:-1px -1px}
 th{background:var(--sf2)}
 td,th{border-color:var(--bd)}
 
-/* ===== 4. Touch targets (UX review): every button and link at least 32 px tall, primary ones 44 px ===== */
-button,.btn,.btn2,.icon-btn,.pill,a.pill,.chip,.link,[role="button"],select,input[type="checkbox"]+span{min-height:32px}
-button.primary,.btn.primary{min-height:44px}
-.icon-btn{min-width:32px}
+/* ===== 3. Type floor: nothing under 12 px, no mono caps labels ===== */
+.label,.count,small,.hint,.hg-settings-why,.hg-settings-tag{font-size:var(--fs-xs);letter-spacing:0;text-transform:none}
+td,th{font-size:var(--fs-sm)}
+.label{font-family:var(--font)}
+
+/* ===== 4. Touch targets: every button and link at least 32 px tall, primary ones 44 px ===== */
+button,.btn,.btn2,.icon-btn,.pill,a.pill,.chip,.link,[role="button"],select,input[type="checkbox"]+span{min-height:var(--h-sm)}
+button.primary,.btn.primary{min-height:var(--h-lg)}
+.icon-btn{min-width:var(--h-sm)}
 .link{display:inline-flex;align-items:center;padding:6px 4px}
-.side a,nav a,footer a{display:inline-flex;align-items:center;min-height:32px}
+.side a,nav a,footer a{display:inline-flex;align-items:center;min-height:var(--h-sm)}
+.nav a{display:flex;min-height:var(--h)}
+th{text-transform:none;letter-spacing:0;font-family:var(--font)}

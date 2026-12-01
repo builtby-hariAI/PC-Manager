@@ -21,6 +21,7 @@ const report = lazy('./report');
 const hariai = lazy('./hariai');
 const gamemode = require('./gamemode');
 const stats = require('./stats');
+const username = require('./username');
 const ready = lazy('./ready');
 const icons = lazy('./icons');
 const clips = lazy('./clips');
@@ -102,7 +103,7 @@ async function handle(method, ep, query, body) {
       case 'codestats': return codestats.codestats();
       case 'energy': return energy.energy(query);
       case 'games': return games.games();
-      case 'home': return stats.stats({ gameMode: gm() ? gm().status() : { ok: true, active: false } });
+      case 'home': return stats.stats({ gameMode: gm() ? gm().status() : { ok: true, active: false }, name: username.displayName(settings.load().ui['ui.greetName']) });
       case 'gamemode': return gm() ? gm().status() : noEngine();
       case 'ready': return ready.ready();
       case 'admin/status': return { ok: true, ...trustedStore().status() };   // is the admin-owned copy of the admin scripts installed and current
