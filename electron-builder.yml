@@ -52,3 +52,4 @@ nsis:
   runAfterFinish: true
   # no autostart, no startup task: the installer never registers anything that runs at sign-in
   shortcutName: PC Manager
+  include: scripts/nsis/pcm-shortcuts.nsh   # shortcuts pass --js-flags=--max-semi-space-size=1 (RAM, about -15 MB); see the file

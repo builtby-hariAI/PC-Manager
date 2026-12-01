@@ -11,7 +11,7 @@ All notable changes to PC Manager. Versions follow [Semantic Versioning](https:/
 - Kit v0.3.1 vendored (updater, local-api-base, first-run UI).
 
 ### Changed
-- Lower memory: lazy-loaded modules, and the installed shortcut starts the main process with a 1 MB young-generation heap (about 15 MB less).
+- Lower memory: lazy-loaded modules, and the installed Start Menu and Desktop shortcuts start the main process with `--js-flags=--max-semi-space-size=1` (about 15 MB less; Electron cannot set it at runtime, so the NSIS installer rewrites the shortcuts with the argument; the portable build runs without it).
 
 ### Security (review 10)
 - The one-time admin setup is rate limited (one UAC attempt per 30 seconds, 5 per hour).
