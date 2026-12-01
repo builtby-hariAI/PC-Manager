@@ -170,11 +170,11 @@ test('Home and End jump between topics only from the tabs', () => {
   assert.equal(P.keyAction('End', {}), null);
 });
 
-test('typing fields keep their arrow keys, Escape still leaves them for the tabs', () => {
+test('typing fields keep their arrow keys; Escape closes Settings from anywhere', () => {
   for (const k of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']) assert.equal(P.keyAction(k, { field: true, inTabs: true }), null, k);
-  assert.equal(P.keyAction('Escape', { field: true }), 'tabs');
-  assert.equal(P.keyAction('Escape', {}), 'tabs');
-  assert.equal(P.keyAction('Escape', { inTabs: true }), null);
+  assert.equal(P.keyAction('Escape', { field: true }), 'close');
+  assert.equal(P.keyAction('Escape', {}), 'close');
+  assert.equal(P.keyAction('Escape', { inTabs: true }), 'close');
 });
 
 test('Tab, Enter and Space are left to the browser (not hijacked)', () => {

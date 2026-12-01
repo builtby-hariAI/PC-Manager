@@ -10,6 +10,7 @@ const fs = require('fs'), path = require('path'), os = require('os'), http = req
 const REPO = path.resolve(__dirname, '..');
 const OUT = path.resolve(process.argv[2] || path.join(REPO, 'settings-shots'));
 const SIZES = [[1920, 1080], [1366, 768]];
+const THEME = process.argv[3] === 'dark' ? 'dark' : 'light'; // the theme the page captures and contrast check run in
 app.setPath('userData', path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'pcm-shots-')), 'ud'));
 const page = require(path.join(REPO, 'electron', 'page.js'));
 
@@ -53,7 +54,28 @@ const HELPERS = `(() => {
   };
   // how much of the panel the page leaves empty (px), and the panel height
   const slack = () => { const r0 = root(), pn = r0.querySelector('.hg-settings-panel').getBoundingClientRect(), pg = r0.querySelector('.hg-settings-page'); const last = pg.lastElementChild; return { slack: Math.round(pn.bottom - (last ? last.getBoundingClientRect().bottom : pn.top)), panel: Math.round(pn.height) }; };
-  window.__h = { root, label, raf, problems, slack, docOverflow };
+  // WCAG contrast of every piece of text on the page: colour over the nearest opaque backgrounds (alpha composited)
+  const parse = c => { const m = /rgba?\\(([^)]+)\\)/.exec(c); if (!m) return null; const p = m[1].split(/[ ,\\/]+/).filter(Boolean).map(Number); return { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 }; };
+  const over = (f, b) => ({ r: f.r * f.a + b.r * (1 - f.a), g: f.g * f.a + b.g * (1 - f.a), b: f.b * f.a + b.b * (1 - f.a), a: 1 });
+  const lum = c => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c.r) + 0.7152 * f(c.g) + 0.0722 * f(c.b); };
+  const bgOf = el => { const stack = []; for (let e = el; e; e = e.parentElement) { const c = parse(getComputedStyle(e).backgroundColor); if (c && c.a > 0) { stack.push(c); if (c.a >= 1) break; } } let b = { r: 255, g: 255, b: 255, a: 1 }; for (let i = stack.length - 1; i >= 0; i--) b = over(stack[i], b); return b; };
+  const contrast = (tag) => {
+    const out = [];
+    root().querySelectorAll('*').forEach(el => {
+      if (el.closest('.hg-settings-measure,.hg-settings-src,.hg-settings-sr') || el.disabled || el.closest('svg')) return;
+      const own = Array.from(el.childNodes).filter(n => n.nodeType === 3 && n.textContent.trim()).map(n => n.textContent.trim()).join(' ');
+      if (!own || !el.getClientRects().length) return;
+      const cs = getComputedStyle(el); if (cs.visibility === 'hidden' || cs.opacity === '0') return;
+      const fg0 = parse(cs.color); if (!fg0) return;
+      const bg = bgOf(el), fg = over(fg0, bg);
+      const L1 = lum(fg), L2 = lum(bg), ratio = (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
+      const px = parseFloat(cs.fontSize), bold = parseInt(cs.fontWeight, 10) >= 700;
+      const need = (px >= 24 || (px >= 18.66 && bold)) ? 3 : 4.5;
+      if (ratio < need) out.push(tag + ' low contrast ' + ratio.toFixed(2) + ' (<' + need + '): "' + own.slice(0, 30) + '" ' + el.tagName + '.' + String(el.className).slice(0, 30));
+    });
+    return out;
+  };
+  window.__h = { root, label, raf, problems, slack, docOverflow, contrast };
   return true;
 })()`;
 
@@ -89,7 +111,8 @@ async function runSize(w, h) {
   await sleep(3000);
   if (!(await wc.executeJavaScript('!!document.querySelector(".hg-settings .hg-settings")'))) { win.destroy(); return { error: 'settings view did not render', inner }; }
   await wc.executeJavaScript(HELPERS);
-  const rep = { inner, topics: [], problems: [], files: 0 };
+  const rep = { inner, topics: [], problems: [], contrast: [], files: 0 };
+  await wc.executeJavaScript(`document.documentElement.setAttribute('data-theme','${THEME}'); true`); await sleep(300);
   const tabs = await wc.executeJavaScript('[...document.querySelectorAll(".hg-settings .hg-settings-tab")].map(t=>({id:t.getAttribute("data-topic"),label:t.textContent.trim()}))');
   rep.tabRows = await wc.executeJavaScript('new Set([...document.querySelectorAll(".hg-settings .hg-settings-tab")].map(t=>Math.round(t.getBoundingClientRect().top))).size');
   rep.problems.push(...await wc.executeJavaScript('window.__h.problems("initial")'));
@@ -110,6 +133,7 @@ async function runSize(w, h) {
       }
       if (!ok) rep.problems.push(`${t.id} p${p}/${n}: could not capture a stable page`);
       rep.problems.push(...await wc.executeJavaScript(`window.__h.problems(${JSON.stringify(t.id + ' p' + p + '/' + n)})`));
+      rep.contrast.push(...await wc.executeJavaScript(`window.__h.contrast(${JSON.stringify(t.id + ' p' + p + '/' + n)})`));
       entry.slack.push((await wc.executeJavaScript('window.__h.slack()')).slack);
     }
     // Previous walks back to page 1
@@ -157,7 +181,8 @@ app.whenReady().then(async () => {
       const r = results[k];
       if (r.error) { console.log(k, 'ERROR', r.error); code = 1; continue; }
       const total = r.topics.reduce((a, t) => a + t.pages, 0);
-      console.log(k, 'inner', JSON.stringify(r.inner), 'panel', r.panel, 'topics', r.topics.length, 'pages', total, 'files', r.files, 'tabRows', r.tabRows, 'lock', r.lock, 'problems', r.problems.length);
+      console.log(k, 'inner', JSON.stringify(r.inner), 'panel', r.panel, 'topics', r.topics.length, 'pages', total, 'files', r.files, 'tabRows', r.tabRows, 'lock', r.lock, 'problems', r.problems.length, 'lowContrast', r.contrast.length);
+      r.contrast.slice(0, 25).forEach(p => console.log('  ~ ' + p));
       console.log('  ' + r.topics.map(t => t.id + ':' + t.pages).join(' '));
       console.log('  focus', JSON.stringify(r.focus));
       r.problems.slice(0, 25).forEach(p => console.log('  - ' + p));
