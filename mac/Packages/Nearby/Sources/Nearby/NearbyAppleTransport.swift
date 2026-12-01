@@ -67,6 +67,9 @@ public final class NearbyURLSessionTransport: NSObject, NearbyTransport, URLSess
     private var pinned: [SessionKey: URLSession] = [:]             // one pool per (host, port, fingerprint)
     private var pinnedOrder: [SessionKey] = []                     // least recently used first
     private var probes: [ObjectIdentifier: URLSession] = [:]       // one per probe in flight
+    /// Pinned sessions evicted from the cache whose running tasks may still finish. Kept until they report being
+    /// invalid, so shutdown() can still cancel them.
+    private var retired: [ObjectIdentifier: URLSession] = [:]
     private var policies: [ObjectIdentifier: TrustPolicy] = [:]    // session -> what it trusts, until it is invalid
     private var closed = false
     /// Most pinned sessions kept. Past it the least recently used one is retired (its running tasks may finish).
@@ -88,9 +91,13 @@ public final class NearbyURLSessionTransport: NSObject, NearbyTransport, URLSess
     public func shutdown() {
         lock.lock()
         let all = Array(pinned.values) + Array(probes.values)
-        pinned = [:]; pinnedOrder = []; probes = [:]; closed = true
+        let old = Array(retired.values)
+        pinned = [:]; pinnedOrder = []; probes = [:]; retired = [:]; closed = true
         lock.unlock()
         for s in all { s.invalidateAndCancel() }
+        // A retired session is already invalidating (finishTasksAndInvalidate), so invalidateAndCancel no longer
+        // cancels its tasks: cancel them one by one.
+        for s in old { s.getAllTasks { $0.forEach { $0.cancel() } } }
     }
 
     private func newSession(_ policy: TrustPolicy) -> URLSession {
@@ -119,7 +126,10 @@ public final class NearbyURLSessionTransport: NSObject, NearbyTransport, URLSess
         if let live = pinned[key] { return live }
         while pinned.count >= Self.maxPinnedSessions, let oldest = pinnedOrder.first {
             pinnedOrder.removeFirst()
-            pinned.removeValue(forKey: oldest)?.finishTasksAndInvalidate()
+            if let old = pinned.removeValue(forKey: oldest) {
+                retired[ObjectIdentifier(old)] = old
+                old.finishTasksAndInvalidate()
+            }
         }
         let s = newSession(.pinned(fingerprint))
         pinned[key] = s
@@ -312,7 +322,7 @@ public final class NearbyURLSessionTransport: NSObject, NearbyTransport, URLSess
 
     /// The session is gone for good (retired, or shut down): forget its trust policy.
     public func urlSession(_ session: URLSession, didBecomeInvalidWithError error: Error?) {
-        lock.lock(); policies[ObjectIdentifier(session)] = nil; lock.unlock()
+        lock.lock(); policies[ObjectIdentifier(session)] = nil; retired[ObjectIdentifier(session)] = nil; lock.unlock()
     }
 }
 #endif

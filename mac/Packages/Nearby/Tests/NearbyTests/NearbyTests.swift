@@ -511,6 +511,23 @@ final class TransportShutdownTests: XCTestCase {
         XCTAssertLessThan(Date().timeIntervalSince(started), 5, "shutdown must not wait for the 10 s timeout")
     }
 
+    /// A request whose session was evicted from the pinned cache (more than 32 other peers since) still ends at shutdown.
+    func testShutdownEndsARequestOnAnEvictedSession() async throws {
+        let t = NearbyURLSessionTransport(withoutIdentity: ())
+        let silent = NearbyPeer(info: NearbyInfo(alias: "x", fingerprint: "bb", port: 53317), address: "10.255.255.1", port: 53317)
+        let started = Date()
+        let req = Task { try await t.request(to: silent, method: "POST", pathAndQuery: "\(NearbyProto.api)/register", body: nil) }
+        try? await Task.sleep(nanoseconds: 200_000_000)
+        for i in 0..<NearbyURLSessionTransport.maxPinnedSessions {
+            let other = NearbyPeer(info: NearbyInfo(alias: "o", fingerprint: "cc", port: 53317), address: "10.0.3.\(i)", port: 53317)
+            _ = try t.session(for: other)
+        }
+        t.shutdown()
+        let result = await req.result
+        if case .success = result { XCTFail("nothing answers there") }
+        XCTAssertLessThan(Date().timeIntervalSince(started), 5, "an evicted session must still be cancelled by shutdown")
+    }
+
     /// The session holds its delegate (the transport) until it is invalidated: after shutdown() the transport is freed.
     func testShutdownReleasesTheTransport() async {
         weak var gone: NearbyURLSessionTransport?
