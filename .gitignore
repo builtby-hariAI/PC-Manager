@@ -48,3 +48,7 @@ build/
 out/
 *.zip
 **/PCManager-WhatIf/
+
+# macOS and local worktrees
+.DS_Store
+.worktrees/
