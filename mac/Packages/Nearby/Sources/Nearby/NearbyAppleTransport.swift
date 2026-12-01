@@ -16,11 +16,15 @@ public final class NearbyURLSessionTransport: NSObject, NearbyTransport, URLSess
     private var progress: [Int: @Sendable (Int64) -> Void] = [:]
     private lazy var session: URLSession = {
         let cfg = URLSessionConfiguration.ephemeral
-        cfg.timeoutIntervalForRequest = 24 * 3600   // prepare-upload waits for the owner; uploads are long
+        cfg.timeoutIntervalForRequest = Self.longTimeout   // prepare-upload waits for the owner; uploads are long
         cfg.timeoutIntervalForResource = 7 * 24 * 3600
         cfg.waitsForConnectivity = false
         return URLSession(configuration: cfg, delegate: self, delegateQueue: nil)
     }()
+
+    static let longTimeout: TimeInterval = 24 * 3600
+    /// Timeout for every JSON request except prepare-upload (register, cancel): the peer answers at once or not at all.
+    var shortTimeout: TimeInterval = 10
 
     public init(identity: NearbyIdentity) { self.identity = identity }
 
@@ -33,7 +37,13 @@ public final class NearbyURLSessionTransport: NSObject, NearbyTransport, URLSess
         return URL(string: pathAndQuery, relativeTo: base)?.absoluteURL
     }
 
+    /// Files and device info only ever go over TLS: a peer entry that says anything but https is refused.
+    static func requireHTTPS(_ peer: NearbyPeer) throws {
+        if peer.proto != "https" { throw NearbyError.insecurePeer }
+    }
+
     private func makeRequest(_ peer: NearbyPeer, _ method: String, _ pathAndQuery: String) throws -> URLRequest {
+        try Self.requireHTTPS(peer)
         guard let url = Self.url(for: peer, pathAndQuery: pathAndQuery) else { throw NearbyError.invalidBody }
         var r = URLRequest(url: url); r.httpMethod = method
         return r
@@ -41,6 +51,7 @@ public final class NearbyURLSessionTransport: NSObject, NearbyTransport, URLSess
 
     public func request(to peer: NearbyPeer, method: String, pathAndQuery: String, body: JSONValue?) async throws -> NearbyResponse {
         var r = try makeRequest(peer, method, pathAndQuery)
+        r.timeoutInterval = pathAndQuery.hasPrefix("\(NearbyProto.api)/prepare-upload") ? Self.longTimeout : shortTimeout
         if let b = body { r.httpBody = try b.serialized(); r.setValue("application/json", forHTTPHeaderField: "Content-Type") }
         let box = TaskBox()
         let (data, resp) = try await withTaskCancellationHandler {

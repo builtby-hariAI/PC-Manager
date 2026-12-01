@@ -173,7 +173,9 @@ final class NearbyModel: ObservableObject {
             Task { @MainActor in
                 // An offer queued while start-up failed (or after stop) must not pop a prompt: decline it.
                 guard self.running else { shot.resume(.none); return }
-                self.pending?.resume(.none)       // one prompt at a time
+                // One prompt at a time: a new offer never replaces the one on screen (the owner could accept
+                // the wrong sender), so it is declined instead.
+                guard self.pending == nil else { shot.resume(.none); return }
                 self.pending = shot
                 self.incoming = IncomingOffer(offer: offer)
                 NSApp.activate(ignoringOtherApps: true)
@@ -185,7 +187,9 @@ final class NearbyModel: ObservableObject {
         }
     }
 
-    func answer(accept: Bool) {
+    /// `id` is the offer the buttons were drawn for; an answer for any other offer is ignored.
+    func answer(_ id: IncomingOffer.ID, accept: Bool) {
+        guard let shown = incoming, shown.id == id else { return }
         pending?.resume(accept ? .all : .none)
         pending = nil
         incoming = nil
@@ -228,6 +232,7 @@ final class NearbyModel: ObservableObject {
         case .tooManyRequests: return "Too many attempts. Wait a minute."
         case .fingerprintMismatch: return "\(alias) has a different certificate than before. Not sent."
         case .noFiles, .notAFile: return "Choose regular files (not folders)."
+        case .insecurePeer: return "\(alias) is not using an encrypted connection. Not sent."
         default: return "Send failed (\(e))."
         }
     }

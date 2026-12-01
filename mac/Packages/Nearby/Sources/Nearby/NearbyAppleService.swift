@@ -16,7 +16,8 @@ public final class NearbyService: @unchecked Sendable {
     private var server: NearbyServer?
     private var multicast: NearbyMulticast?
     private let lock = NSLock()
-    private var peerMap: [String: NearbyPeer] = [:]     // by fingerprint
+    private var table = NearbyPeerTable()               // by fingerprint (guarded by `lock`)
+    private var replies = NearbyReplyLimiter()          // register replies per announcer address (guarded by `lock`)
     public var onPeersChanged: (@Sendable ([NearbyPeer]) -> Void)?
 
     /// `onIncoming` is the accept prompt (decline on no answer). `pin: nil` generates a random 6-digit PIN; pass "" to turn the PIN off.
@@ -41,18 +42,19 @@ public final class NearbyService: @unchecked Sendable {
         self.myInfo = info
         seen.set { [weak self] peerInfo, address in
             guard let self, !address.isEmpty, peerInfo.fingerprint != info.fingerprint else { return }
-            self.add(NearbyPeer(info: peerInfo, address: address))
+            self.add(NearbyPeer(info: peerInfo, address: address), source: .verified)
         }
     }
     private let myInfo: NearbyInfo
     private let peerSeen = PeerSeenSink()
     public var fingerprint: String { identity.fingerprint }
 
-    public var peers: [NearbyPeer] { lock.lock(); defer { lock.unlock() }; return Array(peerMap.values) }
-    private func add(_ p: NearbyPeer) {
-        lock.lock(); peerMap[p.fingerprint] = p; lock.unlock()
-        onPeersChanged?(peers)
+    public var peers: [NearbyPeer] { lock.lock(); defer { lock.unlock() }; return table.peers }
+    private func add(_ p: NearbyPeer, source: NearbyPeerTable.Source) {
+        lock.lock(); let changed = table.add(p, source: source); lock.unlock()
+        if changed { onPeersChanged?(peers) }
     }
+    private func mayReply(to address: String) -> Bool { lock.lock(); defer { lock.unlock() }; return replies.allow(address) }
 
     public func start() throws {
         let s = NearbyServer(identity: identity, receiver: receiver)
@@ -60,8 +62,9 @@ public final class NearbyService: @unchecked Sendable {
         server = s
         let m = NearbyMulticast(getInfo: { [myInfo] in myInfo }, onHeard: { [weak self] heard in
             guard let self else { return }
-            self.add(heard.peer)
-            if heard.replyNeeded {
+            self.add(heard.peer, source: .announce)
+            // Rate-limited per announcer, so an announce flood cannot make us open a connection per datagram.
+            if heard.replyNeeded && self.mayReply(to: heard.peer.address) {
                 // Preferred reply: HTTP register to the announcer. Fallback: multicast reply with announce:false.
                 Task {
                     var p = heard.peer; p.verifyFingerprint = true
@@ -88,9 +91,10 @@ public final class NearbyService: @unchecked Sendable {
         let (host, port) = try NearbyAddress.parse(address)
         let probe = NearbyPeer(info: NearbyInfo(alias: "?", fingerprint: "0", port: port), address: host, port: port, verifyFingerprint: false)
         let r = try await transport.request(to: probe, method: "POST", pathAndQuery: "\(NearbyProto.api)/register", body: myInfo.json())
-        guard r.status == 200, let info = NearbyInfo.parse(r.json) else { return nil }
+        guard r.status == 200, var info = NearbyInfo.parse(r.json) else { return nil }
+        info.proto = "https"     // it just answered over https; never downgrade on its say-so
         let p = NearbyPeer(info: info, address: host, port: port)
-        add(p); return p
+        add(p, source: .typed); return p
     }
 
     public func send(_ items: [NearbyFileSource], to peer: NearbyPeer, pin: String? = nil,

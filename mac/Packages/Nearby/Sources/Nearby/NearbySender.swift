@@ -40,6 +40,7 @@ public enum NearbyError: Error, Equatable, Sendable {
     case cancelled
     case listenFailed(String)   // the HTTPS listener did not come up (port taken, or not ready in time)
     case invalidAddress(String) // a typed "host[:port]" that cannot be used
+    case insecurePeer           // the peer entry asks for plain http: nothing is sent without TLS
 
     static func fromPrepare(_ status: Int) -> NearbyError {
         switch status {
@@ -129,6 +130,52 @@ public struct NearbySender: Sendable {
     }
 }
 
+/// The known peers, by fingerprint. Pure logic so the rules can be tested without sockets:
+/// - every entry is https (the sender never talks plain http);
+/// - a multicast announce (unauthenticated) cannot replace the address or port of a fingerprint we already know;
+/// - peers learnt from the network are capped, so an announce flood cannot grow the table without bound.
+struct NearbyPeerTable: Sendable {
+    enum Source: Sendable { case announce, verified, typed }   // multicast / certificate-checked by the receiver / typed by the owner
+    static let defaultCap = 64
+    let cap: Int
+    private(set) var map: [String: NearbyPeer] = [:]
+    init(cap: Int = NearbyPeerTable.defaultCap) { self.cap = cap }
+
+    var peers: [NearbyPeer] { Array(map.values) }
+
+    /// true when the table changed.
+    @discardableResult
+    mutating func add(_ peer: NearbyPeer, source: Source) -> Bool {
+        var p = peer
+        p.info.proto = "https"
+        let known = map[p.fingerprint]
+        if known != nil && source == .announce { return false }
+        if known == nil && source != .typed && map.count >= cap { return false }
+        if known == p { return false }
+        map[p.fingerprint] = p
+        return true
+    }
+}
+
+/// At most one reply per source address per `interval`, with a bounded memory of addresses.
+struct NearbyReplyLimiter: Sendable {
+    static let defaultInterval: TimeInterval = 5
+    let interval: TimeInterval
+    let maxTracked: Int
+    private var last: [String: Date] = [:]
+    init(interval: TimeInterval = NearbyReplyLimiter.defaultInterval, maxTracked: Int = 256) { self.interval = interval; self.maxTracked = maxTracked }
+
+    mutating func allow(_ address: String, now: Date = Date()) -> Bool {
+        if let t = last[address], now.timeIntervalSince(t) < interval { return false }
+        if last[address] == nil && last.count >= maxTracked {
+            last = last.filter { now.timeIntervalSince($0.value) < interval }
+            if last.count >= maxTracked { return false }
+        }
+        last[address] = now
+        return true
+    }
+}
+
 /// Multicast announce datagrams (UDP 224.0.0.167:53317). Device info only: no keys, no content.
 public enum NearbyDiscovery {
     public static func encode(_ info: NearbyInfo, announce: Bool) -> Data {
@@ -140,8 +187,11 @@ public enum NearbyDiscovery {
     public struct Heard: Equatable, Sendable { public var peer: NearbyPeer; public var replyNeeded: Bool }
 
     /// nil for garbage, our own announce, or a message without a port.
+    /// The announced `protocol` is ignored: anyone on the LAN can send an announce, so it must not be able to
+    /// switch a peer to plain http. Peers heard here are always reached over https.
     public static func decode(_ data: Data, ownFingerprint: String, from address: String) -> Heard? {
-        guard let json = try? JSONValue.parse(data), let info = NearbyInfo.parse(json), info.fingerprint != ownFingerprint, let port = info.port else { return nil }
+        guard let json = try? JSONValue.parse(data), var info = NearbyInfo.parse(json), info.fingerprint != ownFingerprint, let port = info.port else { return nil }
+        info.proto = "https"
         return Heard(peer: NearbyPeer(info: info, address: address, port: port), replyNeeded: info.announce)
     }
 }

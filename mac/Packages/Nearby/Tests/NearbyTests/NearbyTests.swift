@@ -124,7 +124,157 @@ final class ReceiverStoppedTests: XCTestCase {
     }
 }
 
+final class PeerTableTests: XCTestCase {
+    private func peer(_ fp: String, _ address: String, port: Int = 53317, proto: String = "https") -> NearbyPeer {
+        NearbyPeer(info: NearbyInfo(alias: fp, fingerprint: fp, port: port, proto: proto), address: address, port: port)
+    }
+
+    func testMulticastDecodeForcesHTTPS() throws {
+        let announced = NearbyInfo(alias: "x", fingerprint: "bb", port: 53317, proto: "http", announce: true)
+        XCTAssertEqual(announced.proto, "http")
+        let heard = NearbyDiscovery.decode(NearbyDiscovery.encode(announced, announce: true), ownFingerprint: "aa", from: "10.0.0.9")
+        XCTAssertEqual(heard?.peer.proto, "https", "an announce must not be able to ask for plain http")
+        XCTAssertEqual(heard?.peer.address, "10.0.0.9")
+        XCTAssertEqual(heard?.replyNeeded, true)
+    }
+
+    func testAnnounceDoesNotOverwriteKnownFingerprint() {
+        var t = NearbyPeerTable()
+        XCTAssertTrue(t.add(peer("bb", "10.0.0.2"), source: .announce))
+        XCTAssertFalse(t.add(peer("bb", "10.0.0.66", port: 1234, proto: "http"), source: .announce), "a later announce is ignored")
+        XCTAssertEqual(t.peers, [peer("bb", "10.0.0.2")])
+        // a certificate-checked sighting or a typed address may still move it
+        XCTAssertTrue(t.add(peer("bb", "10.0.0.3"), source: .verified))
+        XCTAssertEqual(t.peers.first?.address, "10.0.0.3")
+        XCTAssertTrue(t.add(peer("bb", "10.0.0.4"), source: .typed))
+        XCTAssertEqual(t.peers.first?.address, "10.0.0.4")
+        XCTAssertFalse(t.add(peer("bb", "10.0.0.66"), source: .announce))
+        XCTAssertEqual(t.peers.first?.address, "10.0.0.4")
+    }
+
+    func testEveryEntryIsHTTPS() {
+        var t = NearbyPeerTable()
+        t.add(peer("bb", "10.0.0.2", proto: "http"), source: .verified)
+        t.add(peer("cc", "10.0.0.3", proto: "http"), source: .typed)
+        XCTAssertTrue(t.peers.allSatisfy { $0.proto == "https" })
+    }
+
+    func testPeerCap() {
+        var t = NearbyPeerTable(cap: 3)
+        for i in 0..<10 { t.add(peer("fp\(i)", "10.0.0.\(i)"), source: .announce) }
+        XCTAssertEqual(t.peers.count, 3)
+        XCTAssertFalse(t.add(peer("new", "10.0.1.1"), source: .verified), "unknown fingerprints are dropped when full")
+        XCTAssertTrue(t.add(peer("fp0", "10.0.1.2"), source: .verified), "known ones can still be updated")
+        XCTAssertTrue(t.add(peer("typed", "10.0.1.3"), source: .typed), "an address the owner typed is always kept")
+        XCTAssertEqual(t.peers.count, 4)
+        XCTAssertEqual(NearbyPeerTable().cap, 64)
+    }
+
+    func testReplyLimiter() {
+        var l = NearbyReplyLimiter(interval: 5, maxTracked: 2)
+        let t0 = Date(timeIntervalSince1970: 1000)
+        XCTAssertTrue(l.allow("10.0.0.2", now: t0))
+        XCTAssertFalse(l.allow("10.0.0.2", now: t0.addingTimeInterval(4.9)))
+        XCTAssertTrue(l.allow("10.0.0.3", now: t0.addingTimeInterval(1)))
+        XCTAssertFalse(l.allow("10.0.0.4", now: t0.addingTimeInterval(2)), "memory is bounded: no reply to more addresses than tracked")
+        XCTAssertTrue(l.allow("10.0.0.2", now: t0.addingTimeInterval(5)))
+        XCTAssertTrue(l.allow("10.0.0.4", now: t0.addingTimeInterval(7)), "expired entries make room")
+    }
+}
+
 #if canImport(Network) && canImport(Security)
+import Network
+
+final class TransportRefusesHTTPTests: XCTestCase {
+    func testPlainHTTPPeerIsRefused() {
+        let http = NearbyPeer(info: NearbyInfo(alias: "x", fingerprint: "bb", port: 53317, proto: "http"), address: "10.0.0.9")
+        XCTAssertThrowsError(try NearbyURLSessionTransport.requireHTTPS(http)) { XCTAssertEqual($0 as? NearbyError, .insecurePeer) }
+        let https = NearbyPeer(info: NearbyInfo(alias: "x", fingerprint: "bb", port: 53317), address: "10.0.0.9")
+        XCTAssertNoThrow(try NearbyURLSessionTransport.requireHTTPS(https))
+    }
+}
+
+final class ConnectionLimiterTests: XCTestCase {
+    func testCaps() {
+        var l = NearbyConnectionLimiter(maxTotal: 3, maxPerHost: 2)
+        XCTAssertTrue(l.admit("10.0.0.2"))
+        XCTAssertTrue(l.admit("10.0.0.2"))
+        XCTAssertFalse(l.admit("10.0.0.2"), "per-host cap")
+        XCTAssertTrue(l.admit("10.0.0.3"))
+        XCTAssertFalse(l.admit("10.0.0.4"), "total cap")
+        l.release("10.0.0.2")
+        XCTAssertTrue(l.admit("10.0.0.4"))
+        l.release("10.0.0.9")                        // unknown host: no effect
+        XCTAssertEqual(l.total, 3)
+        let d = NearbyServerLimits()
+        XCTAssertEqual(d.maxConnections, 32); XCTAssertEqual(d.maxPerHost, 8)
+        XCTAssertEqual(d.headDeadline, 10); XCTAssertEqual(d.bodyIdle, 45)
+    }
+}
+
+/// Real loopback TCP (no TLS): a client that connects and then stalls must be dropped by the server side.
+final class ConnectionDeadlineTests: XCTestCase {
+    private let queue = DispatchQueue(label: "nearby.tests.deadline")
+
+    private func receiver() -> NearbyReceiver {
+        var cfg = NearbyReceiverConfig(downloadsDir: FileManager.default.temporaryDirectory.appendingPathComponent("nearby-tests-unused"))
+        cfg.requireClientCertificate = false
+        let me = NearbyInfo(alias: "me", fingerprint: "aa", port: NearbyProto.defaultPort)
+        return NearbyReceiver(config: cfg, hooks: NearbyReceiverHooks(getInfo: { me }, onIncoming: { _ in .none }))
+    }
+
+    /// Serves each accepted connection with NearbyConnection under `limits`; the client sends `sent` and then nothing.
+    /// Returns how long the server took to close the connection.
+    private func timeToClose(limits: NearbyServerLimits, sent: Data?) throws -> TimeInterval {
+        let p = NWParameters.tcp
+        p.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: .any)
+        let listener = try NWListener(using: p)
+        let r = receiver(), q = queue
+        listener.newConnectionHandler = { c in
+            c.start(queue: q)
+            Task { await NearbyConnection(c, queue: q, limits: limits).serve(r); c.cancel() }
+        }
+        let ready = expectation(description: "listening")
+        listener.stateUpdateHandler = { if case .ready = $0 { ready.fulfill() } }
+        listener.start(queue: queue)
+        defer { listener.cancel() }
+        wait(for: [ready], timeout: 5)
+
+        let client = NWConnection(host: "127.0.0.1", port: try XCTUnwrap(listener.port), using: .tcp)
+        defer { client.cancel() }
+        let closed = expectation(description: "closed by the server")
+        let start = Date()
+        client.stateUpdateHandler = { state in
+            guard case .ready = state else { return }
+            if let sent { client.send(content: sent, completion: .contentProcessed { _ in }) }
+            client.receive(minimumIncompleteLength: 1, maximumLength: 1024) { data, _, isComplete, error in
+                if data == nil && (isComplete || error != nil) { closed.fulfill() }
+            }
+        }
+        client.start(queue: queue)
+        wait(for: [closed], timeout: 5)
+        return Date().timeIntervalSince(start)
+    }
+
+    func testSilentConnectionIsClosedAtHeadDeadline() throws {
+        var l = NearbyServerLimits(); l.headDeadline = 0.2
+        let t = try timeToClose(limits: l, sent: nil)
+        XCTAssertGreaterThanOrEqual(t, 0.15); XCTAssertLessThan(t, 3)
+    }
+
+    func testPartialHeadIsClosedAtHeadDeadline() throws {
+        var l = NearbyServerLimits(); l.headDeadline = 0.2
+        let t = try timeToClose(limits: l, sent: Data("POST /api/localsend/v2/register HTTP/1.1\r\nHost: x\r\n".utf8))
+        XCTAssertGreaterThanOrEqual(t, 0.15); XCTAssertLessThan(t, 3)
+    }
+
+    func testStalledBodyIsClosedAtIdleTimeout() throws {
+        var l = NearbyServerLimits(); l.headDeadline = 5; l.bodyIdle = 0.2
+        let t = try timeToClose(limits: l, sent: Data("POST /api/localsend/v2/register HTTP/1.1\r\nContent-Length: 100\r\n\r\n{".utf8))
+        XCTAssertGreaterThanOrEqual(t, 0.15); XCTAssertLessThan(t, 3)
+    }
+}
+
 final class TransportURLTests: XCTestCase {
     /// Every address form NearbyAddress accepts must give a usable request URL.
     func testURLForEachAddressForm() throws {

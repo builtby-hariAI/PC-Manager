@@ -15,7 +15,7 @@ struct NearbyView: View {
             PageHeader(title: "Nearby share",
                        subtitle: "Send files to phones and computers on your network or Tailscale. Works with LocalSend. Listening only while this page is open.")
 
-            if let offer = model.incoming { incomingCard(offer.offer) }
+            if let offer = model.incoming { incomingCard(offer) }
 
             dropZone.card()
             devicesCard.card()
@@ -112,8 +112,9 @@ struct NearbyView: View {
         }
     }
 
-    private func incomingCard(_ o: NearbyOffer) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
+    private func incomingCard(_ shown: IncomingOffer) -> some View {
+        let o = shown.offer
+        return VStack(alignment: .leading, spacing: 8) {
             Text("\(o.from.alias) wants to send you \(o.files.count) file(s)")
                 .font(.system(size: 14, weight: .semibold)).foregroundColor(Theme.text)
             Text(o.files.prefix(5).map { "\($0.name) (\(Fmt.bytes($0.size)))" }.joined(separator: ", ")
@@ -122,8 +123,8 @@ struct NearbyView: View {
             Text("Total \(Fmt.bytes(o.totalSize)) from \(o.from.address). They are saved to Downloads/Nearby. Only accept files you expect.")
                 .font(Theme.label).foregroundColor(Theme.muted)
             HStack {
-                Button("Accept") { model.answer(accept: true) }.buttonStyle(HariPrimaryButtonStyle())
-                Button("Decline") { model.answer(accept: false) }.buttonStyle(HariGhostButtonStyle())
+                Button("Accept") { model.answer(shown.id, accept: true) }.buttonStyle(HariPrimaryButtonStyle())
+                Button("Decline") { model.answer(shown.id, accept: false) }.buttonStyle(HariGhostButtonStyle())
             }
         }
         .card()
