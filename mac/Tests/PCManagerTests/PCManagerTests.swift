@@ -2,6 +2,7 @@
 // App-level tests: Markdown parser, cleanup safety rules, formatting, built-in guides. No UI, no sensors.
 
 import XCTest
+import Nearby
 @testable import PCManager
 
 final class PCManagerTests: XCTestCase {
@@ -13,6 +14,45 @@ final class PCManagerTests: XCTestCase {
         XCTAssertTrue(off.contains("Automatic discovery is off on this network; add devices by address"))
         XCTAssertTrue(NearbyModel.isListeningStatus(on, alias: "Mac") && NearbyModel.isListeningStatus(off, alias: "Mac"))
         XCTAssertFalse(NearbyModel.isListeningStatus("Sent 1 file(s) to Phone.", alias: "Mac"))
+    }
+
+    /// A sender that takes its offer back must not leave its prompt up (which would auto-decline its retry for 60 s).
+    @MainActor
+    func testWithdrawnOfferClearsThePromptSoARetryIsShown() async throws {
+        func offer(_ sid: String) -> NearbyOffer {
+            NearbyOffer(sessionId: sid,
+                        from: .init(alias: "Phone", deviceModel: nil, deviceType: "mobile", fingerprint: "aa", address: "10.0.0.9", trusted: false),
+                        files: [.init(id: "f", name: "a.txt", size: 1, type: "text/plain")], totalSize: 1)
+        }
+        func accepted(_ v: NearbyVerdict) -> Bool { if case .all = v { return true } else { return false } }
+        let model = NearbyModel()
+        model.setRunningForTests(true)
+        func shown(_ sid: String) async throws {
+            for _ in 0..<200 where model.incoming?.offer.sessionId != sid { try await Task.sleep(nanoseconds: 10_000_000) }
+            XCTAssertEqual(model.incoming?.offer.sessionId, sid)
+        }
+
+        let first = Task { await model.ask(offer("s1")) }
+        try await shown("s1")
+        // While s1 is on screen, another offer is declined at once and does not replace it.
+        let other = await model.ask(offer("other"))
+        XCTAssertFalse(accepted(other))
+        XCTAssertEqual(model.incoming?.offer.sessionId, "s1")
+
+        model.offerWithdrawn("not-shown")                       // some other session: the prompt stays
+        XCTAssertEqual(model.incoming?.offer.sessionId, "s1")
+        model.offerWithdrawn("s1")
+        XCTAssertNil(model.incoming)
+        let firstVerdict = await first.value
+        XCTAssertFalse(accepted(firstVerdict), "the withdrawn offer is declined")
+
+        // The retry is shown (not auto-declined) and can be accepted.
+        let retry = Task { await model.ask(offer("s2")) }
+        try await shown("s2")
+        model.answer(try XCTUnwrap(model.incoming).id, accept: true)
+        let retryVerdict = await retry.value
+        XCTAssertTrue(accepted(retryVerdict))
+        XCTAssertNil(model.incoming)
     }
 
     func testDropSlotsCollectFromManyQueuesInDropOrder() {

@@ -9,11 +9,22 @@ import Security
 /// The default trust evaluation is replaced by "the leaf certificate's SHA-256 equals the fingerprint we know".
 final class TaskBox: @unchecked Sendable { var task: URLSessionTask? }
 
-public final class NearbyURLSessionTransport: NSObject, NearbyTransport, URLSessionTaskDelegate, @unchecked Sendable {
+public final class NearbyURLSessionTransport: NSObject, NearbyTransport, URLSessionDataDelegate, @unchecked Sendable {
     private let identity: NearbyIdentity?
     private let lock = NSLock()
     private var expected: [Int: String] = [:]          // task id -> fingerprint to verify (absent = do not verify)
     private var progress: [Int: @Sendable (Int64) -> Void] = [:]
+    /// The answer of one task, collected by the data delegate so it can be capped: a peer must not be able to make
+    /// us buffer an endless response. `finish` is called exactly once, when the task completes.
+    typealias Finish = @Sendable (Result<(Data, URLResponse?), Error>) -> Void
+    private struct Reply {
+        var data = Data()
+        var response: URLResponse?
+        var tooLarge = false
+        let cap: Int
+        let finish: Finish
+    }
+    private var replies: [Int: Reply] = [:]            // task id -> answer so far
     // The session keeps a strong reference to its delegate (this object) until it is invalidated, so it is made on
     // first use and shutdown() must be called to let both go. Both fields are guarded by `lock`.
     private var session: URLSession?
@@ -22,6 +33,9 @@ public final class NearbyURLSessionTransport: NSObject, NearbyTransport, URLSess
     static let longTimeout: TimeInterval = 24 * 3600
     /// Timeout for every JSON request except prepare-upload (register, cancel): the peer answers at once or not at all.
     var shortTimeout: TimeInterval = 10
+    /// Most bytes of a response body we keep. Past it the task is cancelled and fails with NearbyError.responseTooLarge.
+    static let jsonReplyCap = 1024 * 1024       // register, prepare-upload, cancel
+    static let uploadReplyCap = 64 * 1024       // upload answers carry at most a short message
 
     public init(identity: NearbyIdentity) { self.identity = identity }
     /// Tests only: no client certificate, so nothing touches the Keychain.
@@ -36,8 +50,8 @@ public final class NearbyURLSessionTransport: NSObject, NearbyTransport, URLSess
 
     /// Builds a task on the live session, under the lock so it cannot race shutdown() (a task made on an
     /// invalidated session raises), and records the fingerprint to verify and the progress callback for it.
-    private func makeTask(for peer: NearbyPeer, progress: (@Sendable (Int64) -> Void)? = nil,
-                          _ build: (URLSession) -> URLSessionTask) throws -> URLSessionTask {
+    private func makeTask(for peer: NearbyPeer, progress: (@Sendable (Int64) -> Void)? = nil, replyCap: Int,
+                          finish: @escaping Finish, _ build: (URLSession) -> URLSessionTask) throws -> URLSessionTask {
         lock.lock(); defer { lock.unlock() }
         if closed { throw NearbyError.cancelled }
         let s: URLSession
@@ -52,7 +66,13 @@ public final class NearbyURLSessionTransport: NSObject, NearbyTransport, URLSess
         let t = build(s)
         if peer.proto == "https" && peer.verifyFingerprint { expected[t.taskIdentifier] = nearbyNormFingerprint(peer.fingerprint) }
         if let progress { self.progress[t.taskIdentifier] = progress }
+        replies[t.taskIdentifier] = Reply(cap: replyCap, finish: finish)
         return t
+    }
+
+    /// Tests only: collect the answer of a task that was not made by makeTask, so the delegate methods can be fed by hand.
+    func track(_ task: URLSessionTask, replyCap: Int, finish: @escaping Finish) {
+        lock.lock(); replies[task.taskIdentifier] = Reply(cap: replyCap, finish: finish); lock.unlock()
     }
 
     /// The request URL for a peer. An IPv6 literal (the address contains ":") is put in brackets, as a URL needs.
@@ -82,13 +102,9 @@ public final class NearbyURLSessionTransport: NSObject, NearbyTransport, URLSess
         if let b = body { r.httpBody = try b.serialized(); r.setValue("application/json", forHTTPHeaderField: "Content-Type") }
         let box = TaskBox()
         let (data, resp) = try await withTaskCancellationHandler {
-            try await withCheckedThrowingContinuation { (k: CheckedContinuation<(Data, URLResponse), Error>) in
+            try await withCheckedThrowingContinuation { (k: CheckedContinuation<(Data, URLResponse?), Error>) in
                 do {
-                    let t = try makeTask(for: peer) { s in
-                        s.dataTask(with: r) { d, resp, e in
-                            if let e = e { k.resume(throwing: e) } else { k.resume(returning: (d ?? Data(), resp!)) }
-                        }
-                    }
+                    let t = try makeTask(for: peer, replyCap: Self.jsonReplyCap, finish: { k.resume(with: $0) }) { s in s.dataTask(with: r) }
                     box.task = t; t.resume()
                 } catch { k.resume(throwing: error) }
             }
@@ -101,14 +117,12 @@ public final class NearbyURLSessionTransport: NSObject, NearbyTransport, URLSess
         r.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
         r.setValue(String(size), forHTTPHeaderField: "Content-Length")
         return try await withCheckedThrowingContinuation { (k: CheckedContinuation<Int, Error>) in
-            let done: @Sendable (Data?, URLResponse?, Error?) -> Void = { _, resp, e in
-                if let e = e { k.resume(throwing: e) } else { k.resume(returning: (resp as? HTTPURLResponse)?.statusCode ?? 0) }
-            }
+            let done: Finish = { k.resume(with: $0.map { ($0.1 as? HTTPURLResponse)?.statusCode ?? 0 }) }
             do {
-                let t = try makeTask(for: peer, progress: progress) { s in
+                let t = try makeTask(for: peer, progress: progress, replyCap: Self.uploadReplyCap, finish: done) { s in
                     switch source {
-                    case .file(let u): return s.uploadTask(with: r, fromFile: u, completionHandler: done)   // streamed from disk
-                    case .data(_, let d): return s.uploadTask(with: r, from: d, completionHandler: done)
+                    case .file(let u): return s.uploadTask(with: r, fromFile: u)   // streamed from disk
+                    case .data(_, let d): return s.uploadTask(with: r, from: d)
                     }
                 }
                 t.resume()
@@ -152,8 +166,41 @@ public final class NearbyURLSessionTransport: NSObject, NearbyTransport, URLSess
         p?(totalBytesSent)
     }
 
+    /// The response head: an announced length above the cap is refused before any of the body is read.
+    public func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive response: URLResponse,
+                           completionHandler: @escaping (URLSession.ResponseDisposition) -> Void) {
+        lock.lock()
+        var allow = true
+        if var r = replies[dataTask.taskIdentifier] {
+            r.response = response
+            if response.expectedContentLength > Int64(r.cap) { r.tooLarge = true; r.data = Data(); allow = false }
+            replies[dataTask.taskIdentifier] = r
+        }
+        lock.unlock()
+        completionHandler(allow ? .allow : .cancel)
+    }
+
+    /// The body, piece by piece (no announced length, or a wrong one): the task is cancelled as soon as it passes the cap.
+    public func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        lock.lock()
+        var cancel = false
+        if var r = replies[dataTask.taskIdentifier], !r.tooLarge {
+            if r.data.count + data.count > r.cap { r.tooLarge = true; r.data = Data(); cancel = true } else { r.data.append(data) }
+            replies[dataTask.taskIdentifier] = r
+        }
+        lock.unlock()
+        if cancel { dataTask.cancel() }
+    }
+
     public func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-        lock.lock(); expected[task.taskIdentifier] = nil; progress[task.taskIdentifier] = nil; lock.unlock()
+        lock.lock()
+        expected[task.taskIdentifier] = nil; progress[task.taskIdentifier] = nil
+        let r = replies.removeValue(forKey: task.taskIdentifier)
+        lock.unlock()
+        guard let r else { return }
+        if r.tooLarge { r.finish(.failure(NearbyError.responseTooLarge)) }
+        else if let error { r.finish(.failure(error)) }
+        else { r.finish(.success((r.data, r.response ?? task.response))) }
     }
 }
 #endif

@@ -87,6 +87,9 @@ final class NearbyModel: ObservableObject {
             s.onPeersChanged = { [weak self] peers in
                 Task { @MainActor in self?.merge(peers) }
             }
+            s.onOfferWithdrawn = { [weak self] sessionId in
+                Task { @MainActor in self?.offerWithdrawn(sessionId) }
+            }
             s.onDiscoveryChanged = { [weak self, weak s] on in
                 Task { @MainActor in
                     // Only while this service is the live one, and only over the listening line (not over a transfer's status).
@@ -183,7 +186,7 @@ final class NearbyModel: ObservableObject {
 
     // MARK: Receive
 
-    private nonisolated func ask(_ offer: NearbyOffer) async -> NearbyVerdict {
+    nonisolated func ask(_ offer: NearbyOffer) async -> NearbyVerdict {
         await withCheckedContinuation { (c: CheckedContinuation<NearbyVerdict, Never>) in
             let shot = OneShot(c)
             Task { @MainActor in
@@ -194,7 +197,7 @@ final class NearbyModel: ObservableObject {
                 guard self.pending == nil else { shot.resume(.none); return }
                 self.pending = shot
                 self.incoming = IncomingOffer(offer: offer)
-                NSApp.activate(ignoringOtherApps: true)
+                NSApp?.activate(ignoringOtherApps: true)   // nil only in unit tests (no application object)
                 // No answer in 60 s means decline.
                 try? await Task.sleep(nanoseconds: 60 * 1_000_000_000)
                 if self.pending === shot { self.pending = nil; self.incoming = nil }
@@ -202,6 +205,18 @@ final class NearbyModel: ObservableObject {
             }
         }
     }
+
+    /// The sender took its offer back (hung up or cancelled) while the prompt was open: decline and clear that prompt,
+    /// so the same sender can offer again at once. A session id that is not the one on screen changes nothing.
+    func offerWithdrawn(_ sessionId: String) {
+        guard let shown = incoming, shown.offer.sessionId == sessionId else { return }
+        pending?.resume(.none)
+        pending = nil
+        incoming = nil
+    }
+
+    /// Tests only: the prompt logic without the listener (which needs the Keychain).
+    func setRunningForTests(_ on: Bool) { running = on }
 
     /// `id` is the offer the buttons were drawn for; an answer for any other offer is ignored.
     func answer(_ id: IncomingOffer.ID, accept: Bool) {

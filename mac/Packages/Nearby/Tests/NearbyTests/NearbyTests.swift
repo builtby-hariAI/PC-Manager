@@ -214,6 +214,136 @@ final class TransportRedirectTests: XCTestCase {
     }
 }
 
+/// The answer of a peer is collected by the data delegate and capped. The delegate methods are fed by hand: no network.
+final class TransportReplyCapTests: XCTestCase {
+    private final class Outcome: @unchecked Sendable {
+        private let l = NSLock(); private var v: Result<(Data, URLResponse?), Error>?
+        func set(_ r: Result<(Data, URLResponse?), Error>) { l.lock(); XCTAssertNil(v, "finish must be called once"); v = r; l.unlock() }
+        var value: Result<(Data, URLResponse?), Error>? { l.lock(); defer { l.unlock() }; return v }
+    }
+    private let url = URL(string: "https://10.0.0.9:53317/api/localsend/v2/register")!
+    /// A real task that is never resumed, tracked by the transport with the given cap.
+    private func tracked(_ t: NearbyURLSessionTransport, cap: Int) -> (URLSessionDataTask, Outcome) {
+        let task = URLSession.shared.dataTask(with: url)
+        let out = Outcome()
+        t.track(task, replyCap: cap, finish: { out.set($0) })
+        return (task, out)
+    }
+    private func head(length: Int?) throws -> HTTPURLResponse {
+        try XCTUnwrap(HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: length.map { ["Content-Length": String($0)] } ?? [:]))
+    }
+
+    func testCapsAreSmall() {
+        XCTAssertEqual(NearbyURLSessionTransport.jsonReplyCap, 1024 * 1024)
+        XCTAssertEqual(NearbyURLSessionTransport.uploadReplyCap, 64 * 1024)
+    }
+
+    func testOversizedContentLengthIsRefusedBeforeTheBody() throws {
+        let t = NearbyURLSessionTransport(withoutIdentity: ())
+        let (task, out) = tracked(t, cap: 16)
+        var disposition: URLSession.ResponseDisposition?
+        t.urlSession(URLSession.shared, dataTask: task, didReceive: try head(length: 17)) { disposition = $0 }
+        XCTAssertEqual(disposition, .cancel)
+        XCTAssertNil(out.value, "the task ends in didCompleteWithError")
+        t.urlSession(URLSession.shared, task: task, didCompleteWithError: URLError(.cancelled))
+        guard case .failure(let e)? = out.value else { return XCTFail("must fail") }
+        XCTAssertEqual(e as? NearbyError, .responseTooLarge)
+    }
+
+    func testBodyWithoutLengthIsCancelledOnceOverTheCap() throws {
+        let t = NearbyURLSessionTransport(withoutIdentity: ())
+        let (task, out) = tracked(t, cap: 16)
+        var disposition: URLSession.ResponseDisposition?
+        t.urlSession(URLSession.shared, dataTask: task, didReceive: try head(length: nil)) { disposition = $0 }
+        XCTAssertEqual(disposition, .allow)
+        t.urlSession(URLSession.shared, dataTask: task, didReceive: Data(repeating: 1, count: 10))
+        XCTAssertEqual(task.state, .suspended, "under the cap: still open")
+        t.urlSession(URLSession.shared, dataTask: task, didReceive: Data(repeating: 2, count: 7))    // 17 > 16
+        XCTAssertNotEqual(task.state, .suspended, "over the cap: the task is cancelled")
+        t.urlSession(URLSession.shared, dataTask: task, didReceive: Data(repeating: 3, count: 1000)) // late chunks are dropped
+        t.urlSession(URLSession.shared, task: task, didCompleteWithError: URLError(.cancelled))
+        guard case .failure(let e)? = out.value else { return XCTFail("must fail") }
+        XCTAssertEqual(e as? NearbyError, .responseTooLarge)
+    }
+
+    func testSmallBodyComesBackIntact() throws {
+        let t = NearbyURLSessionTransport(withoutIdentity: ())
+        let (task, out) = tracked(t, cap: 16)
+        defer { task.cancel() }
+        let body = Data(#"{"alias":"x"}"#.utf8)       // 13 bytes, in two pieces; exactly the cap is allowed too
+        t.urlSession(URLSession.shared, dataTask: task, didReceive: try head(length: 16)) { XCTAssertEqual($0, .allow) }
+        t.urlSession(URLSession.shared, dataTask: task, didReceive: body.prefix(5))
+        t.urlSession(URLSession.shared, dataTask: task, didReceive: body.dropFirst(5) + Data("   ".utf8))
+        t.urlSession(URLSession.shared, task: task, didCompleteWithError: nil)
+        guard case .success(let (data, resp))? = out.value else { return XCTFail("must succeed") }
+        XCTAssertEqual(data, body + Data("   ".utf8))
+        XCTAssertEqual((resp as? HTTPURLResponse)?.statusCode, 200)
+        XCTAssertEqual(try JSONValue.parse(data)["alias"]?.string, "x")
+    }
+
+    func testTransportErrorIsPassedOnAndUntrackedTasksAreIgnored() {
+        let t = NearbyURLSessionTransport(withoutIdentity: ())
+        let (task, out) = tracked(t, cap: 16)
+        defer { task.cancel() }
+        t.urlSession(URLSession.shared, task: task, didCompleteWithError: URLError(.timedOut))
+        guard case .failure(let e)? = out.value else { return XCTFail("must fail") }
+        XCTAssertEqual((e as? URLError)?.code, .timedOut)
+        t.urlSession(URLSession.shared, task: task, didCompleteWithError: nil)      // already finished: nothing happens (Outcome asserts once)
+        t.urlSession(URLSession.shared, dataTask: task, didReceive: Data([1]))
+    }
+}
+
+/// A sender that hangs up or cancels while its offer is pending is reported, so the accept prompt can be closed.
+final class OfferWithdrawnTests: XCTestCase {
+    private final class Ids: @unchecked Sendable {
+        private let l = NSLock(); private var v: [String] = []
+        func add(_ s: String) { l.lock(); v.append(s); l.unlock() }
+        var all: [String] { l.lock(); defer { l.unlock() }; return v }
+    }
+    private let sender = NearbyInfo(alias: "Phone", fingerprint: "aa", port: 53317)
+
+    func testOnlyAbandonAndCancelCount() {
+        XCTAssertEqual(NearbyEvent.offerAbandoned(sessionId: "s").withdrawnSessionId, "s")
+        XCTAssertEqual(NearbyEvent.cancelled(sessionId: "s").withdrawnSessionId, "s")
+        for e in [NearbyEvent.accepted(sessionId: "s", files: 1), .declined(sessionId: "s"), .sessionTimeout(sessionId: "s"),
+                  .closed(sessionId: "s"), .received(sessionId: "s", files: 1), .peerRegistered(alias: "a", address: "b")] {
+            XCTAssertNil(e.withdrawnSessionId)
+        }
+    }
+
+    /// Hang-up and /cancel during a pending prompt both report the session, and the sender may offer again at once.
+    func testPendingOfferTakenBackIsReportedAndTheSenderCanRetry() async throws {
+        var cfg = NearbyReceiverConfig(downloadsDir: FileManager.default.temporaryDirectory.appendingPathComponent("nearby-tests-unused"))
+        cfg.requireClientCertificate = false
+        let withdrawn = Ids(), offered = Ids()
+        let me = NearbyInfo(alias: "me", fingerprint: "ff", port: 53317)
+        var hooks = NearbyReceiverHooks(getInfo: { me }, onIncoming: { offer in
+            offered.add(offer.sessionId)
+            try? await Task.sleep(nanoseconds: 30 * 1_000_000_000)     // the owner never answers
+            return .none
+        })
+        hooks.onEvent = { if let id = $0.withdrawnSessionId { withdrawn.add(id) } }
+        let r = NearbyReceiver(config: cfg, hooks: hooks)
+        let body = try NearbyPrepareUpload.build(info: sender, files: [NearbyFileMeta(id: "f", fileName: "a.txt", size: 1)]).serialized()
+        let prepare = NearbyRequest(method: "POST", path: "\(NearbyProto.api)/prepare-upload", body: body, ip: "10.0.0.9")
+
+        for round in 0..<2 {
+            let first = Task { await r.handle(prepare) }
+            for _ in 0..<200 where offered.all.count <= round { try await Task.sleep(nanoseconds: 10_000_000) }
+            let sid = try XCTUnwrap(offered.all.count == round + 1 ? offered.all[round] : nil, "the offer must reach the prompt")
+            if round == 0 { await r.abandonOffer(sessionId: sid) } else {
+                let c = await r.handle(NearbyRequest(method: "POST", path: "\(NearbyProto.api)/cancel", query: ["sessionId": sid], ip: "10.0.0.9"))
+                XCTAssertEqual(c.status, 200)
+            }
+            XCTAssertEqual(withdrawn.all.last, sid)
+            XCTAssertEqual(withdrawn.all.count, round + 1)
+            let count = await r.sessionCount
+            XCTAssertEqual(count, 0, "the session is gone, so the same sender is not blocked (409)")
+            first.cancel()
+        }
+    }
+}
+
 final class TransportShutdownTests: XCTestCase {
     private let peer = NearbyPeer(info: NearbyInfo(alias: "x", fingerprint: "bb", port: 1), address: "127.0.0.1", port: 1)
 
@@ -229,6 +359,19 @@ final class TransportShutdownTests: XCTestCase {
             _ = try await t.upload(to: peer, pathAndQuery: "\(NearbyProto.api)/upload", source: .data(name: "a", Data([1])), size: 1, progress: { _ in })
             XCTFail("a shut down transport must not upload")
         } catch { XCTAssertEqual(error as? NearbyError, .cancelled) }
+    }
+
+    /// A request in flight (here: a peer that never answers) ends when the transport is shut down, well before its timeout.
+    func testShutdownEndsARequestInFlight() async {
+        let t = NearbyURLSessionTransport(withoutIdentity: ())
+        let silent = NearbyPeer(info: NearbyInfo(alias: "x", fingerprint: "bb", port: 53317), address: "10.255.255.1", port: 53317)
+        let started = Date()
+        let req = Task { try await t.request(to: silent, method: "POST", pathAndQuery: "\(NearbyProto.api)/register", body: nil) }
+        try? await Task.sleep(nanoseconds: 200_000_000)
+        t.shutdown()
+        let result = await req.result
+        if case .success = result { XCTFail("nothing answers there") }
+        XCTAssertLessThan(Date().timeIntervalSince(started), 5, "shutdown must not wait for the 10 s timeout")
     }
 
     /// The session holds its delegate (the transport) until it is invalidated: after shutdown() the transport is freed.

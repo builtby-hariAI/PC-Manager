@@ -25,6 +25,9 @@ public final class NearbyService: @unchecked Sendable {
     public var discoveryAvailable: Bool { lock.lock(); defer { lock.unlock() }; return discovery }
     /// Called when discoveryAvailable changes after start() (the multicast group reports its state asynchronously).
     public var onDiscoveryChanged: (@Sendable (Bool) -> Void)?
+    /// Called with the session id when a sender takes its offer back (it hung up while the accept prompt was open, or
+    /// sent /cancel). The prompt for that session, if one is still shown, should be closed. Set it before start().
+    public var onOfferWithdrawn: (@Sendable (String) -> Void)?
     private func setDiscovery(_ on: Bool, from m: NearbyMulticast) {
         lock.lock()
         let changed = multicast === m && discovery != on
@@ -51,6 +54,8 @@ public final class NearbyService: @unchecked Sendable {
         // their certificate by the receiver. The sink is filled in below, once self exists.
         let seen = peerSeen
         hooks.onPeerSeen = { info, address in seen.call(info, address) }
+        let withdrawn = offerWithdrawn
+        hooks.onEvent = { event in if let id = event.withdrawnSessionId { withdrawn.call(id) } }
         receiver = NearbyReceiver(config: NearbyReceiverConfig(downloadsDir: downloadsDir, pin: thePin), hooks: hooks)
         transport = NearbyURLSessionTransport(identity: identity)
         self.myInfo = info
@@ -58,9 +63,11 @@ public final class NearbyService: @unchecked Sendable {
             guard let self, !address.isEmpty, peerInfo.fingerprint != info.fingerprint else { return }
             self.add(NearbyPeer(info: peerInfo, address: address), source: .verified)
         }
+        withdrawn.set { [weak self] sessionId in self?.onOfferWithdrawn?(sessionId) }
     }
     private let myInfo: NearbyInfo
     private let peerSeen = PeerSeenSink()
+    private let offerWithdrawn = WithdrawnSink()
     public var fingerprint: String { identity.fingerprint }
 
     public var peers: [NearbyPeer] { lock.lock(); defer { lock.unlock() }; return table.peers }
@@ -137,6 +144,17 @@ private final class PeerSeenSink: @unchecked Sendable {
     func call(_ info: NearbyInfo, _ address: String) {
         lock.lock(); let h = handler; lock.unlock()
         h?(info, address)
+    }
+}
+
+/// Late-bound target for the receiver's onEvent hook, for the same reason.
+private final class WithdrawnSink: @unchecked Sendable {
+    private let lock = NSLock()
+    private var handler: (@Sendable (String) -> Void)?
+    func set(_ h: @escaping @Sendable (String) -> Void) { lock.lock(); handler = h; lock.unlock() }
+    func call(_ sessionId: String) {
+        lock.lock(); let h = handler; lock.unlock()
+        h?(sessionId)
     }
 }
 #endif

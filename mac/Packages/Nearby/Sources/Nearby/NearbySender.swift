@@ -41,6 +41,7 @@ public enum NearbyError: Error, Equatable, Sendable {
     case listenFailed(String)   // the HTTPS listener did not come up (port taken, or not ready in time)
     case invalidAddress(String) // a typed "host[:port]" that cannot be used
     case insecurePeer           // the peer entry asks for plain http: nothing is sent without TLS
+    case responseTooLarge       // the peer's answer is bigger than any real answer: the request was cut off
 
     static func fromPrepare(_ status: Int) -> NearbyError {
         switch status {

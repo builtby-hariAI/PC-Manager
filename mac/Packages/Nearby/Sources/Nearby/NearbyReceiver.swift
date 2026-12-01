@@ -31,12 +31,22 @@ public struct NearbyResponse: Error, Equatable, Sendable {
 public struct NearbyOffer: Equatable, Sendable {
     public struct Sender: Equatable, Sendable {
         public var alias: String, deviceModel: String?, deviceType: String, fingerprint: String, address: String, trusted: Bool
+        public init(alias: String, deviceModel: String?, deviceType: String, fingerprint: String, address: String, trusted: Bool) {
+            self.alias = alias; self.deviceModel = deviceModel; self.deviceType = deviceType
+            self.fingerprint = fingerprint; self.address = address; self.trusted = trusted
+        }
     }
-    public struct File: Equatable, Sendable { public var id: String, name: String, size: Int64, type: String }
+    public struct File: Equatable, Sendable {
+        public var id: String, name: String, size: Int64, type: String
+        public init(id: String, name: String, size: Int64, type: String) { self.id = id; self.name = name; self.size = size; self.type = type }
+    }
     public var sessionId: String
     public var from: Sender
     public var files: [File]
     public var totalSize: Int64
+    public init(sessionId: String, from: Sender, files: [File], totalSize: Int64) {
+        self.sessionId = sessionId; self.from = from; self.files = files; self.totalSize = totalSize
+    }
 }
 
 /// The accept prompt answer: everything, nothing, or a subset of file ids.
@@ -55,6 +65,15 @@ public enum NearbyEvent: Equatable, Sendable {
     case closed(sessionId: String)
     case received(sessionId: String, files: Int)
     case peerRegistered(alias: String, address: String)
+
+    /// The session the sender took back, by hanging up while its offer was pending or by /cancel: any accept prompt
+    /// still shown for it must go. nil for every other event.
+    public var withdrawnSessionId: String? {
+        switch self {
+        case .offerAbandoned(let id), .cancelled(let id): return id
+        default: return nil
+        }
+    }
 }
 
 public struct NearbyReceiverConfig: Sendable {
