@@ -9,6 +9,10 @@ Two routes, both `GET`, both only on this PC's Tailscale address and only for yo
 - `GET /stats` the full snapshot.
 - `GET /stats/game` a light poll: just `{ ok, ts, game }`.
 
+## What is shared, in plain words
+
+When sharing is on, these leave this PC over Tailscale to your own devices: the load, temperature, power, fan, memory, disk and network numbers, **the names of the 3 busiest programs, and the name of the game you are playing**. That includes program and game names, so if you do not want them shared, turn off **Include program names and the game name** next to the share switch in Settings (`ui.shareStatsApps`, on by default when sharing is on). With it off, `topApps` is an empty list and the game shows only as `Game` (its start time stays).
+
 ## Rules
 
 - Unknown is `null`, never a fake `0`. A sensor that reads 0 or less for a temperature or power means "no sensor" and is `null`.

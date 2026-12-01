@@ -58,6 +58,7 @@ const fixes = () => {
   return fixRunner;
 };
 const trustedStore = () => require('./trusted-store').defaultStore();
+const setupLimit = require('./prompt-limit').createLimiter();   // admin/setup raises a UAC prompt: one attempt per 30 s, 5 per hour (security review 10, M1)
 const ID_RE = /^[a-z0-9-]{1,40}$/;
 const noEngine = () => ({ ok: false, message: 'Game Mode is not ready yet.', code: 503 });
 const gm = () => gamemode.engine();
@@ -144,7 +145,7 @@ async function handle(method, ep, query, body) {
         return gm().set(body.active, { browsers: body.browsers, remember: !!body.remember, dryRun: !!body.dryRun });
       }
       case 'ready/fix': return ready.fix(body && body.id);
-      case 'admin/setup': return trustedStore().setup();   // ONE UAC prompt: install/refresh ProgramData\PCManager\trusted. Explicit user action only
+      case 'admin/setup': { const lim = setupLimit(); if (!lim.ok) return { ...lim, message: 'The admin setup was just asked for. Wait ' + lim.retryAfterSec + ' seconds before trying again.' }; return trustedStore().setup(); }   // ONE UAC prompt: install/refresh ProgramData\PCManager\trusted. Explicit user action only
       case 'fixes/preview': return fixes().preview(Array.isArray(body && body.ids) ? body.ids : []);
       case 'fixes/run': return fixes().run(Array.isArray(body && body.ids) ? body.ids : [], (body && body.params) || {});
       case 'fixes/undo': return fixes().undo(body && body.runId, Array.isArray(body && body.ids) ? body.ids : undefined);

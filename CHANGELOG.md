@@ -4,6 +4,20 @@ All notable changes to PC Manager. Versions follow [Semantic Versioning](https:/
 
 ## [Unreleased]
 
+## [0.2.0-beta.3] - Windows Beta
+
+### Added
+- Hub PC feed: with sharing on, the Mac hub reads a snapshot of this PC (`GET /stats`) and a light game poll (`GET /stats/game`), same shape as the Mac feed. Off by default, Tailscale only. Settings says plainly that program names and the game name are shared and has a switch to leave them out.
+- Kit v0.3.1 vendored (updater, local-api-base, first-run UI).
+
+### Changed
+- Lower memory: lazy-loaded modules, and the installed shortcut starts the main process with a 1 MB young-generation heap (about 15 MB less).
+
+### Security (review 10)
+- The one-time admin setup is rate limited (one UAC attempt per 30 seconds, 5 per hour).
+- Auto-install is on only with the signing key: an update is downloaded and installed on next launch only after the kit verifier accepts the signed beta.yml (app id, channel, expiry, no rollback) and the downloaded file matches it; never during Game Mode. Tests cover refused updates never installing.
+- Fixed the L8 test (it failed on CRLF line endings; no app bug).
+
 ### Security (review 5)
 - Admin steps (Game Mode's Windows Update pause, fix batches) now run only from an admin-owned `ProgramData\PCManager	rusted` folder that a normal user process cannot write. A one-time admin setup copies the scripts and SHA-256 pins there; every elevation re-checks owner, ACL and links and refuses otherwise. Without the setup, Game Mode still works and says the Windows Update step needs it. Limits: the setup trusts the app files at that moment, and the UAC prompt still reads "Windows PowerShell" (Windows has no description hook for unsigned third-party elevation).
 - Stats sharing: the allow-list matches the stable node id, full MagicDNS name or `user:<login>`, never the short device name; nodes shared into your tailnet are refused unless explicitly allowed.

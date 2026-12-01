@@ -16,6 +16,8 @@ Untick it and the endpoint stops at once. It also stops when PC Manager quits: i
 
 One JSON snapshot in the hub's Gaming PC shape: CPU, GPU, RAM, drives, fans, network, power, temperatures, the 3 busiest programs, and the running game (title and start time). See `hub-pc-feed.md` for every field. Unknown values are `null`, never `0`. `GET /stats/game` is a light poll for the game only.
 
+Program names and the game name are shared. The 3 busiest program names and the name of the game you are playing go to your devices with the numbers. To leave them out, turn off "Include program names and the game name" in Settings (`ui.shareStatsApps`).
+
 Never shared: secrets, window titles, file names, anything else.
 
 ## How it is locked down
@@ -32,5 +34,6 @@ Never shared: secrets, window titles, file names, anything else.
 | Key (in `ui`) | Default | Meaning |
 | --- | --- | --- |
 | `ui.shareStats` | `false` | The switch |
+| `ui.shareStatsApps` | `true` | Include the top program names and the game name (only matters while sharing is on). Off = left out |
 | `ui.shareStatsPort` | `47870` | Port, 1024-65535 |
 | `ui.shareStatsAllow` | none | Extra devices allowed: node ids, full MagicDNS names or `user:<login>` |

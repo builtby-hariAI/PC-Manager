@@ -29,8 +29,9 @@ function buildHubSnapshot(src, meta) {
   const sramTotal = num(ram.totalGB) != null ? ram.totalGB : obj(st.ram).totalGB, sramUsed = num(ram.usedGB) != null ? ram.usedGB : obj(st.ram).usedGB;
   const up = net ? num(net.upBps) : null, down = net ? num(net.downBps) : null;
   const w = [pos(cpu.packagePower), pos(gpu.power)].filter((x) => x != null);
-  const g = src && src.game ? { game: String(src.game.game || 'game').slice(0, 60), since: src.game.since || null, fps: num(src.game.fps) } : null;
-  const apps = src && Array.isArray(src.procs) ? src.procs.slice(0, 3).map((a) => ({ name: a.name, cpu: num(a.cpu), ramMB: num(a.ramMB) })) : [];
+  const hide = !!(src && src.hideNames);   // ui.shareStatsApps off: no program names, no game name leave this PC
+  const g = src && src.game ? { game: hide ? 'Game' : String(src.game.game || 'game').slice(0, 60), since: src.game.since || null, fps: num(src.game.fps) } : null;
+  const apps = !hide && src && Array.isArray(src.procs) ? src.procs.slice(0, 3).map((a) => ({ name: a.name, cpu: num(a.cpu), ramMB: num(a.ramMB) })) : [];
   const gpuLoad = pct(gpu.load != null ? gpu.load : obj(st.gpu).utilPct), gpuTemp = r0(pos(gpu.temp != null ? gpu.temp : obj(st.gpu).tempC));
   const hasGpu = gpu.name || obj(st.gpu).name;
   return {
@@ -57,7 +58,7 @@ function buildHubSnapshot(src, meta) {
 }
 
 // light poll body for GET /stats/game
-const buildGameFeed = (game, meta) => ({ ok: true, ts: meta.ts, game: game ? { game: String(game.game).slice(0, 60), since: game.since || null, fps: num(game.fps) } : null });
+const buildGameFeed = (game, meta, opts = {}) => ({ ok: true, ts: meta.ts, game: game ? { game: opts.hideNames ? 'Game' : String(game.game).slice(0, 60), since: game.since || null, fps: num(game.fps) } : null });
 
 // tracks game on/off so "since" is when the game was first seen. detectNamed() -> { detected, name }; fps() -> number | null (no safe source today: null)
 function createGameTracker({ detectNamed, fps = () => null, now = Date.now }) {
