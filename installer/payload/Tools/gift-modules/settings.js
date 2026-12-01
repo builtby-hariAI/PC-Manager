@@ -827,7 +827,9 @@
   /* ---------- loading ---------- */
   async function loadSettings() {
     try {
+      const mine = st;
       const r = await call('get', '/api/settings');
+      if (st !== mine || st.destroyed) return;
       const srv = isObj(r) && isObj(r.settings) ? r.settings : r;
       if (!isObj(srv)) return;
       if (isObj(srv.alerts) && typeof srv.alerts.enabled === 'boolean' && typeof srv.alertsEnabled !== 'boolean') srv.alertsEnabled = srv.alerts.enabled;
@@ -849,8 +851,10 @@
     }
   }
   async function loadIcons() {
+    const mine = st;
     try {
       const r = await call('get', '/api/icons');
+      if (st !== mine || st.destroyed) return; // the view was closed while this was loading
       const list = Array.isArray(r) ? r : isObj(r) && Array.isArray(r.icons) ? r.icons : [];
       st.icons = list.filter(isObj).filter(i => i.id != null).map(i => ({
         id: String(i.id),
@@ -858,7 +862,7 @@
         current: i.current === true,
         png: typeof i.png === 'string' && i.png.startsWith('data:image/') ? i.png : null
       }));
-    } catch { st.icons = null; }
+    } catch { if (st !== mine || st.destroyed) return; st.icons = null; }
     if (st.icons) { const c = st.icons.find(i => i.current); if (c && !(st.changed && st.changed.appIcon)) st.s.appIcon = c.id; }
     renderIcons();
   }
@@ -1148,7 +1152,7 @@
     u.dots.textContent = '';
     for (let i = 0; i < n && n > 1 && n <= 8; i++) { // past 8 pages the dots would crowd; the label says where you are
       u.dots.append(h('button', {
-        class: 'hg-settings-dot-btn', type: 'button', 'aria-label': 'Go to page ' + (i + 1) + ' of ' + n,
+        class: 'hg-settings-dot-btn', type: 'button', tabindex: '-1', 'aria-label': 'Go to page ' + (i + 1) + ' of ' + n,
         'aria-current': i === p ? 'page' : null, onclick: () => goPage(i)
       }));
     }
@@ -1158,6 +1162,18 @@
     const np = P.clampPage(p, pg.pages.length);
     if (np === pg.page && st.ui.page.firstChild) return;
     pg.page = np; showPage();
+    focusFirst(); // the old page's controls are gone (and Previous/Next may have just switched off): keep keyboard focus useful
+  }
+  // Controls a person can really reach: not disabled, not hidden, not taken out of the tab order, actually laid out.
+  const FOCUSABLE = 'button,input:not([type="hidden"]),select,textarea,a[href],[tabindex]:not([tabindex="-1"])';
+  function firstControl(scope) {
+    return Array.from(scope.querySelectorAll(FOCUSABLE)).find(e =>
+      !e.disabled && e.tabIndex >= 0 && !e.closest('[hidden],[inert]') && e.getClientRects().length > 0 &&
+      getComputedStyle(e).visibility !== 'hidden') || null;
+  }
+  function focusFirst() {
+    const c = firstControl(st.ui.page);
+    if (c) { try { c.focus({ preventScroll: true }); } catch { /* ignore */ } }
   }
   const flip = dir => goPage(PG().step(st.pg.page, st.pg.pages.length, dir));
   function moveTopic(dir, focus) {
@@ -1215,6 +1231,7 @@
   }
   function onKey(e) {
     if (!st || st.destroyed || e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return;
+    if (!visible()) return; // the view stays mounted while you visit other pages: keys there are not ours
     const t = e.target;
     if (t !== document.body && !(t && st.ui.root.contains(t))) return;
     const field = t && t.closest ? !!t.closest('input[type="text"],input[type="search"],input[type="number"],input[type="url"],input:not([type]),textarea,select,[contenteditable=""],[contenteditable="true"],[role="radio"],[role="slider"]') : false;
@@ -1226,8 +1243,24 @@
     else if (act === 'next') flip(1);
     else if (act === 'topicPrev' || act === 'topicNext') moveTopic(act === 'topicNext' ? 1 : -1, inTabs);
     else if (act === 'first' || act === 'last') { const ts = st.pg.topics; if (ts.length) selectTopic((act === 'first' ? ts[0] : ts[ts.length - 1]).id, true); }
-    else if (act === 'tabs') { const b = st.ui.tabs.querySelector('.hg-settings-tab[aria-selected="true"]'); if (b) b.focus(); }
+    else if (act === 'close') {
+      const open = st.ui.page.querySelector('.hg-settings-confirm:not([hidden])'); // an open question is answered first
+      if (open) { const no = open.querySelector('button:last-child'); if (no) no.click(); }
+      else closeView();
+    }
   }
+  // Leave Settings for the page you came from (Home when you opened it directly), and give that page its scrolling back.
+  function closeView() {
+    document.documentElement.classList.remove('hg-settings-lock');
+    const to = cameFrom && cameFrom !== '#settings' ? cameFrom : '#home';
+    if (st.ctx && typeof st.ctx.navigate === 'function') st.ctx.navigate(to.slice(1)); else location.hash = to;
+  }
+  let cameFrom = '';
+  window.addEventListener('hashchange', ev => {
+    const hash = u => { try { return new URL(u).hash; } catch { return ''; } };
+    const was = hash(ev.oldURL), now = hash(ev.newURL);
+    if (was && was !== '#settings' && now === '#settings') cameFrom = was;
+  });
 
   /* ---------- render / destroy ---------- */
   // Build every card fresh (as before), then hand them to the topic pager.
@@ -1281,7 +1314,7 @@
     const prev = h('button', { class: 'hg-settings-btn hg-settings-pgbtn', type: 'button', onclick: () => flip(-1) }, 'Previous');
     const next = h('button', { class: 'hg-settings-btn hg-settings-pgbtn', type: 'button', onclick: () => flip(1) }, 'Next');
     const dots = h('div', { class: 'hg-settings-dots' });
-    const pageLabel = h('span', { class: 'hg-settings-pagelabel', 'aria-live': 'polite' });
+    const pageLabel = h('span', { class: 'hg-settings-pagelabel', 'aria-live': 'polite', 'aria-atomic': 'true' });
     const pager = h('nav', { class: 'hg-settings-pager', 'aria-label': 'Settings pages' }, prev, h('div', { class: 'hg-settings-pgmid' }, dots, pageLabel, saveNote), next);
     const measureBox = h('div', { class: 'hg-settings-measure', 'aria-hidden': 'true' });
     const src = h('div', { class: 'hg-settings-src', hidden: true });

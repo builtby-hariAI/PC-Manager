@@ -75,10 +75,10 @@
 
   // Keyboard map. key = KeyboardEvent.key; ctx = { field: typing in a text box or list, inTabs: focus is on the topic tabs }.
   // Left/Right flip pages, Up/Down move between topics (Home/End jump to the first/last topic from the tabs),
-  // Escape returns focus to the topic tabs. Typing fields keep Left/Right/Up/Down/Home/End for themselves.
+  // Escape closes Settings (the view's handler first closes an open confirm box). Typing fields keep Left/Right/Up/Down/Home/End for themselves.
   function keyAction(key, ctx) {
     ctx = ctx || {};
-    if (key === 'Escape') return ctx.inTabs ? null : 'tabs';
+    if (key === 'Escape') return 'close';
     if (ctx.field) return null;
     switch (key) {
       case 'ArrowLeft': return 'prev';
