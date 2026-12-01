@@ -22,15 +22,16 @@ ED_KEY="${ED_KEY:-REPLACE_ME_SPARKLE_PUBLIC_ED_KEY}"
 # Free "Apple Development" identity if you have one (same one every time), else ad-hoc.
 SIGN_ID="${CODESIGN_IDENTITY:--}"
 
-DIST="dist"
+DIST="${DIST:-dist}"
+SCRATCH="${SCRATCH:-.build}"   # SwiftPM scratch path; override to build outside the repo
 APP="$DIST/$APP_NAME.app"
 rm -rf "$DIST"
 mkdir -p "$DIST/arch"
 
 for ARCH in arm64 x86_64; do
   echo "== building $ARCH"
-  swift build -c release --arch "$ARCH"
-  BIN_DIR="$(swift build -c release --arch "$ARCH" --show-bin-path)"
+  swift build -c release --scratch-path "$SCRATCH" --arch "$ARCH"
+  BIN_DIR="$(swift build -c release --scratch-path "$SCRATCH" --arch "$ARCH" --show-bin-path)"
   cp "$BIN_DIR/PCManager" "$DIST/arch/PCManager-$ARCH"
 done
 
@@ -39,12 +40,12 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Frameworks" "$APP/Contents/Resourc
 lipo -create "$DIST/arch/PCManager-arm64" "$DIST/arch/PCManager-x86_64" -output "$APP/Contents/MacOS/PCManager"
 lipo -info "$APP/Contents/MacOS/PCManager"
 
-SPARKLE="$(find .build -type d -name Sparkle.framework -path '*macos-arm64_x86_64*' | head -n 1)"
+SPARKLE="$(find "$SCRATCH" -type d -name Sparkle.framework -path '*macos-arm64_x86_64*' | head -n 1)"
 if [ -z "$SPARKLE" ]; then echo "Sparkle.framework not found under .build" >&2; exit 1; fi
 ditto "$SPARKLE" "$APP/Contents/Frameworks/Sparkle.framework"
 
 # Sparkle's full LICENSE (lists bundled code too) goes into Resources/Licenses; About shows it. Stop if it is missing.
-SPARKLE_LICENSE="${SPARKLE_LICENSE:-$(find .build/checkouts -maxdepth 2 -type f -name LICENSE -path '*[Ss]parkle*' | head -n 1)}"
+SPARKLE_LICENSE="${SPARKLE_LICENSE:-$(find "$SCRATCH/checkouts" -maxdepth 2 -type f -name LICENSE -path '*[Ss]parkle*' | head -n 1)}"
 if [ -z "$SPARKLE_LICENSE" ] || [ ! -s "$SPARKLE_LICENSE" ]; then echo "Sparkle LICENSE not found; set SPARKLE_LICENSE=<path>" >&2; exit 1; fi
 mkdir -p "$APP/Contents/Resources/Licenses"
 cp "$SPARKLE_LICENSE" "$APP/Contents/Resources/Licenses/Sparkle-LICENSE.txt"
