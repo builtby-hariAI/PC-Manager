@@ -4,7 +4,7 @@
 # malware that edits the per-user app folder can no longer change what runs as administrator.
 # Limit: this step itself trusts the app files as they are at this moment (the same trust as installing the app). It is only ever started by an explicit
 # user action in PC Manager, never silently, and it refuses when a copy does not match the hash the app shipped.
-param([Parameter(Mandatory)][string]$Spec)
+param([Parameter(Mandatory)][string]$Spec, [ValidateSet('', 'SensorsInstall', 'SensorsRemove')][string]$After = '')
 # ---- shared trust check (identical in gm-run.ps1, fix-run.ps1 and trust-setup.ps1; a test keeps them in step) ----
 $TrustedSids = @('S-1-5-32-544', 'S-1-5-18', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464')   # Administrators, SYSTEM, TrustedInstaller
 $WriteMask = [int64]1342177280 + 852310   # GenericAll/GenericWrite + WriteData, AppendData, WriteEA, DeleteChild, WriteAttributes, Delete, ChangePermissions, TakeOwnership
@@ -53,7 +53,7 @@ try {
     $files = @($spec.files)
     if (-not $files.Count -or $files.Count -gt 100) { throw 'bad file list' }
     foreach ($f in $files) {
-        if ([string]$f.rel -notmatch '^(gm-run\.ps1|fix-run\.ps1|(gm|fixes)/[A-Za-z0-9_.-]+)$') { throw "bad target: $($f.rel)" }
+        if ([string]$f.rel -notmatch '^(gm-run\.ps1|fix-run\.ps1|sensors-run\.ps1|(gm|fixes)/[A-Za-z0-9_.-]+|telemetry/(lib/)?[A-Za-z0-9_.-]+)$') { throw "bad target: $($f.rel)" }
         if ([string]$f.sha -notmatch '^[0-9A-F]{64}$') { throw "bad hash for $($f.rel)" }
         if (-not [IO.Path]::IsPathRooted([string]$f.src)) { throw "bad source for $($f.rel)" }
     }
@@ -86,5 +86,11 @@ try {
     $bad = Test-TrustedDir $root
     if ($bad) { throw "not trusted after setup: $bad" }
     $rc = 0
+    # optional second step in the SAME elevated process (one UAC prompt): the sensors install/remove, run from the freshly verified trusted copy
+    if ($After) {
+        $ps = Join-Path ([Environment]::GetFolderPath('Windows')) 'System32\WindowsPowerShell\v1.0\powershell.exe'
+        & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'sensors-run.ps1') -Action ($After -replace '^Sensors', '')
+        $rc = $LASTEXITCODE
+    }
 } catch { $rc = 4 }
 exit $rc

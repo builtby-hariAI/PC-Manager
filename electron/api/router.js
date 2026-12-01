@@ -21,6 +21,7 @@ const report = lazy('./report');
 const hariai = lazy('./hariai');
 const gamemode = require('./gamemode');
 const stats = require('./stats');
+const sensorSetup = lazy('./sensor-setup');
 const ready = lazy('./ready');
 const icons = lazy('./icons');
 const clips = lazy('./clips');
@@ -84,6 +85,7 @@ async function handle(method, ep, query, body) {
       case 'ping': return { ok: true };
       case 'status': return { ok: true, version: VERSION, buildDate: null, ...(await platform.systemStatus()) };
       case 'sensors': return platform.readSensors();
+      case 'sensors/setup': return sensorSetup.defaults().status();   // the home card: offer / progress / result / installed
       case 'apps': return platform.resolveApps();
       case 'actions': { const av = { ...platform.actionAvailability(), 'launch-game': !!games.readList(), ...(gm() ? { 'game-mode-engage': true, 'game-mode-restore': true } : {}), 'open-clip': true, 'reveal-clip': true }; return ACTION_IDS.map((id) => ({ id, available: !!av[id] })); }
       case 'settings': return { ok: true, settings: settings.load() };
@@ -145,6 +147,7 @@ async function handle(method, ep, query, body) {
         return gm().set(body.active, { browsers: body.browsers, remember: !!body.remember, dryRun: !!body.dryRun });
       }
       case 'ready/fix': return ready.fix(body && body.id);
+      case 'sensors/setup': return sensorSetup.defaults().act(body && body.action);   // the button: install | remove | dismiss. ONE UAC prompt for install/remove, started by this click only
       case 'admin/setup': { const lim = setupLimit(); if (!lim.ok) return { ...lim, message: 'The admin setup was just asked for. Wait ' + lim.retryAfterSec + ' seconds before trying again.' }; return trustedStore().setup(); }   // ONE UAC prompt: install/refresh ProgramData\PCManager\trusted. Explicit user action only
       case 'fixes/preview': return fixes().preview(Array.isArray(body && body.ids) ? body.ids : []);
       case 'fixes/run': return fixes().run(Array.isArray(body && body.ids) ? body.ids : [], (body && body.params) || {});

@@ -21,6 +21,7 @@ module.exports = {
   stopCollector: sensors.stopCollector,
   reapCollectorOrphan: sensors.reapOrphan,
   hasCollectorTask: sensors.hasTask,
+  resetCollectorTask: sensors.resetTaskCache,
   collectorRunning: sensors.collectorRunning,
   telemetryDirs: paths.telemetryDirs,
   ownTelemetryDir: paths.ownTelemetryDir,

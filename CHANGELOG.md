@@ -4,6 +4,10 @@ All notable changes to PC Manager. Versions follow [Semantic Versioning](https:/
 
 ## [Unreleased]
 
+### Added
+- Detailed sensors card on the home page, shown only when CPU temperature, fans and power are unavailable: one button runs a guided admin step (one Windows prompt), shows progress and checks that the CPU temperature appears. It installs the collector into Program Files and the on-demand PCManager-Sensors task (no sign-in trigger: it runs only while the window is open) through the admin-owned trusted folder, and "Undo detailed sensors" removes both.
+- Network speed (`network.rxBps` / `network.txBps`) in the shared stats, measured in the app with no admin setup.
+
 ## [0.2.0-beta.3] - Windows Beta
 
 ### Added

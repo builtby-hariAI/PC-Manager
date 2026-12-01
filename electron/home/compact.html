@@ -39,6 +39,26 @@ if(!t&&m.addEventListener)m.addEventListener("change",function(){r.setAttribute(
     <div class="card tile wide" id="t-fan"><span class="lab">Fans</span><span class="fans" id="fans">No fan readings yet</span></div>
   </section>
 
+  <section class="card sensor-card" id="sc" hidden aria-labelledby="sc-title" aria-busy="false">
+    <b class="sc-t" id="sc-title">Turn on detailed sensors (needs admin once)</b>
+    <div id="sc-info">
+      <p class="note">CPU temperature, fan speeds and power are not readable by a normal program. PC Manager can read them with a small sensor collector, set up once with administrator permission. Windows will ask you once.</p>
+      <ul class="sc-list">
+        <li><b>What it installs:</b> a copy of the collector in <code>C:\Program Files\PCManager\telemetry</code> (only administrators can change it) and a Windows scheduled task named PCManager-Sensors.</li>
+        <li><b>What it reads:</b> hardware sensors only (CPU temperature, fans, power). It keeps the readings on this PC and sends nothing anywhere.</li>
+        <li><b>When it runs:</b> only while the PC Manager window is open. The task has no sign-in trigger, so nothing starts when you sign in and nothing runs in the background.</li>
+        <li><b>Undo:</b> "Undo detailed sensors" on this card removes the task and the copy any time.</li>
+      </ul>
+    </div>
+    <p class="note" id="sc-msg" tabindex="-1" role="status" aria-live="polite" hidden></p>
+    <div class="sc-row">
+      <button class="btn" id="sc-on" type="button" hidden>Turn on detailed sensors</button>
+      <button class="btn" id="sc-retry" type="button" hidden>Try again</button>
+      <button class="btn2" id="sc-undo" type="button" hidden>Undo detailed sensors</button>
+      <button class="btn2" id="sc-ok" type="button" hidden>OK</button>
+    </div>
+  </section>
+
   <section class="quick" aria-label="Quick actions">
     <div class="card qa" id="qa-gm"><span class="lab">Game Mode</span><span class="qa-s" id="gm-s">Off</span><button class="btn" id="gm-btn" type="button">Turn on</button><span class="qa-note" id="gm-note"></span></div>
     <div class="card qa" id="qa-clean"><span class="lab">Cleanup</span><span class="qa-s" id="clean-s">Checking...</span><a class="btn2" href="/#cleanup">Open</a></div>
@@ -89,5 +109,6 @@ if(!t&&m.addEventListener)m.addEventListener("change",function(){r.setAttribute(
 </main>
 <script src="/home/cues.js"></script>
 <script src="/home/compact.js"></script>
+<script src="/home/sensor-card.js"></script>
 </body>
 </html>
