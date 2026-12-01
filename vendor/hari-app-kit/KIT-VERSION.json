@@ -1,8 +1,8 @@
 {
   "kit": "hari-app-kit",
-  "commit": "338d21b",
-  "branch": "fix/fuzz-bugs",
-  "tag": null,
+  "commit": "65cfd4d",
+  "branch": "main",
+  "tag": "v0.3.0",
   "dirty": false,
   "packages": [
     "updater",
