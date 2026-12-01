@@ -76,7 +76,7 @@ test('L9: at most one UAC prompt per action per minute; a repeat inside the wind
 
 test('L8: the external-link allow check, the CSP without the foreign port, and a constant-time API token compare', () => {
   const main = read(ROOT, 'electron', 'main.js');
-  const safe = eval('(' + /function safeExternal[\s\S]*?\n\}\n/.exec(main)[0] + ')');
+  const safe = eval('(' + /function safeExternal[\s\S]*?\r?\n\}\r?\n/.exec(main)[0] + ')');
   for (const u of ['https://github.com/builtby-hariAI/PC-Manager', 'https://example.com/a?b=1']) assert.equal(safe(u), true, u);
   for (const u of ['http://github.com', 'https://127.0.0.1/', 'https://192.168.1.1', 'https://u:p@github.com', 'https://localhost', 'https://printer.local', 'https://evil', 'file:///c:/x', 'javascript:alert(1)']) assert.equal(safe(u), false, u);
   assert.ok(!/openExternal\(url\)/.test(main.replace(/safeExternal\(url\)\) shell\.openExternal\(url\)/g, '')), 'every openExternal goes through safeExternal');
