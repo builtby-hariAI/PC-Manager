@@ -1053,7 +1053,7 @@
     topic.blocks.forEach((b, bi) => {
       if (b.atom) { chromeOf.set(bi, 0); contOf.set(bi, 0); return; }
       const e = shellFor(b), c = e.offsetHeight;
-      e.append(h('h2', { class: 'hg-settings-h2' }, 'x'));
+      e.append(h('h2', { class: 'hg-settings-h2 hg-settings-cont' }, 'x'));
       chromeOf.set(bi, c); contOf.set(bi, Math.max(0, e.offsetHeight - c));
       e.remove();
     });
@@ -1125,7 +1125,7 @@
         const shell = document.createElement('section');
         shell.className = b.el.className;
         const dz = b.el.getAttribute('data-cz'); if (dz) shell.setAttribute('data-cz', dz);
-        if (!u.first && b.title) shell.append(h('h2', { class: 'hg-settings-h2' }, b.title + ' (continued)'));
+        if (!u.first && b.title) shell.append(h('h2', { class: 'hg-settings-h2 hg-settings-cont' }, b.title + ' (continued)'));
         page.append(shell);
         run = { block: u.block, shell };
       }
@@ -1196,6 +1196,8 @@
   }
   function fit() {
     const root = st.ui.root;
+    // freeze first: the lock class also trims the shell's bottom padding, which roomBelow() must not count
+    document.documentElement.classList.toggle('hg-settings-lock', visible());
     if (!visible()) { applyFrame(); return; }
     if (window.scrollY) window.scrollTo(0, 0);
     const top = root.getBoundingClientRect().top;

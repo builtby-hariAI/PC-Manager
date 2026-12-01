@@ -31,7 +31,7 @@
 
 /* Rows */
 .hg-settings-row { display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 16px 0; border-top: 1px solid var(--line-soft); flex-wrap: wrap; }
-.hg-settings-h2 + .hg-settings-row, .hg-settings-sub + .hg-settings-row { border-top: 0; padding-top: 10px; }
+.hg-settings-h2:not(.hg-settings-cont) + .hg-settings-row, .hg-settings-sub + .hg-settings-row { border-top: 0; padding-top: 10px; }
 .hg-settings-row-stack { display: block; }
 .hg-settings-row-stack > .hg-settings-label { margin-bottom: 14px; }
 .hg-settings-row[hidden] { display: none; }
@@ -156,6 +156,8 @@
 
 /* ---- Topic tabs on top, one page of settings below, nothing scrolls ---- */
 html.hg-settings-lock, html.hg-settings-lock body { overflow: hidden; }
+/* nothing scrolls while locked, so the shell's 80px of bottom breathing room is only wasted page height */
+html.hg-settings-lock main { padding-bottom: 16px; }
 .hg-settings > * { flex: none; }
 /* the shell's mount box is also .hg-settings: the real root inside it fills it (an auto margin would shrink it to its content) */
 .hg-settings > .hg-settings { margin: 0; padding: 0; max-width: none; width: 100%; }

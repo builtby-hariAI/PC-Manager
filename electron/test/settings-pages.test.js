@@ -237,3 +237,34 @@ test('styles: tabs wrap in an auto-fill grid, labels are never cut, nothing scro
   assert.ok(!/overflow(-y)?:\s*(auto|scroll)/.test(css));
   assert.match(css, /html\.hg-settings-lock, html\.hg-settings-lock body \{ overflow: hidden; \}/);
 });
+
+// Real heights measured in the app (Life tracking at 1366x768: row pieces of 87 to 155 px, card frame 22, "(continued)" title 24, gap 16).
+const LIFE = [155.18, 106.79, 106.79, 87.3, 106.79, 87.3, 87.3, 126.27, 106.79, 106.79]
+  .map((h, i) => u(h, 0, i === 0, { chrome: 22, cont: 24 }));
+
+test('real Life tracking heights: every page fits and every page is as full as it can be', () => {
+  for (const avail of [328, 332, 396, 420, 500, 640, 760]) {
+    const pages = P.paginate(LIFE, avail, 16);
+    assert.deepEqual(pages.flat(), LIFE.map((_, i) => i), 'nothing lost or repeated at ' + avail);
+    assert.equal(P.overflows(LIFE, pages, avail, 16), false, 'no page overflows at ' + avail);
+    for (let k = 0; k < pages.length - 1; k++) {
+      const withNext = P.pageHeight(LIFE, pages[k].concat(pages[k + 1][0]), 16);
+      assert.ok(withNext > avail, 'page ' + (k + 1) + ' at ' + avail + ' could have taken the next piece (' + withNext.toFixed(1) + ' <= ' + avail + ')');
+    }
+  }
+});
+
+test('a taller panel gives fewer pages for the real Life tracking heights', () => {
+  const count = a => P.paginate(LIFE, a, 16).length;
+  assert.equal(count(328), 5);
+  assert.ok(count(396) < count(328));
+  assert.ok(count(640) <= count(396));
+  assert.equal(count(2000), 1);
+});
+
+test('the settings page lets the continued title sit above a full-size row (same height as measured)', () => {
+  const css = read(path.join(MOD, 'settings.css'));
+  assert.match(css, /\.hg-settings-h2:not\(\.hg-settings-cont\) \+ \.hg-settings-row/);
+  const js = read(path.join(MOD, 'settings.js'));
+  assert.ok((js.match(/hg-settings-h2 hg-settings-cont/g) || []).length >= 2, 'measured and shown titles use the same class');
+});

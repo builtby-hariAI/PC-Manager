@@ -1516,7 +1516,7 @@ window.HGFanName = function (raw) {
     <li><b>iPhone:</b> set your home network to Private, then follow <a href="#g-phone">Your PC on your iPhone</a>.</li>
     <li><b>Game test:</b> play for 30 minutes, then check <a href="#stats">Stats</a> for the temperatures.</li>
   </ul>
-  <footer>PC Manager by Hari &middot; December 2026 &middot; This page: <span class="path">Developer\Start Here\index.html</span> &middot; built 01 Dec 2026 02:10</footer>
+  <footer>PC Manager by Hari &middot; December 2026 &middot; This page: <span class="path">Developer\Start Here\index.html</span> &middot; built 01 Dec 2026 02:23</footer>
 </section>
 
 </div>
@@ -3868,7 +3868,7 @@ html[data-chart-style="lines"] .hg-cz-pv-bars svg { display: block; }
 
 /* Rows */
 .hg-settings-row { display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 16px 0; border-top: 1px solid var(--line-soft); flex-wrap: wrap; }
-.hg-settings-h2 + .hg-settings-row, .hg-settings-sub + .hg-settings-row { border-top: 0; padding-top: 10px; }
+.hg-settings-h2:not(.hg-settings-cont) + .hg-settings-row, .hg-settings-sub + .hg-settings-row { border-top: 0; padding-top: 10px; }
 .hg-settings-row-stack { display: block; }
 .hg-settings-row-stack > .hg-settings-label { margin-bottom: 14px; }
 .hg-settings-row[hidden] { display: none; }
@@ -3993,6 +3993,8 @@ html[data-chart-style="lines"] .hg-cz-pv-bars svg { display: block; }
 
 /* ---- Topic tabs on top, one page of settings below, nothing scrolls ---- */
 html.hg-settings-lock, html.hg-settings-lock body { overflow: hidden; }
+/* nothing scrolls while locked, so the shell's 80px of bottom breathing room is only wasted page height */
+html.hg-settings-lock main { padding-bottom: 16px; }
 .hg-settings > * { flex: none; }
 /* the shell's mount box is also .hg-settings: the real root inside it fills it (an auto margin would shrink it to its content) */
 .hg-settings > .hg-settings { margin: 0; padding: 0; max-width: none; width: 100%; }
@@ -16222,7 +16224,7 @@ try {
     topic.blocks.forEach((b, bi) => {
       if (b.atom) { chromeOf.set(bi, 0); contOf.set(bi, 0); return; }
       const e = shellFor(b), c = e.offsetHeight;
-      e.append(h('h2', { class: 'hg-settings-h2' }, 'x'));
+      e.append(h('h2', { class: 'hg-settings-h2 hg-settings-cont' }, 'x'));
       chromeOf.set(bi, c); contOf.set(bi, Math.max(0, e.offsetHeight - c));
       e.remove();
     });
@@ -16294,7 +16296,7 @@ try {
         const shell = document.createElement('section');
         shell.className = b.el.className;
         const dz = b.el.getAttribute('data-cz'); if (dz) shell.setAttribute('data-cz', dz);
-        if (!u.first && b.title) shell.append(h('h2', { class: 'hg-settings-h2' }, b.title + ' (continued)'));
+        if (!u.first && b.title) shell.append(h('h2', { class: 'hg-settings-h2 hg-settings-cont' }, b.title + ' (continued)'));
         page.append(shell);
         run = { block: u.block, shell };
       }
@@ -16365,6 +16367,8 @@ try {
   }
   function fit() {
     const root = st.ui.root;
+    // freeze first: the lock class also trims the shell's bottom padding, which roomBelow() must not count
+    document.documentElement.classList.toggle('hg-settings-lock', visible());
     if (!visible()) { applyFrame(); return; }
     if (window.scrollY) window.scrollTo(0, 0);
     const top = root.getBoundingClientRect().top;
