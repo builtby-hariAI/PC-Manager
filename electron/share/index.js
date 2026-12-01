@@ -1,7 +1,7 @@
 // Built by Hari - MIT License
 'use strict';
 // Glue: follows the setting "ui.shareStats" (default OFF) and runs the share server only while PC Manager is open.
-// ui keys: ui.shareStats (bool), ui.shareStatsPort (1024-65535), ui.shareStatsAllow (list of device names; default = same tailnet user only).
+// ui keys: ui.shareStats (bool), ui.shareStatsPort (1024-65535), ui.shareStatsAllow (list of node ids / full MagicDNS names / "user:<login>"; default = same tailnet user only, never a shared-in node).
 const server = require('./server');
 const tailscale = require('./tailscale');
 const { buildSnapshot } = require('./snapshot');

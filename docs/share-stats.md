@@ -22,8 +22,8 @@ Never shared: secrets, process names, window titles, game names, file names, dri
 
 - Binds only to this PC's Tailscale IPv4 (`tailscale ip -4`, 100.64.0.0/10). Never `0.0.0.0`, never the LAN. If Tailscale is down, it does not start.
 - One route: `GET /stats`. Other paths get 404, other methods 405. Responses carry `Cache-Control: no-store`.
-- Every request's source IP is checked with `tailscale whois --json <ip>` (cached 60 seconds). Only devices owned by the same Tailscale user as this PC are served; anyone else gets 403. Tagged devices are refused.
-- Optional allowlist of device names (setting `ui.shareStatsAllow`, a list such as `["ipad"]`) to let specific other devices in.
+- Every request's source IP is checked with `tailscale whois --json <ip>` (cached 60 seconds). Only devices owned by the same Tailscale user as this PC are served; anyone else gets 403. Tagged devices and nodes shared into your tailnet from another tailnet are refused.
+- Optional allowlist (setting `ui.shareStatsAllow`) to let specific other devices in. Entries match on something a peer cannot choose: the stable node id from `tailscale whois` (`Node.StableID`), the full MagicDNS name (`ipad.tail1234.ts.net`), or `user:<login>`. Short device names such as `ipad` are no longer matched (a shared-in node can pick any hostname) and are ignored.
 - Rate limit: 2 requests per second per source (429 above that).
 - Logs nothing but counters (served, forbidden, not found, bad method, rate limited), kept in memory.
 
@@ -33,4 +33,4 @@ Never shared: secrets, process names, window titles, game names, file names, dri
 | --- | --- | --- |
 | `ui.shareStats` | `false` | The switch |
 | `ui.shareStatsPort` | `47870` | Port, 1024-65535 |
-| `ui.shareStatsAllow` | none | Extra device names allowed |
+| `ui.shareStatsAllow` | none | Extra devices allowed: node ids, full MagicDNS names or `user:<login>` |

@@ -23,13 +23,24 @@ function create({ tailscale, getSnapshot, getSettings, now = Date.now, allowLoop
     b.tokens -= 1; return true;
   };
 
+  // Allow-list entries (ui.shareStatsAllow) match on something a peer cannot choose (security review 5, M4). The short device name is NOT matched any more:
+  // a node shared into the tailnet from another tailnet picks its own hostname. An entry is one of
+  //   a stable node id (Node.StableID / Node.ID, e.g. "nABC123CNTRL"), the full MagicDNS name ("ipad.tail1234.ts.net"), or "user:<login>" (UserProfile.LoginName).
+  const entryMatches = (e, peer) => {
+    const x = String(e).trim();
+    if (!x) return false;
+    if (peer.id && x === peer.id) return true;
+    const l = x.toLowerCase();
+    if (l.startsWith('user:')) return !!peer.login && l.slice(5).trim() === peer.login;
+    return l.includes('.') && !!peer.fqdn && l === peer.fqdn;
+  };
   async function allowed(src) {
     const set = getSettings();
     const peer = await tailscale.whois(src, now());
     if (!peer) return false;
-    const names = Array.isArray(set.allow) ? set.allow.map((n) => String(n).trim().toLowerCase().split('.')[0]).filter(Boolean) : [];
-    if (peer.name && names.includes(peer.name)) return true;
-    if (peer.tagged || peer.user == null) return false;
+    const list = Array.isArray(set.allow) ? set.allow : [];
+    if (list.some((e) => entryMatches(e, peer))) return true;
+    if (peer.shared || peer.tagged || peer.user == null) return false;   // a shared-in node is never "mine" unless explicitly allowed above
     const me = bound ? await tailscale.whois(bound.ip, now()) : null;
     return !!(me && me.user != null && me.user === peer.user);
   }

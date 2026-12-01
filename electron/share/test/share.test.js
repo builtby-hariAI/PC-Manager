@@ -129,22 +129,37 @@ test('403: another tailnet user, tagged device, unknown device, whois failure', 
     } finally { await ctx.s.stop(); }
   }
 });
-test('same tailnet user is allowed; an allowlisted device name is allowed across users', async () => {
+test('same tailnet user is allowed; an allowlisted node id, full name or login is allowed across users', async () => {
   const ok = await up({ ts: { who: () => ({ user: 'u1', name: 'macbook', tagged: false }) } });
   try { assert.strictEqual((await req(ok.port, 'GET', '/stats')).status, 200); } finally { await ok.s.stop(); }
-  let n = 0;
-  const lst = await up({ allow: ['IPad.tail1234.ts.net'], ts: { who: () => { n++; return n === 1 ? { user: 'u9', name: 'ipad', tagged: false } : { user: 'u1', name: 'pc', tagged: false }; } } });
-  try { assert.strictEqual((await req(lst.port, 'GET', '/stats')).status, 200); } finally { await lst.s.stop(); }
-  let m = 0;
-  const no = await up({ allow: ['ipad'], ts: { who: () => { m++; return m === 1 ? { user: 'u9', name: 'laptop', tagged: false } : { user: 'u1', name: 'pc', tagged: false }; } } });
-  try { assert.strictEqual((await req(no.port, 'GET', '/stats')).status, 403); } finally { await no.s.stop(); }
+  const other = { user: 'u9', id: 'nIPAD1CNTRL', fqdn: 'ipad.tail1234.ts.net', login: 'friend@example.com', name: 'ipad', tagged: false, shared: false };
+  for (const allow of [['nIPAD1CNTRL'], ['IPad.tail1234.ts.net'], ['user:Friend@Example.com']]) {
+    let n = 0;
+    const lst = await up({ allow, ts: { who: () => { n++; return n === 1 ? other : { user: 'u1', name: 'pc', tagged: false }; } } });
+    try { assert.strictEqual((await req(lst.port, 'GET', '/stats')).status, 200, JSON.stringify(allow)); } finally { await lst.s.stop(); }
+  }
+});
+test('M4: the short device name no longer matches; a shared-in node cannot spoof an allowed name or the same-user rule', async () => {
+  const code = async (allow, peer) => {
+    let n = 0;
+    const c = await up({ allow, ts: { who: () => { n++; return n === 1 ? peer : { user: 'u1', id: 'nPC', name: 'pc', tagged: false, shared: false }; } } });
+    try { return (await req(c.port, 'GET', '/stats')).status; } finally { await c.s.stop(); }
+  };
+  const spoof = { user: 'u9', id: 'nEVIL', fqdn: 'ipad.other-tailnet.ts.net', login: 'evil@example.com', name: 'ipad', tagged: false, shared: true };
+  assert.strictEqual(await code(['ipad'], spoof), 403, 'short name "ipad" is ignored');
+  assert.strictEqual(await code(['ipad.tail1234.ts.net'], spoof), 403, 'a different full name does not match');
+  assert.strictEqual(await code(['nIPAD1CNTRL'], spoof), 403, 'a different node id does not match');
+  assert.strictEqual(await code([], { ...spoof, user: 'u1' }), 403, 'shared in, even carrying the same user id: not "mine"');
+  assert.strictEqual(await code(['nEVIL'], spoof), 200, 'explicitly allowed by node id: allowed even though shared in');
 });
 test('whois is cached for 60 s (tailscale wrapper)', async () => {
   let runs = 0;
-  const t = ts.create(async () => { runs++; return JSON.stringify({ Node: { Name: 'iPad.tail.ts.net.', User: 7 }, UserProfile: { ID: 7 } }); });
+  const t = ts.create(async () => { runs++; return JSON.stringify({ Node: { Name: 'iPad.tail.ts.net.', User: 7, ID: 5 }, UserProfile: { ID: 7, LoginName: 'Me@Example.com' } }); });
   const a = await t.whois('100.64.0.9', 0); await t.whois('100.64.0.9', 59000);
-  assert.strictEqual(runs, 1); assert.deepStrictEqual(a, { user: '7', name: 'ipad', tagged: false });
+  assert.strictEqual(runs, 1); assert.deepStrictEqual(a, { user: '7', id: '5', fqdn: 'ipad.tail.ts.net', login: 'me@example.com', name: 'ipad', tagged: false, shared: false });
   await t.whois('100.64.0.9', 61000); assert.strictEqual(runs, 2);
+  const sh = await ts.create(async () => JSON.stringify({ Node: { Name: 'x.other.ts.net.', StableID: 'nSTABLE', ID: 9, Sharer: 42 }, UserProfile: { ID: 3 } })).whois('100.64.0.10', 0);
+  assert.strictEqual(sh.id, 'nSTABLE'); assert.strictEqual(sh.shared, true);
 });
 test('rate limit: 2 requests per second per source, refills over time', async () => {
   const { s, port, clock } = await up();
