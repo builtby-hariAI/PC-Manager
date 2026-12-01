@@ -1,17 +1,22 @@
 <!doctype html>
-<!-- Built by Hari - MIT License. First-run welcome: the kit UI firstrun module (vendor/hari-app-kit/packages/ui) in the Hari Signature theme. -->
-<html lang="en">
+<!-- Built by Hari - MIT License. First run: the one-screen welcome (new installs, once), then the kit UI first-run cards (vendor/hari-app-kit/packages/ui). Hari Signature 1.0 look. -->
+<html lang="en" class="pcm-shell">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="hg-token" content="__HG_TOKEN__">
 <title>Welcome to PC Manager</title>
-<link rel="stylesheet" href="/welcome/kit/theme/hari-signature.css">
+<link rel="stylesheet" href="/theme/tokens.css">
 <link rel="stylesheet" href="/welcome/kit/ui.css">
+<link rel="stylesheet" href="/theme/components.css">
+<link rel="stylesheet" href="/chrome/chrome.css">
 <link rel="stylesheet" href="/welcome/welcome.css">
+<script src="/chrome/theme.js"></script>
 </head>
-<body>
-<main id="stage"></main>
+<body class="v1">
+<header class="pcm-bar" id="pcm-bar"><span class="pcm-brand"><img src="/chrome/icon.png" alt="" width="20" height="20"><b>PC Manager</b></span><span class="pcm-space"></span></header>
+<div class="wl-scroll" data-pcm-scroll><main id="stage"></main></div>
+<script src="/chrome/windowbar.js"></script>
 <script type="module" src="/welcome/boot.js"></script>
 </body>
 </html>

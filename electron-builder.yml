@@ -7,6 +7,8 @@ productName: PC Manager
 copyright: Built by Hari - MIT License
 directories:
   output: dist
+# The app icon is put into "PC Manager.exe" by our own small step (see the note at signAndEditExecutable below).
+afterPack: scripts/after-pack.js
 files:
   - electron/**/*
   - "!**/test/**"
@@ -14,6 +16,7 @@ files:
   - migrate/**/*
   - fixes/**/*
   - assets/brand/icon-*.png
+  - assets/brand/icon.ico
   - "!fixes/test/**"
 asarUnpack:
   - fixes/ps/**
@@ -38,14 +41,18 @@ win:
     - { target: nsis, arch: [x64] }
     - { target: portable, arch: [x64] }
   # Developer Mode is off on this PC: electron-builder's rcedit/winCodeSign step extracts symlinks and fails without it.
-  # The installers are not Authenticode-signed yet (SmartScreen warns; the update files ARE Ed25519-signed), so skip editing/signing the exe (icon + version info stay the Electron defaults).
-  icon: assets/brand/icon.ico   # new brand icon from hari-app-kit feat/brand (assets/brand/SOURCE.txt)
+  # The installers are not Authenticode-signed yet (SmartScreen warns; the update files ARE Ed25519-signed), so skip electron-builder's own editing/signing of the exe (version info stays the Electron default).
+  # The icon is set by scripts/after-pack.js with Windows' own resource API instead; the window, taskbar and tray use assets/brand at run time.
+  icon: assets/brand/icon.ico   # the 1.0 app icon: gauge ring with a pulse line (assets/brand/SOURCE.txt)
   signAndEditExecutable: false
   artifactName: "PC-Manager-${version}-win-${arch}.${ext}"
 portable:
   artifactName: "PC-Manager-${version}-portable.${ext}"
 nsis:
   artifactName: "PC-Manager-Setup-${version}.${ext}"
+  installerIcon: assets/brand/icon.ico
+  uninstallerIcon: assets/brand/icon.ico
+  installerHeaderIcon: assets/brand/icon.ico
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true

@@ -7,9 +7,15 @@
   "welcome.tour.2.body": "One switch gives your game the whole PC by pausing background work and asking before it closes your browsers. Switch it off and everything goes back.",
   "welcome.tour.3.title": "Cleanup",
   "welcome.tour.3.body": "See how much space temporary files and the Recycle Bin take, then clear what you choose. Emptying the Recycle Bin always asks you first.",
-  "welcome.tour.4.title": "Health",
-  "welcome.tour.4.body": "A quick check of drives, temperatures and recent crashes, in plain words, so you know if anything needs a look.",
+  "welcome.tour.4.title": "Care",
+  "welcome.tour.4.body": "Drives, temperatures and recent crashes in plain words, so you can see at a glance if anything needs a look.",
   "welcome.note.title": "A note from Hari",
   "welcome.getAi.lead": "Want chat and notes too? HariAI is a separate, optional app that works with {app}.",
-  "welcome.getAi.link": "Get HariAI"
+  "welcome.getAi.link": "Get HariAI",
+  "welcome.gift.title": "Welcome.",
+  "welcome.gift.title.named": "Welcome, {name}.",
+  "welcome.gift.lead": "This was made for you.",
+  "welcome.gift.go": "Continue",
+  "welcome.gift.hint": "A short tour comes next. It takes about a minute.",
+  "welcome.gift.foot": "Built by Hari"
 }

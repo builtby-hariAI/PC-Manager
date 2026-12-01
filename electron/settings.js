@@ -8,6 +8,7 @@ const path = require('path');
 const DEFAULT_UI = { 'ui.showBuiltByHari': true };
 let file = null;
 let cache = null;
+let fresh = false;   // true when this launch found no settings file: a brand-new install
 const listeners = [];
 const onChange = (f) => { listeners.push(f); };
 
@@ -20,7 +21,8 @@ function defaults() {
   };
 }
 
-function init(dir) { file = path.join(dir, 'settings.json'); cache = null; }
+function init(dir) { file = path.join(dir, 'settings.json'); cache = null; fresh = !fs.existsSync(file); }
+const isFresh = () => fresh;
 
 function load() {
   if (cache) return cache;
@@ -103,4 +105,4 @@ function patch(body) {
 
 const showBuiltByHari = () => load().ui['ui.showBuiltByHari'] !== false;
 
-module.exports = { init, load, patch, showBuiltByHari, onChange };
+module.exports = { init, load, patch, showBuiltByHari, onChange, isFresh };

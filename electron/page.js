@@ -5,6 +5,7 @@
 // (token, placeholders) happen here, plus: live mode over the pcm: scheme, and the Built by Hari footer/About/setting.
 const fs = require('fs');
 const path = require('path');
+const chrome = require('./chrome');
 
 const CSP = "default-src 'self'; connect-src 'self'; img-src 'self' data: blob:; media-src 'self' blob: data:; manifest-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 
@@ -18,9 +19,15 @@ const htmlEsc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').re
 
 // Hari Signature theme: one override stylesheet (electron/theme/pcm-theme.css) plus a tiny script that follows the system
 // light/dark setting until the user picks one with the page's theme button (which stores hg-theme-v2).
-const THEME_HEAD = '<link rel="stylesheet" href="/theme/tokens.css"><link rel="stylesheet" href="/theme/components.css"><link rel="stylesheet" href="/theme/pcm-theme.css"><script>(function(){try{var r=document.documentElement,s=null;try{s=localStorage.getItem("hg-theme-v2")}catch(e){}'
+// The window has no Windows title bar (electron/chrome.js): the page gets the shared top bar (/chrome/chrome.css + windowbar.js), and
+// only the content area (#main) scrolls, so the page's own "scroll the window" calls are pointed at #main.
+const THEME_HEAD = '<link rel="stylesheet" href="/theme/tokens.css"><link rel="stylesheet" href="/theme/components.css"><link rel="stylesheet" href="/chrome/chrome.css"><link rel="stylesheet" href="/theme/pcm-theme.css"><script>(function(){try{var r=document.documentElement,s=null;try{s=localStorage.getItem("hg-theme-v2")}catch(e){}'
   + 'var m=window.matchMedia("(prefers-color-scheme: dark)");function f(){var t=null;try{t=localStorage.getItem("hg-theme-v2")}catch(e){}if(t!=="light"&&t!=="dark")r.setAttribute("data-theme",m.matches?"dark":"light")}'
-  + 'f();if(m.addEventListener)m.addEventListener("change",f)}catch(e){}})();</script>';
+  + 'f();if(m.addEventListener)m.addEventListener("change",f)}catch(e){}'
+  + 'try{r.classList.add("pcm-shell");var M=function(){return document.getElementById("main")};'
+  + 'window.scrollTo=function(x,y){var o=M();if(!o)return;if(x&&typeof x==="object"){o.scrollTo(x);return}o.scrollTop=y||0};'
+  + 'Object.defineProperty(window,"scrollY",{configurable:true,get:function(){var o=M();return o?o.scrollTop:0}});'
+  + 'Object.defineProperty(window,"pageYOffset",{configurable:true,get:function(){var o=M();return o?o.scrollTop:0}})}catch(e){}})();</script>';
 
 const FOOTER = '<footer id="pcm-footer">PC Manager v__VERSION__ &middot; <span data-pcm-bbh>Built by Hari &middot; </span><a href="#" id="pcm-about">About</a></footer>';
 
@@ -64,8 +71,12 @@ const INJECT = `<script>(function(){
   card();
   // "Compact view" lives in the sidebar footer (next to the theme button), not floating over the page.
   (function(){ if(!window.pcm||!window.pcm.openCompact) return; var f=document.querySelector(".side-foot"); if(!f||document.getElementById("pcm-compact-btn")) return;
-    var b=document.createElement("button"); b.type="button"; b.id="pcm-compact-btn"; b.className="pcm-side-btn"; b.textContent="Compact view";
+    var b=document.createElement("button"); b.type="button"; b.id="pcm-compact-btn"; b.className="pcm-side-btn"; b.innerHTML='<svg class="i" aria-hidden="true"><use href="#i-grid"/></svg>Compact view';
     b.addEventListener("click",function(){ window.pcm.openCompact(); }); var t=f.querySelector(".theme-btn"); if(t&&t.nextSibling) f.insertBefore(b,t.nextSibling); else f.insertBefore(b,f.firstChild); })();
+  // Diagnostics: the check-up runs by itself when that page is opened (it only reads). There is no "Run health check" button to press.
+  (function(){ var b=document.getElementById("hc-run"), list=document.getElementById("hc-list"); if(!b||!list) return; b.hidden=true; var last=0;
+    if(!("IntersectionObserver" in window)) return;
+    new IntersectionObserver(function(es){ for(var i=0;i<es.length;i++){ if(es[i].isIntersecting && Date.now()-last>120000){ last=Date.now(); b.click(); } } },{threshold:0.01}).observe(list.parentNode); })();
   load();
   if(window.pcm&&window.pcm.splash){ var sp=document.createElement("div"); sp.id="pcm-splash";
     sp.style.cssText="position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:var(--bg);color:var(--tx);font:var(--fw-s) var(--fs-xl) var(--font);transition:opacity var(--dur-3)";
@@ -80,9 +91,12 @@ function build({ file, token, version, showSplash }) {
   // the page treats http(s) as "live"; ours is the pcm: scheme
   html = html.replace('/^https?:$/.test(location.protocol)', '/^(https?|pcm):$/.test(location.protocol)');
   html = html.replace(/<footer>[\s\S]*?<\/footer>/, FOOTER.replace('__VERSION__', htmlEsc(version)));
+  // Diagnostics runs its check-up by itself (see INJECT): the page's words follow
+  html = html.replace(/Care &gt; Diagnostics &gt; Run health check/g, 'Care &gt; Diagnostics').replace('Run a health check, read what each result means', 'The check-up below runs by itself. Read what each result means');
   const inj = showSplash ? INJECT : INJECT.replace('if(window.pcm&&window.pcm.splash)', 'if(false)');
   html = html.replace('</head>', THEME_HEAD + '</head>');
-  return html.replace('</body>', inj + '</body>');
+  html = html.replace('<body>', '<body>' + chrome.BAR_HTML);   // the top bar = title bar (brand; windowbar.js adds the window buttons)
+  return html.replace('</body>', inj + '<script src="/chrome/windowbar.js"></script></body>');
 }
 
 module.exports = { build, CSP, THEME_HEAD };

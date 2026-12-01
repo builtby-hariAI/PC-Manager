@@ -1,1 +1,4 @@
-Source: hari-app-kit feat/brand packages/brand/out/pc-manager (commit 7983bf1). Copied unchanged.
+PC Manager app icon (the Apple pass, 1.0): a gauge ring with a pulse line on Dusk indigo.
+icon.svg is the drawing; icon.ico holds 16, 20, 24, 32, 40, 48, 64, 128 and 256 px; icon-16/32/64/256.png are used by the tray, the top bar and notifications.
+trayIconTemplate*.png are the Mac menu bar marks (unchanged).
+Built by Hari.

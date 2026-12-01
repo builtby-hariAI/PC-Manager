@@ -36,9 +36,10 @@ test('the kit first-run module only imports files that are served', () => {
   assert.match(boot, /ai: null/, 'no AI card: HariAI is a separate app');
 });
 
-test('tour: four plain steps (live tiles, Game Mode, Cleanup, Health) and an optional HariAI link', () => {
+test('tour: four plain steps (live tiles, Game Mode, Cleanup, Care) and an optional HariAI link; no health-check button is promised', () => {
   const en = JSON.parse(welcome.serve('/welcome/en.json', {}).body);
-  assert.deepEqual([1, 2, 3, 4].map((i) => en[`welcome.tour.${i}.title`]), ['Live tiles', 'Game Mode', 'Cleanup', 'Health']);
+  assert.deepEqual([1, 2, 3, 4].map((i) => en[`welcome.tour.${i}.title`]), ['Live tiles', 'Game Mode', 'Cleanup', 'Care']);
+  assert.ok(!/health check|run check|one-tap/i.test(JSON.stringify(en)));
   assert.match(en['welcome.getAi.lead'], /optional/);
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'boot.js'), 'utf8'), /github\.com\/builtby-hariAI\/HariAI/);
 });

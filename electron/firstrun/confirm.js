@@ -1,18 +1,20 @@
 // Built by Hari - MIT License
 'use strict';
-// the window colour before first paint follows Windows (read from the one token file)
-const windowBg = () => { const bg = require('../theme/bg'); try { return bg.windowBg(require('electron').nativeTheme.shouldUseDarkColors); } catch { return bg.FALLBACK.dark; } };
 // The confirmation window (Hari Signature look, see confirm.html). Returns 'migrate' or 'later'. Closing the window = 'later'.
+// Like every window of the app it has no Windows title bar or frame: `chrome` = chrome.windowOptions(...) from electron/chrome.js
+// (frameless, pre-filled with the page colour, shown when painted); the page draws the bar with a Close button.
+const chromeMain = require('../chrome');
 const path = require('node:path');
 
-function ask(view, { BrowserWindow, ipcMain, parent }) {
+function ask(view, { BrowserWindow, ipcMain, parent, chrome }) {
   return new Promise((resolve) => {
     let done = false;
     const win = new BrowserWindow({
-      width: 560, height: 640, show: false, resizable: false, minimizable: false, maximizable: false, autoHideMenuBar: true,
-      parent: parent || undefined, modal: !!parent, backgroundColor: windowBg(), title: 'PC Manager setup',
+      ...(chrome || chromeMain.windowOptions({ title: 'PC Manager setup', fixed: true })), width: 560, height: 680, minimizable: false,
+      parent: parent || undefined, modal: !!parent,
       webPreferences: { preload: path.join(__dirname, 'confirm-preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, devTools: false, spellcheck: false },
     });
+    chromeMain.watchWindow(win, (ch, state) => { if (!win.isDestroyed()) win.webContents.send(ch, state); });
     const own = (e) => e.sender === win.webContents;
     const finish = (a) => {
       if (done) return;
@@ -27,7 +29,8 @@ function ask(view, { BrowserWindow, ipcMain, parent }) {
     win.webContents.on('will-navigate', (e) => e.preventDefault());
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     win.once('ready-to-show', () => win.show());
-    win.loadFile(path.join(__dirname, 'confirm.html'));
+    const dark = (chrome || {}).backgroundColor === chromeMain.BG.dark;
+    win.loadFile(path.join(__dirname, 'confirm.html'), { query: { theme: dark ? 'dark' : 'light' } });
   });
 }
 

@@ -1,5 +1,5 @@
 // Built by Hari - MIT License
-// Page glue for the first-run welcome: configures the kit UI firstrun module for PC Manager (no AI plugin), gives it a tiny api
+// Page glue for the first run: the one-screen welcome (a new install, once), then the tour. Configures the kit UI firstrun module for PC Manager (no AI plugin), gives it a tiny api
 // over the app's own /api/settings, and shows Hari's note afterwards when "Set up by Hari" mode is on. Nothing leaves this PC.
 import { loadLocale, addStrings, t } from '/welcome/kit/t.js';
 import { configure } from '/welcome/kit/appconfig.js';
@@ -20,13 +20,14 @@ const api = {
     async get() {
       const r = await call('GET', '/api/settings'); const s = (r && r.settings) || {}; const ui = s.ui || {};
       let theme = toKit(s.theme); try { const l = localStorage.getItem('hg-theme-v2'); if (l === 'light' || l === 'dark') theme = l; } catch { /* none */ }
-      return { name: ui['ui.name'] || '', theme, firstRunDone: ui['ui.firstRunDone'] === true };
+      return { name: ui['ui.name'] || '', theme, firstRunDone: ui['ui.firstRunDone'] === true, welcomed: ui['ui.welcomed'], greetName: ui['ui.greetName'] || '' };
     },
     async set(p) {
       const body = { ui: {} };
       if ('name' in p) body.ui['ui.name'] = String(p.name || '').slice(0, 40);
       if ('theme' in p) { body.theme = toApp(p.theme); mirror(p.theme); }
       if ('firstRunDone' in p) body.ui['ui.firstRunDone'] = p.firstRunDone === true;
+      if ('welcomed' in p) body.ui['ui.welcomed'] = p.welcomed === true;
       await call('POST', '/api/settings', body);
     },
   },
@@ -59,10 +60,40 @@ new MutationObserver(() => {
   card.insertBefore(h('p', { class: 'pcm-get' }, t('welcome.getAi.lead') + ' ', h('a', { href: HARIAI_URL, target: '_blank', rel: 'noopener' }, t('welcome.getAi.link'))), card.querySelector('.hu-actions'));
 }).observe(stage, { childList: true, subtree: true });
 
-firstrun.mount(stage, {
+const tour = () => firstrun.mount(stage, {
   api,
   onDone: async () => {
     let note = ''; try { const r = await call('GET', '/welcome/note'); note = (r && r.note) || ''; } catch { /* no note */ }
     if (note) showNote(note); else go();
   },
 });
+
+/** The first line. With a name it greets by name; never a built-in name. */
+const giftTitle = (name) => { const n = String(name == null ? '' : name).replace(/\s+/g, ' ').trim().slice(0, 40); return n ? t('welcome.gift.title.named', { name: n }) : t('welcome.gift.title'); };
+
+// The welcome: the first thing a new person sees, once. One calm screen: the app's mark, two short lines, one button.
+// Continue, Enter or Esc move on to the tour; nothing is asked and nothing is switched on here.
+function showGift(s) {
+  const title = h('h1', { class: 'wl-title', id: 'wl-h', tabindex: '-1' }, giftTitle(s.name || s.greetName));
+  let done = false;
+  const next = async () => {
+    if (done) return; done = true;
+    document.removeEventListener('keydown', onKey);
+    try { await api.settings.set({ welcomed: true }); } catch { /* shown again next time: harmless */ }
+    stage.textContent = ''; tour();
+  };
+  const onKey = (e) => { if (e.key === 'Escape' || (e.key === 'Enter' && e.target === document.body)) { e.preventDefault(); next(); } };
+  const btn = h('button', { class: 'btn lg wl-go', type: 'button', onclick: next }, t('welcome.gift.go'));
+  stage.append(h('section', { class: 'wl-root', 'aria-labelledby': 'wl-h' },
+    h('div', { class: 'wl-face', 'aria-hidden': 'true' }, h('img', { class: 'wl-mark', src: '/chrome/icon-256.png', alt: '', width: '128', height: '128' })),
+    h('div', { class: 'wl-text' }, title, h('p', { class: 'wl-lead' }, t('welcome.gift.lead'))),
+    h('div', { class: 'wl-actions' }, btn, h('p', { class: 'wl-hint' }, t('welcome.gift.hint'))),
+    h('p', { class: 'wl-foot' }, t('welcome.gift.foot'))));
+  // no saved name yet: the same name the home screen greets with (the Windows account, when it reads like a person's name)
+  if (!(s.name || s.greetName)) call('GET', '/api/home').then((r) => { if (r && r.name && !done) title.textContent = giftTitle(r.name); }).catch(() => {});
+  document.addEventListener('keydown', onKey);
+  btn.focus({ preventScroll: true });
+}
+
+let first = {}; try { first = await api.settings.get(); } catch { /* no settings: straight to the tour */ }
+if (first.welcomed === false && !first.firstRunDone) showGift(first); else tour();

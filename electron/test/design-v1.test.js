@@ -11,7 +11,7 @@ const MOD = path.join(ROOT, 'installer', 'payload', 'Tools', 'gift-modules');
 const read = (f) => fs.readFileSync(f, 'utf8').split(String.fromCharCode(13, 10)).join(String.fromCharCode(10));
 const H = require(path.join(MOD, 'homev1.js'));
 const username = require('../api/username');
-const bg = require('../theme/bg');
+const chrome = require('../chrome');
 
 // ---------- tokens and one component set ----------
 test('tokens.css is the one token file: the 9 colours, status, tints, type, space, radius, heights, elevation, motion, focus', () => {
@@ -38,7 +38,7 @@ test('components.css is scoped under .v1 and uses tokens only', () => {
   const css = read(path.join(ROOT, 'electron', 'theme', 'components.css'));
   assert.ok(/^\.v1\s*\{/m.test(css), 'everything sits inside .v1');
   assert.ok(!/#[0-9a-fA-F]{3,8}\b/.test(css), 'no hard-coded colours');
-  for (const c of ['.btn{', '.btn2{', '.btn-quiet', '.chip', '.pill', '.card{', '.cells', '.switch', '.seg', '.opt', '.callout', '.empty', '.orb']) assert.ok(css.includes(c), c);
+  for (const c of ['.btn,.hu-btn{', '.btn2,.hu-btn.hu-ghost{', '.btn-quiet', '.chip', '.pill', '.card,.hu-card{', '.cells', '.switch', '.seg', '.opt', '.callout', '.empty', '.orb']) assert.ok(css.includes(c), c);
 });
 
 test('the new CSS (home, compact, settings block) never hard-codes a colour, a font size or a shadow', () => {
@@ -55,12 +55,13 @@ test('the new CSS (home, compact, settings block) never hard-codes a colour, a f
   assert.ok(!/#[0-9a-fA-F]{3,8}\b/.test(v1) && !/rgba?\(/.test(v1) && !/font-size:\s*\d/.test(v1), 'the v1 settings block is tokens only');
 });
 
-test('the window background before first paint is read from tokens.css and follows the OS', () => {
-  const c = bg.parse(read(path.join(ROOT, 'electron', 'theme', 'tokens.css')));
-  assert.deepEqual(c, { light: '#eef1fb', dark: '#181c3c' });
-  assert.equal(bg.windowBg(true), '#181c3c'); assert.equal(bg.windowBg(false), '#eef1fb');
+test('the window background before first paint is the page colour of tokens.css and follows the theme choice, then the OS', () => {
+  const css = read(path.join(ROOT, 'electron', 'theme', 'tokens.css'));
+  const bgs = [...css.matchAll(/--bg:(#[0-9a-f]{6})/g)].map((m) => m[1]);
+  assert.equal(bgs[0], chrome.BG.light); assert.ok(bgs.length >= 3 && bgs.slice(1).every((c) => c === chrome.BG.dark));
+  assert.equal(chrome.backgroundFor('system', true), '#181c3c'); assert.equal(chrome.backgroundFor('system', false), '#eef1fb');
   const main = read(path.join(ROOT, 'electron', 'main.js'));
-  assert.ok(main.includes('themeBg.windowBg(nativeTheme.shouldUseDarkColors)') && !main.includes("backgroundColor: '#181c3c'"));
+  assert.ok(main.includes('chrome.windowOptions({ theme: themeChoice(), systemDark: nativeTheme.shouldUseDarkColors })') && !/backgroundColor: '#/.test(main));
 });
 
 // ---------- window: full dashboard by default, last choice remembered ----------

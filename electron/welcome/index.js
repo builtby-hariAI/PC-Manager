@@ -4,7 +4,7 @@
 //   /welcome                 welcome.html with the per-launch token filled in
 //   /welcome/boot.js, welcome.css, en.json   this folder's fixed files
 //   /welcome/kit-en.json     the kit's shared strings (vendor/hari-app-kit/locales/en.json)
-//   /welcome/kit/<file>      the vendored kit UI package (a fixed list: the first-run module and its theme)
+//   /welcome/kit/<file>      the vendored kit UI package (a fixed list: the first-run module). The look comes from /theme and /chrome.
 //   /welcome/note            Hari's note from set-up-by-hari.json ({ note } or { note: '' })
 // Also the pure rule for "has the welcome been shown", so main.js stays small and tests need no Electron.
 const fs = require('fs');
@@ -24,14 +24,25 @@ const FILES = {
   '/welcome/kit/appconfig.js': [path.join(UI, 'appconfig.js'), JS],
   '/welcome/kit/firstrun.js': [path.join(UI, 'firstrun.js'), JS],
   '/welcome/kit/ui.css': [path.join(UI, 'ui.css'), CSS],
-  '/welcome/kit/theme/hari-signature.css': [path.join(UI, 'theme', 'hari-signature.css'), CSS],
-  '/welcome/kit/theme/fonts/inter-latin-wght-normal.woff2': [path.join(UI, 'theme', 'fonts', 'inter-latin-wght-normal.woff2'), 'font/woff2'],
 };
 const htmlEsc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 const KEY = 'ui.firstRunDone';
 /** Show the welcome until the user finishes it once. PCM_SKIP_FIRSTRUN=1 (robot tests, scripted runs) skips it. */
 const needsWelcome = (settings, env = process.env) => env.PCM_SKIP_FIRSTRUN !== '1' && (settings.ui || {})[KEY] !== true;
+
+// The one-screen welcome ("Welcome. This was made for you.") is shown once, before the tour, on a brand-new install only.
+//   ui["ui.welcomed"] === false  -> not seen yet (written on the first launch of a new install)
+//   true, or missing             -> never shown (someone who already had PC Manager, or who has seen it)
+const GIFT_KEY = 'ui.welcomed';
+const needsGift = (settings) => { const ui = (settings && settings.ui) || {}; return ui[GIFT_KEY] === false && ui[KEY] !== true; };
+/** Called once at start-up: a launch that found no settings file is a new install, so the welcome is owed. Returns true when it marked it. */
+function markFresh(store) {
+  try {
+    if (!store.isFresh() || (store.load().ui || {})[GIFT_KEY] !== undefined) return false;
+    return store.patch({ ui: { [GIFT_KEY]: false } }).ok === true;
+  } catch { return false; }
+}
 
 // -> { status, type, body, csp?, noStore? } or null when the path is not ours. note() returns the note text or ''.
 function serve(pathname, { token, note }) {
@@ -45,4 +56,4 @@ function serve(pathname, { token, note }) {
   try { return { status: 200, type: f[1], body: fs.readFileSync(f[0]), noStore: false }; } catch { return { status: 404, type: 'text/plain', body: 'Not found' }; }
 }
 
-module.exports = { serve, needsWelcome, CSP, KEY, FILES };
+module.exports = { serve, needsWelcome, needsGift, markFresh, CSP, KEY, GIFT_KEY, FILES };

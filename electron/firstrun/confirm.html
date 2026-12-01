@@ -1,41 +1,53 @@
 <!doctype html>
-<!-- Built by Hari - MIT License. First-launch confirmation screen, Hari Signature v1: tokens from ../theme/tokens.css, light or dark follows Windows. -->
-<html lang="en">
+<!-- Built by Hari - MIT License. First-launch confirmation screen, Hari Signature 1.0: tokens from ../theme/tokens.css, no Windows title bar (../chrome), light or dark as the app. -->
+<html lang="en" class="pcm-shell">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src file: 'unsafe-inline'; font-src file:; script-src 'unsafe-inline'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src file: 'unsafe-inline'; font-src file:; img-src file:; script-src file: 'unsafe-inline'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PC Manager setup</title>
+<script>(function(){var m=/[?&]theme=(light|dark)/.exec(location.search);document.documentElement.setAttribute('data-theme',m?m[1]:(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));})();</script>
 <link rel="stylesheet" href="../theme/tokens.css">
+<link rel="stylesheet" href="../chrome/chrome.css">
 <style>
-
-body{margin:0;min-height:100vh;background:var(--bg);color:var(--tx);font:var(--fw-r) var(--fs-md)/var(--lh) var(--font);display:flex;align-items:center;justify-content:center;padding:20px}
-main{width:100%;background:var(--sf);border:1px solid var(--bd);border-radius:var(--r);padding:var(--s-5);box-shadow:var(--e-2)}
-h1{margin:0 0 6px;font:var(--fw-b) var(--fs-2xl) var(--font)} p{margin:6px 0;color:var(--mu)}
-h2{margin:var(--s-4) 0 6px;font:var(--fw-s) var(--fs-sm) var(--font);color:var(--a)}
-ul{margin:0;padding-left:18px} li{margin:3px 0;word-break:break-word}
-.note{margin-top:14px;padding:10px 12px;background:var(--sf2);border-radius:var(--br);color:var(--tx)}
-.row{display:flex;gap:10px;justify-content:flex-end;margin-top:20px}
-button{font:var(--fw-s) var(--fs-sm) var(--font);min-height:var(--h);padding:0 var(--s-4);border-radius:var(--br);border:1px solid var(--bd-strong);background:var(--sf);color:var(--tx);cursor:pointer}
-button.go{background:var(--a);color:var(--on);border-color:var(--a);box-shadow:var(--shadow-glow)}
-.foot{margin-top:14px;font-size:var(--fs-xs);color:var(--mu);text-align:right}
+.wrap{padding:var(--s-2) var(--s-6) var(--s-5);display:flex;flex-direction:column;gap:var(--s-4)}
+h1{margin:0;font-size:var(--fs-2xl);font-weight:var(--fw-b);letter-spacing:var(--tr-2xl);line-height:var(--lh-tight)}
+p{margin:var(--s-2) 0 0;color:var(--mu);font-size:var(--fs-md)}
+.box{background:var(--sf);border-radius:var(--r);box-shadow:var(--e-card);padding:var(--pad)}
+h2{margin:0 0 var(--s-2);font-size:var(--fs-sm);font-weight:var(--fw-s);letter-spacing:var(--tr-sm);color:var(--mu)}
+ul{margin:0;padding:0;list-style:none}
+li{padding:var(--s-2) 0;border-top:1px solid var(--hair);overflow-wrap:anywhere;font-size:var(--fs-sm)}
+li:first-child{border-top:0;padding-top:0} li:last-child{padding-bottom:0}
+.note{padding:var(--s-3) var(--pad);background:var(--a-softer);border-radius:var(--r);color:var(--tx);font-size:var(--fs-sm)}
+.note.warn{background:var(--warn-soft)}
+.row{display:flex;gap:var(--s-3);justify-content:flex-end;align-items:center;margin-top:auto;padding-top:var(--s-2)}
+.row .foot{margin-right:auto;font-size:var(--fs-xs);color:var(--mu);letter-spacing:var(--tr-xs)}
+.row button{font:var(--fw-s) var(--fs-sm) var(--font);letter-spacing:var(--tr-sm);min-height:var(--h);padding:0 var(--s-4);border-radius:var(--br);border:0;background:var(--fill);color:var(--tx);cursor:pointer;
+  transition:background-color var(--dur-2) var(--ease),transform var(--dur-2) var(--ease-spring),filter var(--dur-2) var(--ease)}
+.row button:hover{background:var(--fill-2)}
+.row button:active{transform:scale(.97)}
+.row button.go{background:var(--a);color:var(--on);box-shadow:var(--shadow-glow)}
+.row button.go:hover{background:var(--a);filter:brightness(1.07)}
+.row button[disabled]{opacity:.55;cursor:not-allowed;box-shadow:none;transform:none}
 </style>
 </head>
 <body>
-<main>
-  <h1 id="title">One moment</h1>
-  <p id="summary"></p>
-  <h2>Kept</h2><ul id="keep"></ul>
-  <h2>Removed, after a backup</h2><ul id="remove"></ul>
-  <div class="note" id="admin" hidden>Windows will ask for permission once (a single admin prompt) to remove the old background tasks and program files.</div>
+<header class="pcm-bar" id="pcm-bar"><span class="pcm-brand"><img src="../../assets/brand/icon-64.png" alt="" width="20" height="20"><b>PC Manager</b></span><span class="pcm-space"></span></header>
+<main class="wrap pcm-in" data-pcm-scroll>
+  <div>
+    <h1 id="title">One moment</h1>
+    <p id="summary"></p>
+  </div>
+  <section class="box"><h2>Kept</h2><ul id="keep"></ul></section>
+  <section class="box"><h2>Removed, after a backup</h2><ul id="remove"></ul></section>
+  <div class="note warn" id="admin" hidden>Windows will ask for permission once (a single admin prompt) to remove the old background tasks and program files.</div>
   <div class="note">Your notes folder and original data files are never deleted by this step. Old AI data is copied to a clearly marked folder for HariAI.</div>
-  <div class="row"><button id="later">Not now</button><button id="go" class="go">Import and remove the old app</button></div>
-  <div class="foot">Built by Hari</div>
+  <div class="row"><span class="foot">Built by Hari</span><button id="later" type="button">Not now</button><button id="go" class="go" type="button">Import and remove the old app</button></div>
 </main>
+<script src="../chrome/windowbar.js"></script>
 <script>
 (function () {
   var $ = function (i) { return document.getElementById(i); };
-  if (window.matchMedia && !window.matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.setAttribute('data-theme', 'light');
   function fill(id, items) { var u = $(id); u.textContent = ''; (items || []).forEach(function (t) { var li = document.createElement('li'); li.textContent = t; u.appendChild(li); }); if (!items || !items.length) { var li = document.createElement('li'); li.textContent = 'Nothing'; u.appendChild(li); } }
   window.firstrun.get().then(function (v) {
     if (!v) return;

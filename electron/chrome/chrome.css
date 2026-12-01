@@ -1,0 +1,52 @@
+/* Built by Hari - MIT License */
+/* Window chrome. The window has no Windows title bar or frame (electron/chrome.js): the top bar below is the title bar.
+   It has no fill of its own, so the top of the window is the page itself (same colour, grid and haze, light and dark).
+   Needs the token file first (/theme/tokens.css). Tokens only. */
+
+/* ---------- Layout: the window never scrolls as a whole; the content area under the bar does ---------- */
+html.pcm-shell, html.pcm-shell body { height: 100%; overflow: hidden; }
+html.pcm-shell body { display: flex; flex-direction: column; min-height: 0; padding: 0; }
+[data-pcm-scroll] { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; }
+
+/* ---------- Top bar = title bar ---------- */
+.pcm-bar {
+  -webkit-app-region: drag;                 /* drag the window by the bar; double-click maximises (Windows does both) */
+  flex: none; display: flex; align-items: center; gap: var(--s-3);
+  height: var(--bar-h); min-height: var(--bar-h); padding: 0 0 0 var(--s-4); margin: 0;
+  background: transparent; border: 0; border-bottom: 1px solid transparent; box-shadow: none;
+  color: var(--tx); font: var(--fw-r) var(--fs-md)/var(--lh) var(--font);
+  transition: border-color var(--dur-2) var(--ease), background-color var(--dur-2) var(--ease);
+  user-select: none; -webkit-user-select: none;
+}
+.pcm-bar.scrolled { border-bottom-color: var(--hair); background: var(--material-bar); }
+/* Everything you can click in the bar is not a drag handle */
+.pcm-bar button, .pcm-bar a, .pcm-bar input, .pcm-bar select, .pcm-bar .pcm-tools { -webkit-app-region: no-drag; }
+.pcm-space { flex: 1; min-width: var(--s-4); align-self: stretch; }
+.pcm-brand { display: inline-flex; align-items: center; gap: var(--s-2); min-width: 0; white-space: nowrap; color: var(--tx); }
+.pcm-brand img { width: 20px; height: 20px; flex: none; display: block; border-radius: var(--r-sm); }
+.pcm-brand b { font-size: var(--fs-sm); font-weight: var(--fw-s); letter-spacing: var(--tr-sm); overflow: hidden; text-overflow: ellipsis; }
+.pcm-tools { display: inline-flex; align-items: center; gap: var(--s-1); margin-right: var(--s-1); }
+
+/* Window buttons: flush with the top right corner, full bar height, no borders. Close turns red on hover, as on Windows.
+   They stay above anything the page opens (a dialog, the tour), so the window can always be closed or minimised. */
+.pcm-wc { display: flex; align-self: stretch; flex: none; position: relative; z-index: 2147483000; }
+.pcm-wc-btn {
+  width: var(--ctl-w); min-width: var(--ctl-w); height: var(--bar-h); min-height: var(--bar-h); border: 0; border-radius: 0; margin: 0; padding: 0;
+  background: transparent; color: var(--tx); cursor: default; box-shadow: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  transition: background-color var(--dur-1) var(--ease), color var(--dur-1) var(--ease);
+}
+.pcm-wc-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; pointer-events: none; }
+.pcm-wc-btn:hover { background: var(--fill-2); transform: none; box-shadow: none; }
+.pcm-wc-btn:active { background: color-mix(in srgb, var(--tx) 14%, transparent); }
+.pcm-wc-close:hover { background: var(--dn); color: var(--on); }
+.pcm-wc-close:active { background: color-mix(in srgb, var(--dn) 82%, var(--shade)); color: var(--on); }
+.pcm-wc-btn:focus-visible { outline: var(--ring); outline-offset: -3px; border-radius: var(--br); }
+body.win-blur .pcm-wc-btn, body.win-blur .pcm-brand { opacity: .55; }   /* a window in the background goes quiet */
+body.win-blur .pcm-wc-btn:hover { opacity: 1; }
+
+/* ---------- Each screen eases in ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  .pcm-in { animation: pcm-in var(--dur-3) var(--ease) both; }
+}
+@keyframes pcm-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }

@@ -1,5 +1,5 @@
 /* Built by Hari - MIT License
-   Hari Signature v1 look for the PC Manager page. Injected by electron/page.js after the page's own CSS (the 1.5 MB page is not edited here).
+   Hari Signature 1.0 look (the Apple pass) for the PC Manager page. Injected by electron/page.js after the page's own CSS (the 1.5 MB page is not edited here).
    Load order: /theme/tokens.css (the one token file: colours, type, space, radius, shadow, motion, haze, grid, Inter), then this file.
    Section 1 maps the old page's variable names onto the tokens. Section 2 = shell look (sidebar, buttons, cards, tables) in tokens only.
    The new components (.btn .card .pill ...) live in /theme/components.css and only apply inside a .v1 container. */
@@ -7,7 +7,7 @@
 /* ===== 1. Old page variables -> tokens ===== */
 :root, :root[data-theme="dark"]{
   --bg-deep:var(--bg); --panel:var(--sf); --panel-2:var(--sf2);
-  --line:var(--bd); --line-soft:color-mix(in srgb,var(--bd) 60%,transparent);
+  --line:var(--hair); --line-soft:color-mix(in srgb,var(--tx) 6%,transparent);   /* separators are hairlines, not borders */
   --ink:var(--tx); --muted:var(--mu); --faint:var(--mu);
   --accent:var(--a); --accent-ink:var(--on);
   --accent-soft:var(--a-soft); --accent-line:var(--a-line);
@@ -27,59 +27,94 @@
 /* Warning text uses the readable rust */
 .wn,.hu-warn,.warn-t{color:var(--warn-tx)}
 
-/* ===== 2. Shell look ===== */
-/* The soft grid and haze come from tokens.css (body). Charts and tables keep the stronger grid. */
-body{font-family:var(--font)}
-.meter > i,.kicker i,.progress > div,.drive .bar > i{box-shadow:var(--shadow-glow)}
+/* ===== 2. Shell: the window has no Windows title bar. The top bar (/chrome/chrome.css) is the title bar; the sidebar starts under it;
+   only the content area scrolls. ===== */
+body{font-family:var(--font);letter-spacing:var(--tr-md)}
+html.pcm-shell .app{flex:1 1 auto;min-height:0;height:auto;grid-template-rows:minmax(0,1fr)}
+html.pcm-shell .side{position:static;top:auto;height:auto;min-height:0;overflow-y:auto;padding:var(--s-1) var(--s-3) var(--s-3);gap:var(--s-4);border:0;background:transparent;backdrop-filter:none}
+html.pcm-shell .side .brand-row{display:none}                      /* the brand lives in the top bar */
+html.pcm-shell main{min-height:0;overflow-y:auto;overflow-x:hidden;padding-top:var(--s-1);scrollbar-gutter:stable}
+@media (prefers-reduced-motion:no-preference){html.pcm-shell main .view:not([hidden]){animation:pcm-in var(--dur-3) var(--ease) both}}
 
-/* Buttons: one set. .act = ghost, .act.primary / .gm / .warm = primary; legacy .btn follows the same look. */
-.act,.btn{font:var(--fw-s) var(--fs-sm) var(--font);border-radius:var(--br);min-height:var(--h);padding:0 var(--s-4);transition:box-shadow var(--dur-2) var(--ease),transform var(--dur-1) var(--ease),background-color var(--dur-2) var(--ease)}
-.act{background:var(--sf);color:var(--tx);border:1px solid var(--bd-strong)}
-.act:hover{background:var(--a-softer);border-color:var(--bd-strong);box-shadow:none}
-.act.primary,.act.gm,.act.warm,.btn{background:var(--a);color:var(--on);border:0;box-shadow:var(--shadow-glow)}
-.act.primary:hover,.act.gm:hover,.act.warm:hover,.btn:hover{transform:translateY(-1px);filter:none;background:var(--a);box-shadow:0 0 calc(var(--glow)*1.8) color-mix(in srgb,var(--a) 70%,transparent)}
-.act svg.i{color:currentColor}
-.btn.ghost{background:var(--sf);color:var(--tx);border:1px solid var(--bd-strong);box-shadow:none}
-.act.primary,.act.gm,.act.warm{min-height:var(--h-lg)}
-
-/* Cards and tiles: flat, hairline border. Shadows only for things that float. */
-.card,.stat,.panel{border-radius:var(--r);box-shadow:var(--e-0)}
-.stat b{font-family:var(--font);font-variant-numeric:tabular-nums;font-weight:var(--fw-b)}
-.card h3,.label,th{font-family:var(--font)}
-.chip{font-family:var(--font);border-radius:var(--br);background:var(--sf);color:var(--mu)}
-.pill{font-family:var(--font);background:var(--a-soft);color:var(--tx)}
-code,.path,td.num{font-family:var(--mono)}
-
-/* Sidebar: 40 px items with icons, selected = soft accent, no left accent bar */
-.side{background:var(--glass);backdrop-filter:none;border-right:1px solid var(--bd)}
-.nav a{min-height:var(--h);border-radius:var(--br);font-size:var(--fs-md);font-weight:var(--fw-m);color:var(--mu);border:0;transition:background-color var(--dur-2) var(--ease),color var(--dur-2) var(--ease)}
-.nav a:hover{color:var(--tx);background:var(--a-softer)}
-.nav a[aria-current="page"]{background:var(--a-soft);border:0;color:var(--tx);font-weight:var(--fw-s)}
+/* Sidebar: 32 px rows at 13 px, selected = a quiet fill, no border, no accent bar */
+.nav{gap:var(--s-1)}
+.nav a{min-height:var(--h-sm);padding:0 var(--s-3);gap:var(--s-3);border-radius:var(--br);font-size:var(--fs-sm);letter-spacing:var(--tr-sm);font-weight:var(--fw-m);color:var(--mu);border:0;
+  transition:background-color var(--dur-2) var(--ease),color var(--dur-2) var(--ease)}
+.nav a svg.i{width:16px;height:16px}
+.nav a:hover{color:var(--tx);background:var(--fill)}
+.nav a[aria-current="page"]{background:var(--fill-2);border:0;color:var(--tx);font-weight:var(--fw-s)}
 .nav a[aria-current="page"]::before{content:none;display:none}
 .nav a[aria-current="page"] svg.i{color:var(--a)}
-.side-foot{display:flex;flex-direction:column;gap:var(--s-3)}
-.side-foot .theme-btn,.side-foot .pcm-side-btn{display:inline-flex;align-items:center;justify-content:center;gap:var(--s-2);min-height:var(--h-sm);padding:0 var(--s-3);border-radius:var(--br);border:1px solid var(--bd-strong);background:var(--sf);color:var(--tx);font:var(--fw-s) var(--fs-sm) var(--font);cursor:pointer}
-.side-foot .theme-btn:hover,.side-foot .pcm-side-btn:hover{background:var(--a-softer)}
-.side-foot small{font-size:var(--fs-xs);color:var(--mu)}
+.side-foot{display:flex;flex-direction:column;gap:var(--s-2);background:transparent;position:static;padding:var(--s-2) 0 0}
+.side-foot .theme-btn,.side-foot .pcm-side-btn{display:flex;align-items:center;justify-content:flex-start;gap:var(--s-3);min-height:var(--h-sm);padding:0 var(--s-3);border-radius:var(--br);border:0;background:transparent;color:var(--mu);
+  font:var(--fw-m) var(--fs-sm) var(--font);letter-spacing:var(--tr-sm);cursor:pointer;transition:background-color var(--dur-2) var(--ease),color var(--dur-2) var(--ease)}
+.side-foot .theme-btn:hover,.side-foot .pcm-side-btn:hover{background:var(--fill);color:var(--tx);border:0}
+.side-foot .theme-btn svg.i,.side-foot .pcm-side-btn svg.i{color:currentColor;width:16px;height:16px}
+.side-foot small{font-size:var(--fs-xs);letter-spacing:var(--tr-xs);color:var(--mu);padding:0 var(--s-3)}
+footer,#pcm-footer{border-top:1px solid var(--hair);color:var(--mu);font-size:var(--fs-xs);letter-spacing:var(--tr-xs)}
 
-/* Tables: header on --sf2, hairline cells, strong grid */
+/* ===== 3. Surfaces: cards rest on a soft shadow instead of a border; no glows (the Game Mode ring keeps its own) ===== */
+.card,.stat,.panel,.hg-settings-card{border:0;border-radius:var(--r);box-shadow:var(--e-card)}
+.meter > i,.kicker i,.progress > div,.drive .bar > i,.dot.on{box-shadow:none}
+.brand-mark{filter:none}
+.stat b{font-family:var(--font);font-variant-numeric:tabular-nums;font-weight:var(--fw-b);letter-spacing:var(--tr-2xl)}
+.card h3,.label,th{font-family:var(--font)}
+h1,h2{letter-spacing:var(--tr-2xl)} h3{letter-spacing:var(--tr-lg)}
+.chip{font-family:var(--font);border-radius:var(--r-pill);border-color:var(--hair);background:var(--sf);color:var(--mu)}
+.pill{font-family:var(--font);background:var(--a-soft);color:var(--tx);border-radius:var(--r-pill)}
+code,.path,td.num{font-family:var(--mono)}
+.toast,.itip,.overlay > *{border:0;border-radius:var(--r-lg);box-shadow:var(--e-2)}
+.overlay{background:color-mix(in srgb,var(--shade) 40%,transparent)}
+
+/* Buttons: one set. .act = quiet fill, .act.primary / .gm / .warm = primary; legacy .btn follows the same look. A press gives a little. */
+.act,.btn{font:var(--fw-s) var(--fs-sm) var(--font);letter-spacing:var(--tr-sm);border-radius:var(--br);min-height:var(--h);padding:0 var(--s-4);
+  transition:box-shadow var(--dur-2) var(--ease),transform var(--dur-2) var(--ease-spring),background-color var(--dur-2) var(--ease),filter var(--dur-2) var(--ease)}
+.act{background:var(--fill);color:var(--tx);border:0}
+.act:hover{background:var(--fill-2);border:0;box-shadow:none}
+.act:active,.btn:active{transform:scale(.97)}
+.act.primary,.act.gm,.act.warm,.btn{background:var(--a);color:var(--on);border:0;box-shadow:var(--shadow-glow)}
+.act.primary:hover,.act.gm:hover,.act.warm:hover,.btn:hover{transform:none;filter:brightness(1.07);background:var(--a);box-shadow:var(--shadow-glow)}
+.act svg.i{color:currentColor}
+.btn.ghost{background:var(--fill);color:var(--tx);border:0;box-shadow:none}
+.act.primary,.act.gm,.act.warm{min-height:var(--h-lg)}
+
+/* Sub-tabs (Game Mode / Launchers / ...): a quiet segmented control, no border */
+.subtabs{background:var(--fill-2);border:0;border-radius:var(--br);padding:3px;gap:2px}
+.subtabs a{display:inline-flex;align-items:center;min-height:var(--h-sm);padding:0 var(--s-3);border-radius:var(--r-sm);font:var(--fw-m) var(--fs-sm) var(--font);letter-spacing:var(--tr-sm);
+  transition:background-color var(--dur-2) var(--ease),color var(--dur-2) var(--ease)}
+.subtabs a[aria-current="page"]{background:var(--sf);color:var(--tx);font-weight:var(--fw-s);box-shadow:0 1px 2px color-mix(in srgb,var(--tx) 14%,transparent)}
+/* Settings: quiet buttons, tinted danger, borderless picker tiles */
+.hg-settings-btn:not(.hg-settings-btn-primary):not(.hg-settings-btn-dangerfill){border:0;background:var(--fill);color:var(--tx);border-radius:var(--br)}
+.hg-settings-btn:not(.hg-settings-btn-primary):not(.hg-settings-btn-dangerfill):hover:not(:disabled){background:var(--fill-2)}
+.hg-settings-btn.hg-settings-btn-danger:not(.hg-settings-btn-dangerfill){color:var(--dn);background:var(--dn-soft)}
+.hg-settings-btn-primary{border:0;border-radius:var(--br);box-shadow:var(--shadow-glow)}
+.hg-settings-btn{transition:background-color var(--dur-2) var(--ease),transform var(--dur-2) var(--ease-spring),filter var(--dur-2) var(--ease)}
+.hg-settings-btn:active:not(:disabled){transform:scale(.97)}
+html.pcm-shell .hg-settings-icon:not([aria-checked="true"]){border-color:transparent;background:var(--fill)}
+html.pcm-shell .hg-settings-icon:not([aria-checked="true"]):hover:not(:disabled){background:var(--fill-2)}
+
+/* The v1 screens inside the page (Home, Game Mode, Settings): hairlines for their separators */
+.v1 .fix,.v1 .row,.v1 .cells th,.v1 .cells td{border-color:var(--hair)}
+.v1 .hello{letter-spacing:var(--tr-3xl)}
+
+/* Tables: quiet header, hairline cells, strong grid */
 table,.hgc{background-image:
   linear-gradient(color-mix(in srgb,var(--a) var(--grid-strong),transparent) 1px,transparent 1px),
   linear-gradient(90deg,color-mix(in srgb,var(--a) var(--grid-strong),transparent) 1px,transparent 1px);
   background-size:var(--grid-size) var(--grid-size);background-position:-1px -1px}
-th{background:var(--sf2)}
-td,th{border-color:var(--bd)}
+th{background:var(--fill)}
+td,th{border-color:var(--hair)}
 
-/* ===== 3. Type floor: nothing under 12 px, no mono caps labels ===== */
-.label,.count,small,.hint,.hg-settings-why,.hg-settings-tag{font-size:var(--fs-xs);letter-spacing:0;text-transform:none}
+/* ===== 4. Type floor: nothing under 12 px, no mono caps labels ===== */
+.label,.count,small,.hint,.hg-settings-why,.hg-settings-tag{font-size:var(--fs-xs);letter-spacing:var(--tr-xs);text-transform:none}
 td,th{font-size:var(--fs-sm)}
 .label{font-family:var(--font)}
 
-/* ===== 4. Touch targets: every button and link at least 32 px tall, primary ones 44 px ===== */
+/* ===== 5. Touch targets: every button and link at least 32 px tall, primary ones 44 px ===== */
 button,.btn,.btn2,.icon-btn,.pill,a.pill,.chip,.link,[role="button"],select,input[type="checkbox"]+span{min-height:var(--h-sm)}
 button.primary,.btn.primary{min-height:var(--h-lg)}
 .icon-btn{min-width:var(--h-sm)}
 .link{display:inline-flex;align-items:center;padding:6px 4px}
 .side a,nav a,footer a{display:inline-flex;align-items:center;min-height:var(--h-sm)}
-.nav a{display:flex;min-height:var(--h)}
+.nav a{display:flex;min-height:var(--h-sm)}
 th{text-transform:none;letter-spacing:0;font-family:var(--font)}

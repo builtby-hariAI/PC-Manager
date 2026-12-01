@@ -1,6 +1,6 @@
 <!doctype html>
 <!-- Built by Hari - MIT License -->
-<html lang="en">
+<html lang="en" class="pcm-shell">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -8,22 +8,24 @@
 <title>PC Manager</title>
 <link rel="stylesheet" href="/theme/tokens.css">
 <link rel="stylesheet" href="/theme/components.css">
+<link rel="stylesheet" href="/chrome/chrome.css">
 <link rel="stylesheet" href="/home/compact.css">
-<script>(function(){try{var r=document.documentElement,m=window.matchMedia("(prefers-color-scheme: dark)"),t=null;try{t=localStorage.getItem("hg-theme-v2")}catch(e){}
-r.setAttribute("data-theme",t==="light"||t==="dark"?t:(m.matches?"dark":"light"));
-if(!t&&m.addEventListener)m.addEventListener("change",function(){r.setAttribute("data-theme",m.matches?"dark":"light")})}catch(e){}})();</script>
+<script src="/chrome/theme.js"></script>
 </head>
 <body class="v1">
-<main class="app" id="app">
+<header class="pcm-bar" id="pcm-bar"><span class="pcm-brand"><img src="/chrome/icon.png" alt="" width="20" height="20"><b>PC Manager</b></span><span class="pcm-space"></span>
+  <div class="pcm-tools">
+      <button class="icon-btn" id="mute" type="button" aria-pressed="false" title="Sound cues on. Click to mute everything"><svg class="ic" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="wave" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg><span class="sr">Sound</span></button>
+      <button class="icon-btn" id="theme" type="button" title="Switch light or dark"><svg class="ic" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg><span class="sr">Theme</span></button>
+      <button class="icon-btn" id="gear" type="button" aria-expanded="false" aria-controls="prefs" title="Settings"><svg class="ic" viewBox="0 0 24 24"><path d="M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/></svg><span class="sr">Settings</span></button>
+  </div>
+</header>
+<div class="scroll" data-pcm-scroll>
+<main class="app pcm-in" id="app">
   <header class="top">
     <div>
       <h1 class="ttl" id="title" tabindex="0">Good evening</h1>
       <p class="sub" id="sub">Live from this PC</p>
-    </div>
-    <div class="tools">
-      <button class="icon-btn" id="mute" type="button" aria-pressed="false" title="Sound cues on. Click to mute everything"><svg class="ic" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path class="wave" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg><span class="sr">Sound</span></button>
-      <button class="icon-btn" id="theme" type="button" title="Switch light or dark"><svg class="ic" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/></svg><span class="sr">Theme</span></button>
-      <button class="icon-btn" id="gear" type="button" aria-expanded="false" aria-controls="prefs" title="Settings"><svg class="ic" viewBox="0 0 24 24"><path d="M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zM12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/></svg><span class="sr">Settings</span></button>
     </div>
   </header>
 
@@ -91,6 +93,8 @@ if(!t&&m.addEventListener)m.addEventListener("change",function(){r.setAttribute(
 
   <footer class="foot">PC Manager v__VERSION__ &middot; Built by Hari</footer>
 </main>
+</div>
+<script src="/chrome/windowbar.js"></script>
 <script src="/home/cues.js"></script>
 <script src="/home/compact.js"></script>
 </body>

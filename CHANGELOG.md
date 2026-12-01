@@ -4,6 +4,16 @@ All notable changes to PC Manager. Versions follow [Semantic Versioning](https:/
 
 ## [Unreleased]
 
+### Changed (the 1.0 look)
+- No Windows title bar and no dark frame: every window (full dashboard, compact view, welcome, the first-launch import window, Licenses) draws its own top bar, which is the page itself in light and dark. Minimize, Maximize / Restore and Close sit flush in the top right corner (Close turns red on hover); drag the bar to move, double-click it to maximise; resize, snap, Alt+F4 and Alt+Space work as before. The window opens already in the page colour of your theme, so there is no dark or white flash.
+- Only the content area scrolls, with thin scrollbars that show on hover or while scrolling. In the full dashboard the sidebar starts under the top bar, has no line beside it and uses 32 px rows.
+- Calmer surfaces: cards rest on a soft shadow instead of a border, separators are hairlines, quiet buttons use a soft fill, chips and sub-tabs are pills, letter spacing follows the text size, presses give a little, each screen eases in. All motion stops when Windows asks for reduced motion.
+- A one-screen welcome ("Welcome. This was made for you.") on a brand-new install, once, before the tour. Someone who already had PC Manager never sees it.
+- New app icon (a gauge ring with a pulse line) in the window, the taskbar, the tray, notifications, the installer and the program file itself.
+- Diagnostics runs its read-only check-up by itself when you open that page; the "Run health check" button is gone. The tour's last card is "Care".
+- The compact view's sound, theme and settings buttons moved into the top bar; a saved light or dark choice is now applied there too.
+- The repository no longer has a GitHub workflow; everything builds on this PC.
+
 ### Changed (Hari Signature v1 design)
 - One shared token file (`electron/theme/tokens.css`) replaces the copies in the page theme, the compact view and the first-run window; one bundled Inter variable font replaces the four static files (no web fonts). One component set (`components.css`, scoped under `.v1`).
 - The window opens to the full dashboard; the compact view is one click away and the last choice is remembered.

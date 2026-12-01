@@ -1,16 +1,18 @@
 /* Built by Hari - MIT License
-   Compact home, Hari Signature v1. Colours, type, space, radius, shadow and motion come from /theme/tokens.css (light and dark follow data-theme);
+   Compact home, Hari Signature 1.0 (the Apple pass). The top bar (brand, sound, theme, settings, window buttons) comes from /chrome/chrome.css. Colours, type, space, radius, shadow and motion come from /theme/tokens.css (light and dark follow data-theme);
    buttons, cards, pills, bars, charts and form controls from /theme/components.css (scoped under .v1, set on <body>). This file is layout only.
    Motion only runs when the system allows it: components.css gates it with prefers-reduced-motion:no-preference, and the reduce block below stops the rest. */
-.app{max-width:560px;margin:0 auto;padding:var(--s-5) var(--s-4) var(--s-6);display:flex;flex-direction:column;gap:var(--gap)}
+.app{max-width:560px;margin:0 auto;padding:var(--s-2) var(--s-5) var(--s-6);display:flex;flex-direction:column;gap:var(--gap)}
 .top{display:flex;justify-content:space-between;align-items:flex-start;gap:var(--s-3)}
-.v1 .ttl{cursor:default;user-select:none;outline:none}
+.v1 .ttl{cursor:default;user-select:none;outline:none;font-size:var(--fs-3xl);letter-spacing:var(--tr-3xl);line-height:var(--lh-tight)}
 .v1 .ttl:focus-visible{outline:var(--ring);outline-offset:3px;border-radius:var(--r-sm)}
 .v1 .sub{margin:2px 0 0}
-.tools{display:flex;gap:var(--s-2)}
+/* the three tools sit in the top bar: small, round, quiet */
+.pcm-tools .icon-btn{width:var(--h-sm);height:var(--h-sm);border-radius:var(--r-pill);background:transparent;color:var(--mu)}
+.pcm-tools .icon-btn:hover{background:var(--fill);color:var(--tx)}
 .icon-btn[aria-pressed="true"] .wave{display:none}
 .icon-btn[aria-pressed="true"]{color:var(--mu)}
-.icon-btn[aria-expanded="true"]{background:var(--a-soft);border-color:var(--a-line)}
+.pcm-tools .icon-btn[aria-expanded="true"]{background:var(--fill-2);color:var(--tx)}
 .status-row{display:flex;justify-content:space-between;align-items:center;gap:var(--s-2);flex-wrap:wrap}
 .v1 a.pill{text-decoration:none;color:var(--tx)}
 .v1 .btn-quiet{min-height:var(--h-sm);text-decoration:none}
@@ -19,7 +21,7 @@
 .fan-list{display:flex;flex-wrap:wrap;gap:var(--s-1) var(--s-3);font-weight:var(--fw-m)}
 .fan-list span{white-space:nowrap}
 .v1 .gm{flex-direction:row;align-items:center;gap:var(--s-3);background:linear-gradient(100deg,var(--a-soft),var(--sf) 75%)}
-.v1 .gm.on{background:linear-gradient(100deg,var(--up-soft),var(--sf) 75%);border-color:var(--up)}
+.v1 .gm.on{background:linear-gradient(100deg,var(--up-soft),var(--sf) 75%);box-shadow:inset 0 0 0 1.5px var(--up),var(--e-card)}
 .v1 .gm .gm-s{font-size:var(--fs-lg);display:block}
 .gm-dot{display:none;width:10px;height:10px;border-radius:50%;background:var(--up);flex:none}
 .gm.on .gm-dot{display:block}
@@ -32,7 +34,7 @@
 .help{display:flex;flex-direction:column;gap:var(--s-2);align-items:flex-start}
 .ask{display:flex;gap:var(--s-2);width:100%}
 .v1 .answer{margin:0;white-space:pre-wrap;background:var(--sf2);border-radius:var(--br);padding:var(--s-3);font-size:var(--fs-sm);width:100%}
-.v1 .inner{background:var(--sf2);border:0;width:100%}
+.v1 .inner{background:var(--fill);border:0;box-shadow:none;width:100%}
 .ch-h{display:flex;justify-content:space-between;align-items:baseline;gap:var(--s-2)}
 .note{margin:0;white-space:pre-wrap}
 .form{display:flex;flex-direction:column;gap:var(--s-3)}
@@ -40,9 +42,9 @@
 .form label.chk{flex-direction:row;align-items:center;gap:var(--s-2);font-size:var(--fs-sm);color:var(--tx);min-height:var(--h-sm)}
 .form input[type=checkbox]{width:22px;height:22px;margin:0;accent-color:var(--a)}
 .row3{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--s-2)}
-.v1 .cells{overflow:auto;border:1px solid var(--bd);border-radius:var(--br);margin-top:var(--s-2)}
+.v1 .cells{overflow:auto;border:1px solid var(--hair);border-radius:var(--br);margin-top:var(--s-2)}
 .v1 .ba{width:100%;border-collapse:collapse;font-size:var(--fs-xs);margin:var(--s-1) 0}
-.v1 .ba th,.v1 .ba td{padding:var(--s-1) var(--s-2);border:1px solid var(--bd);text-align:left}
+.v1 .ba th,.v1 .ba td{padding:var(--s-1) var(--s-2);border:1px solid var(--hair);text-align:left}
 .v1 .ba th{background:var(--sf2);color:var(--mu);font-weight:var(--fw-m)}
 .v1 .foot{margin-top:var(--s-1)}
 .v1 details>summary{cursor:pointer;min-height:var(--h-sm);display:flex;align-items:center}

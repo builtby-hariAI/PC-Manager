@@ -11,6 +11,15 @@ contextBridge.exposeInMainWorld('pcm', {
   showTour: () => ipcRenderer.invoke('pcm:show-tour'),   // Settings > Show the tour again (opens the welcome)
   splash: true,   // whether the splash shows is decided when the page is served (Show Built by Hari setting)
   platform: process.platform,
+  // The window has no Windows title bar: the page's top bar carries the window buttons (electron/chrome.js, electron/chrome/windowbar.js).
+  win: {
+    state: () => ipcRenderer.invoke('pcm:win', 'state'),
+    minimize: () => ipcRenderer.invoke('pcm:win', 'minimize'),
+    toggleMaximize: () => ipcRenderer.invoke('pcm:win', 'toggleMaximize'),
+    close: () => ipcRenderer.invoke('pcm:win', 'close'),
+    theme: (choice) => ipcRenderer.invoke('pcm:win-theme', choice),   // 'light' | 'dark' | 'system': the window's own colour follows the page
+    onChange: (cb) => { const f = (_e, s) => cb(s); ipcRenderer.on('pcm:win-changed', f); return () => ipcRenderer.removeListener('pcm:win-changed', f); },
+  },
   updates: {   // quiet updater: status badge + Beta opt-in (electron/update/badge.js)
     get: () => ipcRenderer.invoke('pcm:update-get'),
     setBeta: (v) => ipcRenderer.invoke('pcm:update-beta', v === true),

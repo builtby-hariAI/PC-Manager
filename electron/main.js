@@ -23,7 +23,7 @@ const licenses = lazy('./licenses');
 const firstrun = require('./firstrun');
 const firstrunWindow = lazy('./firstrun/confirm');
 const home = require('./home/home');
-const themeBg = require('./theme/bg');
+const chrome = require('./chrome');
 const welcome = lazy('./welcome');
 const setupbyhari = require('./api/setupbyhari');
 const gamemode = require('./api/gamemode');
@@ -60,7 +60,6 @@ if (process.env.PCM_USER_DATA) app.setPath('userData', path.resolve(process.env.
 
 if (!app.requestSingleInstanceLock()) { app.quit(); }
 
-const brandIcon = (n) => path.join(__dirname, '..', 'assets', 'brand', `icon-${n}.png`);
 let win = null;
 let updater = null;
 let badge = null;
@@ -82,6 +81,12 @@ function registerProtocol() {
       const r = await router.route({ method: req.method, url: req.url, token: TOKEN, headerToken: req.headers.get('x-hg-token'), bodyText });
       if (r.raw) return new Response(r.raw, { status: r.status, headers: { 'content-type': r.type, 'cache-control': 'max-age=3600', 'x-content-type-options': 'nosniff' } });
       return json(r.status, r.json);
+    }
+    const c = chrome.serve(u.pathname);   // the top bar every page shares: chrome.css, windowbar.js, the small app icon
+    if (c) return new Response(c.body, { status: c.status, headers: { 'content-type': c.type, 'cache-control': 'max-age=3600', 'x-content-type-options': 'nosniff' } });
+    if (u.pathname === '/licenses') {   // About > Licenses (its own small window, scripts off)
+      const l = licenses.serve(u.pathname, { resources: process.resourcesPath, appRoot: path.join(__dirname, '..'), theme: chrome.resolveTheme(themeChoice(), nativeTheme.shouldUseDarkColors) });
+      return new Response(l.body, { status: l.status, headers: { 'content-type': l.type, 'cache-control': 'no-store', 'content-security-policy': l.csp, 'x-content-type-options': 'nosniff' } });
     }
     const t = THEME_FILES.exec(u.pathname);   // Hari Signature theme: one stylesheet + bundled Inter (no network fonts)
     if (t) {
@@ -122,8 +127,7 @@ function syncVisibility() {
 let tray = null;
 function syncTray() {
   if (trayOn() && !tray) {
-    let img = nativeImage.createFromPath(brandIcon(32));   // colour tray icon (the *Template PNGs in build/brand are for the Mac menu bar)
-    if (!img.isEmpty()) img = img.resize({ width: 16, height: 16 });
+    const img = nativeImage.createFromPath(chrome.trayIconPath());   // the app icon drawn for 16 px (the *Template PNGs in assets/brand are for the Mac menu bar)
     tray = new Tray(img);
     tray.setToolTip('PC Manager');
     tray.setContextMenu(Menu.buildFromTemplate([{ label: 'Open PC Manager', click: showWindow }, { type: 'separator' }, { label: 'Quit', click: () => app.quit() }]));
@@ -139,15 +143,18 @@ function showWindow() {
 let welcomePending = false;
 function createWindow() {
   welcomePending = welcome.needsWelcome(settings.load());
+  // No Windows title bar and no frame: the page draws the top bar (drag region + window buttons). See electron/chrome.js.
   win = new BrowserWindow({
-    ...(startFull() && !welcomePending ? FULL : COMPACT), show: false, backgroundColor: themeBg.windowBg(nativeTheme.shouldUseDarkColors), title: 'PC Manager', autoHideMenuBar: true, icon: brandIcon(256),
+    ...chrome.windowOptions({ theme: themeChoice(), systemDark: nativeTheme.shouldUseDarkColors }), ...(startFull() && !welcomePending ? FULL : COMPACT),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true,
       devTools: !app.isPackaged, backgroundThrottling: true, spellcheck: false,
     },
   });
-  win.once('ready-to-show', () => { win.show(); syncVisibility(); });
+  const w = win;
+  w.once('ready-to-show', () => { w.show(); syncVisibility(); });   // shown only when painted, in the page colour: no dark or white flash
+  chrome.watchWindow(w, (ch, state) => { if (!w.isDestroyed()) w.webContents.send(ch, state); });
   win.webContents.on('did-finish-load', () => { if (badge) badge.inject(win); });
   for (const ev of ['show', 'hide', 'minimize', 'restore']) win.on(ev, syncVisibility);
   win.on('closed', () => { win = null; platform.stopCollector(); });
@@ -159,16 +166,20 @@ function createWindow() {
 }
 
 // 1.0: the window opens to the full dashboard; the compact view is one click away. The last choice is remembered (ui["ui.startView"] = 'full' | 'compact').
-const FULL = { width: 1280, height: 860, minWidth: 900, minHeight: 600 };
-const COMPACT = { width: 480, height: 780, minWidth: 360, minHeight: 520 };
+const FULL = chrome.SIZES.full;
+const COMPACT = chrome.SIZES.compact;
+// The theme the page last reported ('light' | 'dark' | 'system'): the window is filled with that page colour before the page paints.
+const themeChoice = () => chrome.cleanTheme(settings.load().ui[chrome.THEME_KEY]);
+const syncWindowColours = () => { for (const w of BrowserWindow.getAllWindows()) chrome.syncBackground(w, themeChoice(), nativeTheme.shouldUseDarkColors); };
+function resizeFor(d) {   // switching between the full dashboard and the compact view (or the tour): leave maximised first, then size and centre
+  if (win.isMaximized()) win.unmaximize();
+  win.setMinimumSize(d.minWidth, d.minHeight); win.setSize(d.width, d.height); win.center();
+}
 const startFull = () => settings.load().ui['ui.startView'] !== 'compact';
 function switchView(full, hash) {
   if (!win || win.isDestroyed()) return false;
   try { settings.patch({ ui: { 'ui.startView': full ? 'full' : 'compact' } }); } catch { /* the choice is only a convenience */ }
-  const d = full ? FULL : COMPACT;
-  win.setMinimumSize(d.minWidth, d.minHeight);
-  win.setSize(d.width, d.height);
-  win.center();
+  resizeFor(full ? FULL : COMPACT);
   win.loadURL(ORIGIN + (full ? '/' : '/home') + (full && /^#[a-z0-9-]{1,30}$/.test(hash || '') ? hash : ''));
   return true;
 }
@@ -195,7 +206,7 @@ function startServices() {
   if (settings.load().ui['ui.localApi'] !== false) setTimeout(() => localapi.start({ userData: app.getPath('userData'), version: app.getVersion() }).catch(() => {}), 8000);   // after first paint; no API, no problem: the app still works
   const n = notify.create({
     settings: () => settings.load(),
-    notify: ({ title, body, silent }) => { try { if (Notification.isSupported()) new Notification({ title, body, silent, icon: nativeImage.createFromPath(brandIcon(256)) }).show(); } catch { /* no toast */ } },
+    notify: ({ title, body, silent }) => { try { if (Notification.isSupported()) new Notification({ title, body, silent, icon: nativeImage.createFromPath(chrome.pngPath(256)) }).show(); } catch { /* no toast */ } },
     isGaming: () => !!(gamemode.engine() && gamemode.engine().isActive()),
     getReading: async () => {
       const visible = win && !win.isDestroyed() && win.isVisible();
@@ -216,7 +227,7 @@ async function about() {
     type: 'info', title: 'About PC Manager', message: `PC Manager ${app.getVersion()}`,
     detail: 'Built by Hari\nMIT License\nhttps://github.com/builtby-hariAI/PC-Manager', buttons: ['OK', 'Licenses...'], defaultId: 0, cancelId: 0,
   });
-  if (r.response === 1) licenses.open({ BrowserWindow, parent: win && !win.isDestroyed() ? win : null, resources: process.resourcesPath, appRoot: path.join(__dirname, '..') });
+  if (r.response === 1) licenses.open({ BrowserWindow, parent: win && !win.isDestroyed() ? win : null, origin: ORIGIN, chrome: chrome.windowOptions({ theme: themeChoice(), systemDark: nativeTheme.shouldUseDarkColors, title: 'Licenses' }) });
 }
 
 // First launch: an old Hari's Gift install is found, confirmed on screen, imported and retired (one admin prompt). Later launches: one file read.
@@ -224,7 +235,7 @@ async function runFirstRun() {
   if (process.env.PCM_SKIP_FIRSTRUN === '1') return;
   const r = await firstrun.run({
     userData: app.getPath('userData'), env: require('../migrate').realEnv(),
-    confirm: (view) => firstrunWindow.ask(view, { BrowserWindow, ipcMain, parent: null }),
+    confirm: (view) => firstrunWindow.ask(view, { BrowserWindow, ipcMain, parent: null, chrome: chrome.windowOptions({ theme: themeChoice(), systemDark: nativeTheme.shouldUseDarkColors, title: 'PC Manager setup', fixed: true }) }),
     log: (m) => console.log('[firstrun]', m),
   });
   console.log('[firstrun]', r.status);
@@ -248,14 +259,21 @@ app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
   settings.init(app.getPath('userData'));
   platform.init({ userData: app.getPath('userData'), appRoot: path.join(__dirname, '..'), resources: process.resourcesPath });
+  welcome.markFresh(settings);   // a brand-new install sees the one-screen welcome once; an existing install never does
   registerProtocol();
+  // window buttons (each page acts on its own window only) and the page's theme choice (the window colour follows it)
+  chrome.registerIpc({ ipcMain, BrowserWindow, onTheme: (choice) => {
+    if (settings.load().ui[chrome.THEME_KEY] !== choice && !(choice === 'system' && settings.load().ui[chrome.THEME_KEY] === undefined)) { try { settings.patch({ ui: { [chrome.THEME_KEY]: choice } }); } catch { /* only a convenience */ } }
+    syncWindowColours();
+  } });
+  nativeTheme.on('updated', syncWindowColours);   // Windows switched light / dark
   ipcMain.handle('pcm:about', about);
   ipcMain.handle('pcm:open-full', (_e, href) => { const m = /^\/(#[a-z0-9-]{1,30})?$/.exec(String(href || '/')); return m ? switchView(true, m[1]) : false; });
   ipcMain.handle('pcm:open-compact', () => switchView(false));
   ipcMain.handle('pcm:show-tour', () => {   // Settings > "Show the tour again"
     if (!win || win.isDestroyed()) return false;
     settings.patch({ ui: { 'ui.firstRunDone': false } });
-    win.setMinimumSize(COMPACT.minWidth, COMPACT.minHeight); win.setSize(COMPACT.width, COMPACT.height); win.center();
+    resizeFor(COMPACT);
     win.loadURL(ORIGIN + '/welcome');
     return true;
   });
