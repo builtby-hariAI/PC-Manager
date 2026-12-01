@@ -17,6 +17,8 @@ files:
   - "!fixes/test/**"
 asarUnpack:
   - fixes/ps/**
+  - fixes/catalog.json   # copied into the admin-owned trusted folder by electron/admin/trust-setup.ps1 (PowerShell needs real files)
+  - electron/admin/**
   - electron/api/fgwatch/**
   - package.json
 extraResources:
@@ -36,7 +38,7 @@ win:
     - { target: nsis, arch: [x64] }
     - { target: portable, arch: [x64] }
   # Developer Mode is off on this PC: electron-builder's rcedit/winCodeSign step extracts symlinks and fails without it.
-  # Unsigned for v1 anyway, so skip editing/signing the exe (icon + version info stay the Electron defaults).
+  # The installers are not Authenticode-signed yet (SmartScreen warns; the update files ARE Ed25519-signed), so skip editing/signing the exe (icon + version info stay the Electron defaults).
   icon: assets/brand/icon.ico   # new brand icon from hari-app-kit feat/brand (assets/brand/SOURCE.txt)
   signAndEditExecutable: false
   artifactName: "PC-Manager-${version}-win-${arch}.${ext}"

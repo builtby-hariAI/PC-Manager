@@ -1,60 +1,36 @@
 // Built by Hari - MIT License
 'use strict';
-// Game Mode's ONE elevated step (pause / resume Windows Update, HKLM). The elevated process runs an IN-MEMORY bootstrap (-EncodedCommand) that
-//  1. creates a fresh admin-only stage folder under Program Files\PCManager\.stage,
-//  2. COPIES GameModeUpdates.ps1 from the payload into it and hashes the COPY against the SHA-256 baked into the app (gm-hashes.json, node scripts/fix-hashes.js),
-//  3. runs only that staged copy with a fixed -Action. No path, value or state from the user's profile is passed or read.
-// The "previous values" for the resume live in an admin-owned file written by that script, never in the user-writable gamemode-state.json.
-const path = require('path');
-const { execFile } = require('child_process');
-
-const HASHES = require('./gm-hashes.json');
-const SCRIPT = 'GameModeUpdates.ps1';
+// Game Mode's ONE elevated step (pause / resume Windows Update, HKLM). Security review 5 (M1): the app no longer sends any code to the elevated process.
+// It starts ONE elevated `powershell -File ProgramData\PCManager\trusted\gm-run.ps1 -Action Pause|Resume`. That script lives in an admin-owned folder (see
+// trusted-store.js), re-verifies it, checks GameModeUpdates.ps1 against the pin written at setup and runs only that. The action is a two-value enum; no path,
+// value or state from the user's profile is passed or read. The "previous values" for the resume live in an admin-owned file written by that script.
+// When the anchor is missing or stale this refuses WITHOUT a prompt ({ ok:false, needsSetup:true }); the user runs the one-time admin setup (POST admin/setup).
 const ACTIONS = new Set(['Pause', 'Resume']);
-const q = (v) => `'${String(v).replace(/'/g, "''")}'`;
+const SCRIPT = 'GameModeUpdates.ps1';
 
-function bootstrap({ action, scriptDir, hashes = HASHES }) {
+// the elevated command line (kept separate so tests can read it without running anything)
+function elevateCommand(action, store) {
   if (!ACTIONS.has(action)) throw new Error('bad action');
-  const want = hashes[SCRIPT];
-  if (!want || !/^[0-9A-F]{64}$/.test(want)) throw new Error('No baked hash for ' + SCRIPT + ': run node scripts/fix-hashes.js');
-  return [
-    '# Built by Hari - MIT License',
-    "$ErrorActionPreference = 'Stop'",
-    "$pcm = Join-Path ([Environment]::GetFolderPath('ProgramFiles')) 'PCManager'",
-    "$stage = Join-Path $pcm ('.stage\\' + [guid]::NewGuid().ToString('N'))",
-    "$ps = Join-Path ([Environment]::GetFolderPath('Windows')) 'System32\\WindowsPowerShell\\v1.0\\powershell.exe'",
-    `$src = Join-Path ${q(scriptDir)} ${q(SCRIPT)}`,
-    '$rc = 4',
-    'try {',
-    '  New-Item -ItemType Directory -Force -Path $stage | Out-Null',
-    "  icacls.exe $stage /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' /C /Q | Out-Null",
-    `  $d = Join-Path $stage ${q(SCRIPT)}; Copy-Item -LiteralPath $src -Destination $d -Force`,
-    '  $b = [IO.File]::ReadAllBytes($d); $lat = [Text.Encoding]::GetEncoding(28591); $b = $lat.GetBytes($lat.GetString($b).Replace([string][char]13 + [string][char]10, [string][char]10))',
-    "  $h = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($b)).Replace('-', '')",
-    `  if ($h -ne ${q(want)}) { throw 'hash mismatch: the Game Mode script was changed; nothing was run' }`,
-    `  & $ps -NoProfile -ExecutionPolicy Bypass -File $d -Action ${action}`,
-    '  $rc = $LASTEXITCODE',
-    '} catch { $rc = 4 } finally { Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue }',
-    'exit $rc',
-  ].join('\n') + '\n';
+  return store.runAsCommand(require('path').join(store.root, 'gm-run.ps1'), ['-Action', action]);
 }
 
-// the command line for ONE UAC prompt; returns { cmd } (kept separate so tests can read it without running anything)
-function elevateCommand(script, psPath) {
-  const enc = Buffer.from(script, 'utf16le').toString('base64');
-  if (enc.length > 30000) throw new Error('The admin step is too large to pass safely.');
-  return `$p = Start-Process -FilePath '${psPath}' -Verb RunAs -Wait -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-EncodedCommand','${enc}'; exit $p.ExitCode`;
-}
+// Prompt-fatigue limit (security review 5, L9): the local API and a paired phone can switch Game Mode, and each switch may raise a UAC prompt. At most ONE prompt
+// per action per MIN_GAP_MS; a request inside the window is refused without a prompt ({ rateLimited:true }) and Game Mode carries on without the Windows Update step.
+const MIN_GAP_MS = 60 * 1000;
 
 function createElevator(scriptDir, deps = {}) {
-  const psPath = deps.psPath || path.join(process.env.WINDIR || 'C:/Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
-  const run = deps.exec || ((file, args) => new Promise((resolve) => execFile(file, args, { timeout: 180000, windowsHide: true }, (err) => resolve({ exit: err ? (typeof err.code === 'number' ? err.code : 1) : 0 }))));
-  // action: 'Pause' | 'Resume'  ->  { ok, declined }
+  const store = deps.store || require('./trusted-store').defaultStore(scriptDir);
+  const now = deps.now || Date.now;
+  const gap = deps.minGapMs == null ? MIN_GAP_MS : deps.minGapMs;
+  const last = new Map();
+  // action: 'Pause' | 'Resume'  ->  { ok, declined, needsSetup?, rateLimited? }
   return async function elevateUpdates(action) {
-    const script = bootstrap({ action, scriptDir, hashes: deps.hashes });
-    const r = await run(psPath, ['-NoProfile', '-Command', elevateCommand(script, psPath)]);
-    return { ok: r.exit === 0, declined: r.exit !== 0 };
+    if (!ACTIONS.has(action)) throw new Error('bad action');
+    const t = now();
+    if (last.has(action) && t - last.get(action) < gap) return { ok: false, rateLimited: true };
+    last.set(action, t);
+    return store.elevate('gm-run.ps1', ['-Action', action]);
   };
 }
 
-module.exports = { bootstrap, elevateCommand, createElevator, SCRIPT };
+module.exports = { elevateCommand, createElevator, SCRIPT, ACTIONS };

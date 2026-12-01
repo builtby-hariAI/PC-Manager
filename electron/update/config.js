@@ -5,8 +5,8 @@
 const OWNER = 'builtby-hariAI';
 const REPO = 'PC-Manager';
 const DAILY_MS = 24 * 60 * 60 * 1000;
-// Security review (30 Nov 2026): until the kit's Ed25519-signed update manifests are verified here, NOTHING installs on its own.
-// Beta = download + an "Install now" button. Flip to true only when signature verification is wired in (then install-on-next-launch applies).
+// Security review (30 Nov 2026): installing on its own is tied to the kit's Ed25519 public key (AUTO_INSTALL below): with no key the updater is off and
+// NOTHING installs; with a key, signed manifests are verified and install-on-next-launch applies (a beta also gets the "Install now" button).
 // PUBLIC_KEY: paste the Ed25519 PUBLIC key here (PEM, or 32 raw bytes in base64) once Hari has created the update-signing key with the kit's
 // scripts/gen-update-key.js (the private key stays on his PC / Mac keychain, never in the repo). While this is empty the updater is OFF: the kit refuses
 // to run without a key, so no update can be checked, downloaded or installed. Releases are signed by scripts/release.ps1 (kit sign-update.js).

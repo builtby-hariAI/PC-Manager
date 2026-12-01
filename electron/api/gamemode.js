@@ -79,7 +79,7 @@ const CHROMIUM = new Set(['chrome', 'edge', 'brave']);   // keep a process alive
 function realLaunch(file, args = []) { const c = spawn(file, args, { detached: true, stdio: 'ignore' }); c.on('error', () => {}); c.unref(); }
 
 // The PowerShell part (GameModeExtras.ps1) NEVER elevates and never writes HKLM. The one admin step (Windows Update pause/resume) is run by the app through
-// gm-elevate.js: an in-memory bootstrap that runs a hash-verified, admin-only copy of GameModeUpdates.ps1. The values to put back live in an admin-owned
+// gm-elevate.js: it elevates only gm-run.ps1 from the admin-owned ProgramData\PCManager\trusted folder (trusted-store.js), which runs the pinned GameModeUpdates.ps1. The values to put back live in an admin-owned
 // file; gamemode-state.json (user-writable) only carries a marker that the pause was made.
 function extrasFlow({ runPs, elevateUpdates, readState, writeState }) {
   return async (action, opts = {}) => {
@@ -101,7 +101,10 @@ function extrasFlow({ runPs, elevateUpdates, readState, writeState }) {
       if (r && r.ok) {
         const s = readState(stateFile) || {}; s.updates = { adminHeld: true }; writeState(stateFile, s);
         res.steps.windowsUpdate = { status: 'done', detail: 'Windows Update paused for up to 12 hours (undone when Game Mode ends).' };
-      } else res.steps.windowsUpdate = { status: 'declined', detail: 'Permission was not given.' };
+      } else res.steps.windowsUpdate = r && r.needsSetup
+        ? { status: 'needs-setup', detail: 'Windows Update was not paused: the one-time admin setup is needed first (Settings, Admin setup).' }
+        : r && r.rateLimited ? { status: 'skipped', detail: 'Windows Update was not changed: an admin prompt was shown a moment ago.' }
+        : { status: 'declined', detail: 'Permission was not given.' };
     }
     return res;
   };

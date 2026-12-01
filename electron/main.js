@@ -30,6 +30,13 @@ const telemetry = require('./api/telemetry');
 const notify = require('./notify');
 const shareStats = require('./share');
 
+// https only, no embedded credentials, a real DNS name (no IP literal, localhost or single-label name), a sane length (security review 5, L8)
+function safeExternal(u) {
+  try {
+    const x = new URL(String(u));
+    return String(u).length <= 2048 && x.protocol === 'https:' && !x.username && !x.password && /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(x.hostname) && !/^[0-9.]+$/.test(x.hostname) && !/\.(local|localhost|internal|lan)$/i.test(x.hostname);
+  } catch { return false; }
+}
 const SCHEME = 'pcm';
 const ORIGIN = `${SCHEME}://app`;
 const TOKEN = crypto.randomBytes(16).toString('hex');   // per launch; the page gets it in a <meta>, every /api call must send it
@@ -142,8 +149,8 @@ function createWindow() {
   for (const ev of ['show', 'hide', 'minimize', 'restore']) win.on(ev, syncVisibility);
   win.on('closed', () => { win = null; platform.stopCollector(); });
   // the window shows only our page; everything else goes to the default browser (https only) or is refused
-  win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith(ORIGIN + '/')) { e.preventDefault(); if (/^https:\/\//.test(url)) shell.openExternal(url); } });
-  win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+  win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith(ORIGIN + '/')) { e.preventDefault(); if (safeExternal(url)) shell.openExternal(url); } });
+  win.webContents.setWindowOpenHandler(({ url }) => { if (safeExternal(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.session.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
   win.loadURL(ORIGIN + (welcomePending ? '/welcome' : startFull() ? '/' : '/home'));
 }

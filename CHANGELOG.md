@@ -2,6 +2,13 @@
 
 All notable changes to PC Manager. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Security (review 5)
+- Admin steps (Game Mode's Windows Update pause, fix batches) now run only from an admin-owned `ProgramData\PCManager	rusted` folder that a normal user process cannot write. A one-time admin setup copies the scripts and SHA-256 pins there; every elevation re-checks owner, ACL and links and refuses otherwise. Without the setup, Game Mode still works and says the Windows Update step needs it. Limits: the setup trusts the app files at that moment, and the UAC prompt still reads "Windows PowerShell" (Windows has no description hook for unsigned third-party elevation).
+- Stats sharing: the allow-list matches the stable node id, full MagicDNS name or `user:<login>`, never the short device name; nodes shared into your tailnet are refused unless explicitly allowed.
+- At most one UAC prompt per Game Mode action per minute; external links must be plain https to a real host; API token compare is constant-time; the page's connect-src no longer allows a foreign port.
+
 ## [0.2.0-beta.2] - Windows Beta
 
 ### Fixed

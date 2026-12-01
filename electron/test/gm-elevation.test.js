@@ -47,31 +47,74 @@ test('game mode: a forged state file cannot hand values to the elevated step (th
   await forged.run('Restore', { allowElevate: true, stateFile: 'x' });
   assert.deepEqual(forged.calls.map((c) => c[0] + ':' + c[1]), ['elevate:Resume', 'ps:Restore'], 'resume runs BEFORE the per-user restore, with no data');
   assert.ok(!('updates' in forged.state()), 'the marker is cleared once the admin step succeeded');
-  const script = el.bootstrap({ action: 'Resume', scriptDir: 'C:\\App\\GameMode' });
-  assert.ok(!/calc|2099|previous/.test(script));
+  const cmd = el.elevateCommand('Resume', require('../api/trusted-store').create({ root: 'C:\\ProgramData\\PCManager\\trusted', sources: {} }));
+  assert.ok(!/calc|2099|previous/.test(cmd));
 });
 
-test('gm-elevate: in-memory bootstrap, admin-only stage, the COPY is hashed against the baked value, fixed action, nothing from userData', () => {
-  const hashes = require('../api/gm-hashes.json');
-  const s = el.bootstrap({ action: 'Pause', scriptDir: 'C:\\Program Files\\App\\GameMode' });
-  assert.ok(s.includes(hashes['GameModeUpdates.ps1']), 'baked SHA-256 embedded');
-  assert.match(s, /\.stage/); assert.match(s, /S-1-5-32-544/); assert.match(s, /hash mismatch/); assert.match(s, /-Action Pause/);
-  assert.match(s, /GetFolderPath\('ProgramFiles'\)/, 'the system folders come from the shell API, not from the (user-controlled) environment');
-  assert.ok(!/\$env:|LOCALAPPDATA|userData|gamemode-state/i.test(s));
-  const cmd = el.elevateCommand(s, 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe');
-  assert.ok(/-EncodedCommand/.test(cmd) && !/'-File'/.test(cmd), 'no -File: nothing on disk to swap while the prompt is open');
-  assert.throws(() => el.bootstrap({ action: 'Pause; calc', scriptDir: 'x' }), /bad action/);
-  assert.throws(() => el.bootstrap({ action: 'Pause', scriptDir: 'x', hashes: {} }), /No baked hash/);
+test('gm-elevate: ONE RunAs of gm-run.ps1 from the admin-owned trusted folder, a fixed action, no code, nothing from userData; refuses without a prompt when the anchor is missing', async () => {
+  const store = require('../api/trusted-store').create({ root: 'C:\\ProgramData\\PCManager\\trusted', sources: {} });
+  const cmd = el.elevateCommand('Pause', store);
+  assert.match(cmd, /-Verb RunAs/); assert.match(cmd, /'-File','"C:\\ProgramData\\PCManager\\trusted\\gm-run\.ps1"','-Action','Pause'/);
+  assert.ok(!/EncodedCommand|\$env:|LOCALAPPDATA|userData|gamemode-state/i.test(cmd), 'no code and nothing from the user profile travels');
+  assert.throws(() => el.elevateCommand('Pause; calc', store), /bad action/);
+  const seen = [];
+  const fake = { elevate: async (rel, args) => { seen.push([rel, args]); return { ok: false, needsSetup: true }; } };
+  const r = await el.createElevator('x', { store: fake })('Pause');
+  assert.deepEqual(seen, [['gm-run.ps1', ['-Action', 'Pause']]]); assert.equal(r.needsSetup, true);
+  await assert.rejects(() => el.createElevator('x', { store: fake })('Pause; calc'), /bad action/);
 });
 
-test('gm-elevate: the baked hash is what PowerShell computes for the payload file, and a lone CR would change it', { skip: !win }, () => {
-  const f = path.join(PAYLOAD, 'GameMode', 'GameModeUpdates.ps1');
-  const s = el.bootstrap({ action: 'Pause', scriptDir: path.dirname(f) });
-  const norm = /\$lat = [^\n]*?\[string\]\[char\]10\)\)/.exec(s)[0];
-  const hashOf = (file) => spawnSync(PS, ['-NoProfile', '-Command', `$b=[IO.File]::ReadAllBytes('${file}'); ${norm}; [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($b)).Replace('-','')`], { encoding: 'utf8' }).stdout.trim();
-  assert.equal(hashOf(f), require('../api/gm-hashes.json')['GameModeUpdates.ps1']);
-  const t = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'gmh-')), 'x.ps1');
-  fs.writeFileSync(t, fs.readFileSync(f, 'utf8') + '\r# lone cr\r'); assert.notEqual(hashOf(t), hashOf(f));
+test('L9: at most one UAC prompt per action per minute; a repeat inside the window is refused without a prompt', async () => {
+  let t = 1000; const seen = [];
+  const e = el.createElevator('x', { store: { elevate: async (rel, args) => { seen.push(args[1]); return { ok: true }; } }, now: () => t });
+  assert.equal((await e('Pause')).ok, true);
+  assert.deepEqual(await e('Pause'), { ok: false, rateLimited: true });
+  assert.equal((await e('Resume')).ok, true, 'a different action has its own window');
+  t += 61000; assert.equal((await e('Pause')).ok, true);
+  assert.deepEqual(seen, ['Pause', 'Resume', 'Pause']);
+});
+
+test('L8: the external-link allow check, the CSP without the foreign port, and a constant-time API token compare', () => {
+  const main = read(ROOT, 'electron', 'main.js');
+  const safe = eval('(' + /function safeExternal[\s\S]*?\n\}\n/.exec(main)[0] + ')');
+  for (const u of ['https://github.com/builtby-hariAI/PC-Manager', 'https://example.com/a?b=1']) assert.equal(safe(u), true, u);
+  for (const u of ['http://github.com', 'https://127.0.0.1/', 'https://192.168.1.1', 'https://u:p@github.com', 'https://localhost', 'https://printer.local', 'https://evil', 'file:///c:/x', 'javascript:alert(1)']) assert.equal(safe(u), false, u);
+  assert.ok(!/openExternal\(url\)/.test(main.replace(/safeExternal\(url\)\) shell\.openExternal\(url\)/g, '')), 'every openExternal goes through safeExternal');
+  assert.ok(!/48779/.test(read(ROOT, 'electron', 'page.js')), 'connect-src no longer allows a port the app does not own');
+  assert.match(read(ROOT, 'electron', 'api', 'router.js'), /timingSafeEqual/);
+});
+
+test('gm flow: when the admin setup is missing Game Mode still engages, and says so instead of claiming Windows Update was paused', async () => {
+  const calls = [];
+  const run = gm.extrasFlow({
+    runPs: async () => ({ ok: true, steps: { windowsUpdate: { status: 'needs-admin' } } }),
+    elevateUpdates: async (a) => { calls.push(a); return { ok: false, needsSetup: true }; },
+    readState: () => null, writeState: () => { throw new Error('no marker without a pause'); },
+  });
+  const res = await run('Engage', { allowElevate: true, stateFile: 'x' });
+  assert.equal(res.steps.windowsUpdate.status, 'needs-setup'); assert.match(res.steps.windowsUpdate.detail, /admin setup/);
+});
+
+test('gm-run.ps1, really executed in a throw-away tree: runs the pinned script, refuses a changed one (exit 6) and a bad action', { skip: !win }, () => {
+  const crypto = require('node:crypto');
+  const src = read(ROOT, 'electron', 'admin', 'gm-run.ps1');
+  const h = (t) => crypto.createHash('sha256').update(Buffer.from(t.replace(/\r/g, ''))).digest('hex').toUpperCase();
+  const go = (tamper, action = 'Pause') => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'gmrun-'));
+    const trusted = path.join(dir, 'PCManager', 'trusted'); fs.mkdirSync(path.join(trusted, 'gm'), { recursive: true });
+    const body = "param([string]$Action)\r\nSet-Content -LiteralPath (Join-Path $PSScriptRoot 'ran.txt') $Action\r\nexit 0\r\n";
+    fs.writeFileSync(path.join(trusted, 'gm', 'GameModeUpdates.ps1'), tamper ? body + 'Start-Process calc.exe\r\n' : body);
+    fs.writeFileSync(path.join(trusted, 'pins.json'), JSON.stringify({ 'gm/GameModeUpdates.ps1': h(body) }));
+    // the real script, folders redirected to the throw-away tree, owner/ACL check replaced (it needs real admin ownership)
+    const sc = src.split("[Environment]::GetFolderPath('CommonApplicationData')").join('$env:PCM_TEST_PD').replace('$bad = Test-TrustedDir $root', '$bad = $null');
+    const f = path.join(dir, 'gm-run.ps1'); fs.writeFileSync(f, sc);
+    const r = spawnSync(PS, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', f, '-Action', action], { encoding: 'utf8', env: { ...process.env, PCM_TEST_PD: dir } });
+    const ran = path.join(trusted, 'gm', 'ran.txt');
+    return { rc: r.status, ran: fs.existsSync(ran) ? fs.readFileSync(ran, 'utf8').trim() : null };
+  };
+  assert.deepEqual(go(false), { rc: 0, ran: 'Pause' });
+  assert.deepEqual(go(true), { rc: 6, ran: null }, 'a script that does not match its pin never runs');
+  const bad = go(false, 'Pause; calc'); assert.notEqual(bad.rc, 0); assert.equal(bad.ran, null);
 });
 
 test('GameModeExtras.ps1 never elevates and never writes HKLM; GameModeUpdates.ps1 is the only HKLM writer', () => {

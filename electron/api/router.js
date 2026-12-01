@@ -55,6 +55,7 @@ const fixes = () => {
   });
   return fixRunner;
 };
+const trustedStore = () => require('./trusted-store').defaultStore();
 const ID_RE = /^[a-z0-9-]{1,40}$/;
 const noEngine = () => ({ ok: false, message: 'Game Mode is not ready yet.', code: 503 });
 const gm = () => gamemode.engine();
@@ -101,6 +102,7 @@ async function handle(method, ep, query, body) {
       case 'home': return stats.stats({ gameMode: gm() ? gm().status() : { ok: true, active: false } });
       case 'gamemode': return gm() ? gm().status() : noEngine();
       case 'ready': return ready.ready();
+      case 'admin/status': return { ok: true, ...trustedStore().status() };   // is the admin-owned copy of the admin scripts installed and current
       case 'fixes': return { ok: true, fixes: await fixes().list({ triggers: String(query.get('triggers') || '').split(',').filter(Boolean) }) };
       case 'icons': return icons.icons();
       case 'clips': return clips.list();
@@ -140,6 +142,7 @@ async function handle(method, ep, query, body) {
         return gm().set(body.active, { browsers: body.browsers, remember: !!body.remember, dryRun: !!body.dryRun });
       }
       case 'ready/fix': return ready.fix(body && body.id);
+      case 'admin/setup': return trustedStore().setup();   // ONE UAC prompt: install/refresh ProgramData\PCManager\trusted. Explicit user action only
       case 'fixes/preview': return fixes().preview(Array.isArray(body && body.ids) ? body.ids : []);
       case 'fixes/run': return fixes().run(Array.isArray(body && body.ids) ? body.ids : [], (body && body.params) || {});
       case 'fixes/undo': return fixes().undo(body && body.runId, Array.isArray(body && body.ids) ? body.ids : undefined);
@@ -159,11 +162,13 @@ async function handle(method, ep, query, body) {
   return { ok: false, message: 'Not found', code: 404 };
 }
 
+const tokenEq = (a, b) => { const x = Buffer.from(String(a || '')), y = Buffer.from(String(b || '')); return x.length === y.length && require('crypto').timingSafeEqual(x, y); };
+
 // Entry point used by the protocol handler. Returns { status, json }.
 async function route({ method, url, token, headerToken, bodyText }) {
   const u = new URL(url);
   const ep = u.pathname.replace(/^\/api\//, '');
-  if (!token || headerToken !== token) return { status: 403, json: { ok: false, message: 'Forbidden' } };
+  if (!token || !tokenEq(headerToken, token)) return { status: 403, json: { ok: false, message: 'Forbidden' } };
   let body = null;
   if (method === 'POST') {
     if (bodyText && bodyText.length > 6000000) return { status: 400, json: { ok: false, message: 'Bad request' } };

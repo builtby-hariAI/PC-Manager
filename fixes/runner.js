@@ -47,13 +47,15 @@ function createRunner(opts = {}) {
   const clip = (t) => (t.length > OUT_MAX ? t.slice(-OUT_MAX) : t);
   const stamp = () => o.now().toISOString().replace(/[-:]/g, '').replace(/\..*/, '').replace('T', '_');
 
-  // default elevation: ONE Start-Process -Verb RunAs, running an IN-MEMORY script (-EncodedCommand). There is no batch file, no manifest and no
-  // script path that a same-user process could swap while the UAC prompt is open.
-  const elevate = opts.elevate || (async ({ script }) => {
-    const enc = Buffer.from(script, 'utf16le').toString('base64');
-    if (enc.length > 30000) throw new Error('The admin batch is too large.');
-    const cmd = `Start-Process -FilePath '${o.psPath}' -Verb RunAs -Wait -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-EncodedCommand','${enc}'`;
-    return o.exec(o.psPath, ['-NoProfile', '-Command', cmd], 1800000);
+  // default elevation (security review 5, M1): ONE Start-Process -Verb RunAs of fix-run.ps1 FROM the admin-owned ProgramData\PCManager\trusted folder
+  // (trusted-store.js). The app sends only a plan (ids + plain parameter values, base64); the elevated script checks every id, script and parameter name against
+  // the trusted catalog and hash-checks each script against the pin written at admin setup. No code travels, and the app's own folder is never run as admin.
+  // Returns { needsSetup:true } WITHOUT a prompt when the trusted copy is missing or stale.
+  const store = opts.trustedStore || (() => require('../electron/api/trusted-store').defaultStore());
+  const elevate = opts.elevate || (async ({ plan, runId, resultFile, mode }) => {
+    const enc = Buffer.from(JSON.stringify(plan), 'utf8').toString('base64');
+    if (enc.length > 24000) throw new Error('The admin batch is too large.');
+    return store().elevate('fix-run.ps1', ['-Mode', mode, '-RunId', runId, '-ResultFile', resultFile, '-Plan', enc], 1800000);
   });
 
   function log(entry) {
@@ -104,57 +106,24 @@ function createRunner(opts = {}) {
     return { ok: true, dryRun: true, adminCount: steps.filter((s) => s.fix.admin).length, results };
   }
 
-  // The elevated bootstrap (a string, never a file):
-  //  1. fresh admin-only stage folder + admin-only run folder under Program Files\\PCManager (Users: read the results only),
-  //  2. COPY each needed script (and _common.ps1) from the app into the stage, hash the COPIES against the baked SHA-256 table, refuse on mismatch,
-  //  3. run only the staged copies; every BackupDir / undo data is inside the admin-only run folder (derived here, never taken from a manifest),
-  //  4. write the result file, remove the stage.
-  //  Undo mode additionally requires every undo folder to exist, be NO link and be owned by Administrators/SYSTEM before a script may read it.
-  function bootstrap(steps, runId, resultFile, mode = 'run') {
+  // The plan sent to the elevated side: ids and plain parameter pairs only. It is a REQUEST: fix-run.ps1 (admin-owned, pinned) re-checks every id,
+  // script and parameter name against the trusted catalog, so nothing built here can name a script or a path.
+  function buildPlan(steps, runId, resultFile, mode = 'run') {
     if (!RUN_RE.test(String(runId))) throw new Error('bad run id');
-    const q = (v) => `'${String(v).replace(/'/g, "''")}'`;
+    if (!/^result(-undo)?\.json$/.test(resultFile)) throw new Error('bad result file');
     for (const s of steps) {
-      if (!ID_RE.test(String(s.id)) || !byId.has(s.id)) throw new Error('bad fix id');   // the id becomes a folder name: only catalog ids, never anything else
-      for (const [n] of s.pairs || []) if (!PARAM_NAME_RE.test(n)) throw new Error('bad parameter name');
+      if (!ID_RE.test(String(s.id)) || !byId.has(s.id)) throw new Error('bad fix id');   // only catalog ids
+      for (const [n, v] of s.pairs || []) { if (!PARAM_NAME_RE.test(n)) throw new Error('bad parameter name'); if (!PARAM_RE.test(String(v))) throw new Error('bad value for ' + n); }
+      if (!o.hashes[s.script]) throw new Error('No baked hash for ' + s.script + ': run node scripts/fix-hashes.js');
     }
-    const need = [...new Set(['_common.ps1', ...steps.map((s) => s.script)])];
-    const table = need.map((n) => { const h = o.hashes[n]; if (!h) throw new Error('No baked hash for ' + n + ': run node scripts/fix-hashes.js'); return `${q(n)} = ${q(h)}`; }).join('; ');
-    const L = ['# Built by Hari - MIT License', "$ErrorActionPreference = 'Stop'",
-      "$pcm = Join-Path $env:ProgramFiles 'PCManager'",
-      "$stage = Join-Path $pcm ('.stage\\' + [guid]::NewGuid().ToString('N'))",
-      `$run = Join-Path $pcm ('fix-runs\\' + ${q(runId)})`,
-      `$src = ${q(o.scriptDir)}`,
-      `$want = @{ ${table} }`,
-      "$res = @()",
-      "function Test-AdminDir($d) { $i = Get-Item -LiteralPath $d -Force -ErrorAction Stop; if (-not $i.PSIsContainer -or ($i.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return $false }; $sid = (Get-Acl -LiteralPath $d).GetOwner([Security.Principal.SecurityIdentifier]).Value; return (@('S-1-5-32-544', 'S-1-5-18') -contains $sid) }",
-      "try {",
-      "  if (-not ([IO.Path]::GetFullPath($run)).StartsWith($pcm + '\\fix-runs\\', [StringComparison]::OrdinalIgnoreCase)) { throw 'run folder is outside fix-runs' }",
-      mode === 'undo' ? "  if (-not (Test-AdminDir $run)) { throw 'no admin-owned fix-run folder for this run: nothing was undone' }" : "  New-Item -ItemType Directory -Force -Path $run | Out-Null",
-      "  New-Item -ItemType Directory -Force -Path $stage | Out-Null",
-      "  icacls.exe $stage /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' /C /Q | Out-Null",
-      mode === 'undo' ? '' : "  icacls.exe $run /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' /C /Q | Out-Null",
-      "  foreach ($n in $want.Keys) {",
-      "    $d = Join-Path $stage $n; Copy-Item -LiteralPath (Join-Path $src $n) -Destination $d -Force",
-      "    $b = [IO.File]::ReadAllBytes($d); $lat = [Text.Encoding]::GetEncoding(28591); $b = $lat.GetBytes($lat.GetString($b).Replace([string][char]13 + [string][char]10, [string][char]10))",
-      "    $h = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($b)).Replace('-', '')",
-      "    if ($h -ne $want[$n]) { throw ('hash mismatch: ' + $n + ' (the script was changed); nothing was run') }",
-      "  }"];
-    for (const s of steps) {
-      // parameter names come from the catalog, values are ALWAYS quoted (a value that starts with '-' or holds '(' is never code)
-      const args = [`-BackupDir $bd`, ...(s.pairs || []).map(([n, v]) => `-${n} ${q(v)}`)].join(' ');
-      const guard = `$bd = [IO.Path]::GetFullPath((Join-Path $run ${q(s.id)})); if (-not $bd.StartsWith($run.TrimEnd('\\') + '\\', [StringComparison]::OrdinalIgnoreCase)) { throw 'undo folder is outside the run folder' }; ` +
-        (mode === 'undo' ? `if (-not (Test-AdminDir $bd)) { throw 'no admin-owned undo data for this fix' }; ` : '');
-      L.push(`  try { ${guard}$o = & (Join-Path $stage ${q(s.script)}) ${args} *>&1 | Out-String; $res += [pscustomobject]@{ id = ${q(s.id)}; ok = $true; out = $o } }`,
-        `  catch { $res += [pscustomobject]@{ id = ${q(s.id)}; ok = $false; out = $_.Exception.Message } }`);
-    }
-    L.push("} catch { $res += [pscustomobject]@{ id = '*'; ok = $false; out = $_.Exception.Message } }",
-      `finally { Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue; if (Test-Path -LiteralPath $run) { ConvertTo-Json -InputObject @($res) -Compress | Set-Content -Encoding utf8 -LiteralPath (Join-Path $run ${q(resultFile)}) } }`);
-    return L.join('\n') + '\n';
+    if (!o.hashes['_common.ps1']) throw new Error('No baked hash for _common.ps1: run node scripts/fix-hashes.js');
+    return { mode, runId, steps: steps.map((s) => ({ id: s.id, pairs: mode === 'undo' ? [] : (s.pairs || []).map(([n, v]) => [n, String(v)]) })) };
   }
 
   async function runElevated(steps, runId, resultFile, mode = 'run') {
     const runDir = path.join(o.adminRoot, runId);
-    await elevate({ script: bootstrap(steps, runId, resultFile, mode), runDir, runId, resultFile });
+    const res = await elevate({ plan: buildPlan(steps, runId, resultFile, mode), mode, runDir, runId, resultFile });
+    if (res && res.needsSetup) return { needsSetup: true };
     const rp = path.join(runDir, resultFile);
     let rows = null;
     try { rows = JSON.parse(String(o.fs.readFileSync(rp, 'utf8')).replace(/^\uFEFF/, '')); } catch { /* declined or crashed */ }
@@ -180,8 +149,9 @@ function createRunner(opts = {}) {
     if (adm.length) {
       const er = await runElevated(adm.map((s) => ({ id: s.fix.id, script: s.script, pairs: s.pairs })), runId, 'result.json');
       for (const s of adm) {
-        const row = er && er.rows.find((x) => x.id === s.fix.id);
-        if (!er) results.push({ id: s.fix.id, status: 'cancelled', admin: true, message: 'Administrator permission was not given. Nothing was changed.' });
+        const row = er && er.rows && er.rows.find((x) => x.id === s.fix.id);
+        if (er && er.needsSetup) results.push({ id: s.fix.id, status: 'needs-setup', admin: true, message: 'The one-time admin setup is needed first (Settings, Admin setup). Nothing was changed.' });
+        else if (!er) results.push({ id: s.fix.id, status: 'cancelled', admin: true, message: 'Administrator permission was not given. Nothing was changed.' });
         else results.push({ id: s.fix.id, status: row && row.ok ? 'done' : 'failed', admin: true, backupDir: s.backupDir, output: clip(String((row && row.out) || er.batchError || '')) });
       }
     }
@@ -216,8 +186,8 @@ function createRunner(opts = {}) {
     if (adm.length) {
       const er = await runElevated(adm, runId, 'result-undo.json', 'undo');
       for (const s of adm) {
-        const row = er && er.rows.find((x) => x.id === s.id);
-        results.push({ id: s.id, status: !er ? 'cancelled' : row && row.ok ? 'undone' : 'failed', output: clip(String((row && row.out) || (er && er.batchError) || '')) });
+        const row = er && er.rows && er.rows.find((x) => x.id === s.id);
+        results.push({ id: s.id, status: er && er.needsSetup ? 'needs-setup' : !er ? 'cancelled' : row && row.ok ? 'undone' : 'failed', output: clip(String((row && row.out) || (er && er.batchError) || '')) });
       }
     }
     for (const r of results) log({ action: 'undo', runId, id: r.id, status: r.status });

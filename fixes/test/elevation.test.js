@@ -14,9 +14,9 @@ function setup(extra = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'pcm-elev-'));
   const calls = []; const elevated = [];
   const exec = async (file, args) => { calls.push({ file, args }); return { out: 'ok', exit: 0 }; };
-  const elevate = async ({ script, runDir, resultFile }) => {
-    elevated.push(script);
-    const ids = [...script.matchAll(/id = '([^']+)'; ok = \$true/g)].map((m) => m[1]);
+  const elevate = async ({ plan, runDir, resultFile }) => {
+    elevated.push(plan);
+    const ids = plan.steps.map((x) => x.id);
     fs.mkdirSync(runDir, { recursive: true });
     fs.writeFileSync(path.join(runDir, resultFile), JSON.stringify([...new Set(ids)].map((id) => ({ id, ok: true, out: 'fine' }))));
   };
@@ -42,21 +42,19 @@ test('undo: a forged manifest cannot smuggle a path or an unknown id into the el
   assert.ok(!/evil|Users\\\\x|not-in-the-catalog|\.\.\\\\/.test(all), 'nothing from the forged manifest reaches a script or a command line: ' + all.slice(0, 300));
   assert.deepStrictEqual(u.results.map((x) => x.id).sort(), [adminScriptFix.id, userScriptFix.id].sort(), 'only catalog ids are acted on');
   assert.strictEqual(elevated.length, 1);
-  assert.ok(elevated[0].includes(`Join-Path $run '${adminScriptFix.id}'`), 'the admin fix is elevated because the CATALOG says so');
+  assert.deepStrictEqual(elevated[0].steps.map((x) => x.id), [adminScriptFix.id], 'the admin fix is elevated because the CATALOG says so');
+  assert.strictEqual(elevated[0].mode, 'undo');
   const userCall = calls.find((c) => c.args.some((a) => a.endsWith('undo-generic.ps1')));
   assert.strictEqual(userCall.args[userCall.args.indexOf('-BackupDir') + 1], path.join(dir, 'bk', '20261130_100000', userScriptFix.id), 'the backup folder is derived, not read');
 });
 
 test('undo: the elevated side only reads admin-owned undo data (owner and link check before any script runs)', async () => {
-  const { r, dir, elevated } = setup();
-  writeManifest(dir, '20261130_100000', { runId: '20261130_100000', fixes: { [adminScriptFix.id]: { admin: true, undo: 'script' } } });
-  await r.undo('20261130_100000');
-  const s = elevated[0];
+  const s = fs.readFileSync(path.join(__dirname, '..', '..', 'electron', 'admin', 'fix-run.ps1'), 'utf8');
   assert.match(s, /function Test-AdminDir/); assert.match(s, /ReparsePoint/); assert.match(s, /S-1-5-32-544/);
   assert.match(s, /if \(-not \(Test-AdminDir \$run\)\)/, 'the run folder itself');
-  assert.match(s, /if \(-not \(Test-AdminDir \$bd\)\) \{ throw 'no admin-owned undo data/, 'each undo folder');
+  assert.match(s, /if \(\$Mode -eq 'undo' -and -not \(Test-AdminDir \$bd\)\) \{ throw 'no admin-owned undo data/, 'each undo folder');
   assert.match(s, /StartsWith\(\$run\.TrimEnd/, 'the derived folder stays inside the run folder');
-  assert.ok(!/icacls\.exe \$run/.test(s), 'undo does not re-ACL a folder it did not create');
+  assert.match(s, /\$Mode -eq 'undo'\) \{ if \(-not \(Test-AdminDir \$run\)\)[^\n]*\n\s*else \{[\s\S]*?icacls\.exe \$run/, 'only the run branch (not undo) creates and re-ACLs the run folder');
 });
 
 test('undo: undo-generic.ps1 only writes back allow-listed registry paths and kinds', () => {
@@ -71,12 +69,14 @@ test('bootstrap: bad ids and run ids are refused when the script is built', asyn
   assert.strictEqual((await r.undo('20261130_100000; calc')).ok, false);
 });
 
-test('parameter values are always quoted: a value that starts with - or holds ( ) is data, never code', async () => {
+test('parameter values are plain data: the plan carries pairs, the trusted script splats them (never code), and the app refuses unsafe values up front', async () => {
   const catalog = [{ id: 'p-fix', title: 't', admin: true, reversible: false, undo: { type: 'manual', steps: '' }, platforms: ['windows'], triggers: [], script: 'sfc-scan.ps1', params: ['Path', 'Name'] }];
   const { r, elevated } = setup({ catalog });
   await r.run(['p-fix'], { 'p-fix': { Path: '-x (Start-Process calc)', Name: "it's" } });
-  assert.ok(elevated[0].includes("-Path '-x (Start-Process calc)' -Name 'it''s'"), elevated[0].split('\n').find((l) => /p-fix/.test(l) && /BackupDir/.test(l)));
-  assert.ok(!/ -x \(Start-Process/.test(elevated[0].replace(/'[^']*'/g, '')), 'no unquoted code');
+  assert.deepStrictEqual(elevated[0].steps[0].pairs, [['Path', '-x (Start-Process calc)'], ['Name', "it's"]], 'values travel as data');
+  const ps = fs.readFileSync(path.join(__dirname, '..', '..', 'electron', 'admin', 'fix-run.ps1'), 'utf8');
+  assert.match(ps, /@call \*>&1/, 'splatted: a value is never parsed as code'); assert.match(ps, /parameter not allowed/); assert.match(ps, /\$allowed -notcontains \$n/);
+  await assert.rejects(() => r.run(['p-fix'], { 'p-fix': { Path: 'a;calc', Name: 'x' } }));
 });
 
 test('hashing: only CR+LF pairs are normalised, so a lone CR changes the hash (node side and elevated side agree)', () => {
@@ -89,8 +89,8 @@ test('hashing: only CR+LF pairs are normalised, so a lone CR changes the hash (n
   const ps = path.join(process.env.WINDIR || 'C:/Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
   const { r } = setup();
   assert.ok(r);
-  const runnerSrc = fs.readFileSync(path.join(__dirname, '..', 'runner.js'), 'utf8');
-  const norm = /\$lat = [^"]*Replace\([^"]*\)\)/.exec(runnerSrc)[0];
+  const runnerSrc = fs.readFileSync(path.join(__dirname, '..', '..', 'electron', 'admin', 'fix-run.ps1'), 'utf8');
+  const norm = /\$lat = [^\n]*?\[string\]\[char\]10\)\)/.exec(runnerSrc)[0];
   const f = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'cr-')), 'x.ps1');
   for (const [text, label] of [['# c\rStart-Process calc\n', 'lone CR'], ['a\r\nb\r\n', 'CRLF']]) {
     fs.writeFileSync(f, text);
