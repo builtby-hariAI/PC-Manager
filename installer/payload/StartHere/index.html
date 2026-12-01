@@ -774,7 +774,7 @@ window.HGFanName = function (raw) {
     <a class="brand" href="#home">
       <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor"><circle cx="20" cy="20" r="18" stroke-width="1" opacity=".45"/><circle cx="20" cy="20" r="13" stroke-width="1.5" stroke-dasharray="58 24" stroke-linecap="round"/><path d="M15 14v12M25 14v12M15 20h10" stroke-width="2" stroke-linecap="round"/></svg></span>
       <span><b>@@APP_NAME@@</b><small>@@OWNER_POSS@@ PC</small></span></a>
-    <button class="theme-btn mobile" type="button" data-theme-toggle aria-label="Switch light or dark theme"><svg class="i"><use href="#i-theme"/></svg></button>
+    <button class="theme-btn mobile" type="button" data-theme-toggle data-testid="theme-toggle-mobile" aria-label="Switch light or dark theme"><svg class="i"><use href="#i-theme"/></svg></button>
   </div>
   <nav class="nav" aria-label="Sections">
     <a href="#home"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg>Home</a>
@@ -790,7 +790,7 @@ window.HGFanName = function (raw) {
     <a href="#next"><svg class="i" aria-hidden="true"><use href="#i-checks"/></svg>Habits &amp; to-do</a>
   </nav>
   <div class="side-foot">
-    <button class="theme-btn" type="button" data-theme-toggle><svg class="i" aria-hidden="true"><use href="#i-theme"/></svg>Theme: <span data-theme-label>dark</span></button>
+    <button class="theme-btn" type="button" data-theme-toggle data-testid="theme-toggle"><svg class="i" aria-hidden="true"><use href="#i-theme"/></svg>Theme: <span data-theme-label>dark</span></button>
     <small>Runs offline. The app's background part only listens on this PC.</small>
   </div>
 </aside>
@@ -15812,6 +15812,9 @@ try {
       h('dl', { class: 'hg-settings-dl' },
         h('dt', null, 'Version'), h('dd', null, st.ui.version),
         h('dt', null, 'Build date'), h('dd', null, st.ui.build)),
+      // visible on the card itself: the footer About link lives in a hidden view, so this is the working way to the Licenses window
+      h('p', { class: 'hg-settings-about' },
+        h('button', { class: 'hg-settings-btn', type: 'button', 'data-testid': 'about-licenses', onclick: () => { try { if (window.pcm && typeof window.pcm.about === 'function') window.pcm.about(); } catch { /* ignore */ } } }, 'Licenses')),
       h('p', { class: 'hg-settings-sign' }, 'Built for @@OWNER_NAME_JS@@ by Hari, Nov 2026'));
   }
   function renderAbout() {

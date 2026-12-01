@@ -1,0 +1,102 @@
+// Built by Hari - MIT License
+'use strict';
+// The trust anchor for everything PC Manager runs as administrator (security review 5, M1).
+// The app is a per-user install, so its own folder is writable by any process of the same user: hash pins kept there protect nothing. Instead, ONE explicit
+// admin step (electron/admin/trust-setup.ps1) copies the admin scripts, the fix scripts + catalog and their SHA-256 pins into
+//   %ProgramData%\PCManager\trusted      (owner Administrators, protected ACL: Administrators/SYSTEM full, Users read only)
+// and the app only ever elevates a script FROM THERE (gm-run.ps1, fix-run.ps1). Those re-verify the folder (owner, no links, nobody else can write) on every
+// run and refuse otherwise, so same-user malware can neither swap the scripts nor the pins. The JS here only builds fixed command lines; it is not trusted.
+// Limits, stated plainly:
+//  - trust-setup.ps1 runs once from the per-user folder, so it trusts the app files as they are at that moment (same trust as installing the app). It is started
+//    only by an explicit user action (POST admin/setup), and refuses when a copy differs from the hash the app shipped. After an app update the pins are stale
+//    and the app asks for the setup again instead of silently re-trusting.
+//  - The UAC prompt says "Windows PowerShell": Windows offers no way to set a description for a third-party elevated process without an Authenticode-signed
+//    executable. The prompt only appears after the user clicked something in PC Manager.
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const { execFile } = require('child_process');
+
+// canonical hash: ONLY CR+LF pairs become LF (same rule as scripts/fix-hashes.js and the PowerShell Get-CanonHash)
+const canon = (buf) => crypto.createHash('sha256').update(Buffer.from(Buffer.from(buf).toString('latin1').replace(/\r\n/g, '\n'), 'latin1')).digest('hex').toUpperCase();
+const hashFile = (f) => canon(fs.readFileSync(f));
+const unpacked = (p) => p.replace('app.asar' + path.sep, 'app.asar.unpacked' + path.sep);   // PowerShell needs real files
+
+function trustedRoot(env = process.env) { return path.join(env.ProgramData || 'C:\\ProgramData', 'PCManager', 'trusted'); }
+
+// the files that make up the anchor: [{ rel, src, sha }]. gm + fix scripts use the hashes baked into the app; the catalog and the two runners are hashed here.
+function expectedFiles({ adminDir, fixesDir, catalogFile, gmFile, gmHashes, fixHashes, read = hashFile, list = (d) => fs.readdirSync(d) }) {
+  const out = [];
+  for (const n of ['gm-run.ps1', 'fix-run.ps1']) out.push({ rel: n, src: path.join(adminDir, n), sha: read(path.join(adminDir, n)) });
+  const gmName = path.basename(gmFile);
+  out.push({ rel: 'gm/' + gmName, src: gmFile, sha: (gmHashes || {})[gmName] });
+  out.push({ rel: 'fixes/catalog.json', src: catalogFile, sha: read(catalogFile) });
+  for (const n of list(fixesDir).filter((x) => /\.ps1$/i.test(x)).sort()) out.push({ rel: 'fixes/' + n, src: path.join(fixesDir, n), sha: (fixHashes || {})[n] });
+  return out;
+}
+
+function create(o = {}) {
+  const env = o.env || process.env;
+  const psPath = o.psPath || path.join(env.WINDIR || 'C:/Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  const root = o.root || trustedRoot(env);
+  const exec = o.exec || ((file, args, ms) => new Promise((resolve) => execFile(file, args, { timeout: ms || 180000, windowsHide: true }, (err) => resolve({ exit: err ? (typeof err.code === 'number' ? err.code : 1) : 0 }))));
+  const rd = o.fs || fs;
+  const wanted = () => (o.expectedList ? o.expectedList() : expectedFiles(o.sources));
+
+  // 'ok' | 'missing' | 'stale' | 'broken'. Advisory only (a normal user can read the pins): the elevated scripts re-verify everything themselves.
+  function status() {
+    let pins;
+    try { pins = JSON.parse(String(rd.readFileSync(path.join(root, 'pins.json'), 'utf8')).replace(/^\uFEFF/, '')); } catch { return { state: 'missing' }; }
+    let want;
+    try { want = wanted(); } catch { return { state: 'broken' }; }
+    for (const f of want) if (!f.sha || pins[f.rel] !== f.sha) return { state: 'stale', file: f.rel };
+    return { state: 'ok' };
+  }
+
+  // PowerShell command line that starts ONE elevated process: Start-Process -Verb RunAs -File <script> <args>. Args are caller-validated tokens or base64.
+  function runAsCommand(file, args) {
+    const parts = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', `"${file}"`, ...args];
+    for (const a of parts) if (/['\r\n\0]/.test(a)) throw new Error('unsafe admin argument');
+    return `$p = Start-Process -FilePath '${psPath}' -Verb RunAs -Wait -PassThru -WindowStyle Hidden -ArgumentList ${parts.map((a) => `'${a}'`).join(',')}; exit $p.ExitCode`;
+  }
+  const launch = (file, args, ms) => exec(psPath, ['-NoProfile', '-Command', runAsCommand(file, args)], ms);
+
+  // ONE UAC prompt: install / refresh the anchor. Explicit user action only.
+  async function setup() {
+    const want = wanted();
+    if (want.some((f) => !f.sha)) return { ok: false, error: 'No baked hash for a script: run node scripts/fix-hashes.js' };
+    const spec = Buffer.from(JSON.stringify({ files: want.map((f) => ({ rel: f.rel, src: f.src, sha: f.sha })) }), 'utf8').toString('base64');
+    if (spec.length > 24000) return { ok: false, error: 'The admin setup is too large.' };
+    const r = await launch(o.setupScript || path.join(o.sources.adminDir, 'trust-setup.ps1'), ['-Spec', spec], 300000);
+    return r.exit === 0 && status().state === 'ok' ? { ok: true } : { ok: false, declined: r.exit !== 0 };
+  }
+
+  // run a script that lives in the trusted folder. Refuses up front (no prompt) when the anchor is missing or out of date.
+  async function elevate(rel, args, ms) {
+    const s = status();
+    if (s.state !== 'ok') return { ok: false, needsSetup: true, state: s.state };
+    const r = await launch(path.join(root, rel), args, ms);
+    return { ok: r.exit === 0, exit: r.exit, declined: r.exit !== 0 };
+  }
+
+  return { root, status, setup, elevate, runAsCommand, wanted };
+}
+
+const stores = new Map();
+// the real store for the running app (asar-unpacked scripts; Game Mode's script from payload\GameMode, passed in because extraResources is outside the asar)
+let gmDirSet = null;
+function defaultStore(gmDir) {
+  if (gmDir) gmDirSet = gmDir;   // set once by Game Mode's init; the fix runner and the setup endpoint then share the same store
+  const base = path.join(__dirname, '..', '..');
+  const dir = gmDirSet || path.join(base, 'installer', 'payload', 'GameMode');
+  if (stores.has(dir)) return stores.get(dir);
+  const s = create({ sources: {
+    adminDir: unpacked(path.join(base, 'electron', 'admin')), fixesDir: unpacked(path.join(base, 'fixes', 'ps')),
+    catalogFile: unpacked(path.join(base, 'fixes', 'catalog.json')), gmFile: path.join(dir, 'GameModeUpdates.ps1'),
+    gmHashes: require('./gm-hashes.json'), fixHashes: require('../../fixes/hashes.json'),
+  } });
+  stores.set(dir, s);
+  return s;
+}
+
+module.exports = { create, defaultStore, expectedFiles, trustedRoot, canon, hashFile, unpacked };

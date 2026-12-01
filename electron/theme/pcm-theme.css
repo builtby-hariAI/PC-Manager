@@ -1,0 +1,77 @@
+/* Built by Hari - MIT License
+   Hari Signature theme for PC Manager. Injected by electron/page.js after the page's own CSS (the 1.5 MB page is not edited).
+   Section 1 = the Hari Signature tokens, names identical to design/hari-signature-starter.html and kit packages/ui/theme/hari-signature.css,
+   so that file can replace section 1 later. Section 2 maps the old page's variables onto the tokens. Section 3 = look (haze, cards, glow, grid). */
+
+/* ===== 1. Tokens (light = Shore mist, dark = Dusk indigo) ===== */
+@font-face{font-family:"Inter";font-weight:400;font-style:normal;font-display:swap;src:url("/theme/fonts/inter-latin-400.woff2") format("woff2")}
+@font-face{font-family:"Inter";font-weight:500;font-style:normal;font-display:swap;src:url("/theme/fonts/inter-latin-500.woff2") format("woff2")}
+@font-face{font-family:"Inter";font-weight:600;font-style:normal;font-display:swap;src:url("/theme/fonts/inter-latin-600.woff2") format("woff2")}
+@font-face{font-family:"Inter";font-weight:700;font-style:normal;font-display:swap;src:url("/theme/fonts/inter-latin-700.woff2") format("woff2")}
+:root{
+  color-scheme:light;
+  --bg:#eef1fb; --sf:#ffffff; --sf2:#e1e6f7; --bd:#c9d1ee; --tx:#141a3a; --mu:#565f8a;
+  --a:#4257b3;  --a2:#b3593a; --on:#ffffff;
+  --up:#0e7a4b; --dn:#c0362d; --bd-strong:#8e99c9;
+  --glow:5px; --r:10px; --br:8px; --pad:14px; --gap:12px;
+  --font:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --bg:#181c3c; --sf:#20254b; --sf2:#292f5c; --bd:#363d70; --tx:#eceefb; --mu:#a5aace;
+  --a:#86b4e8;  --a2:#e39a78; --on:#06182a;
+  --up:#4fd08a; --dn:#ff7b6e; --bd-strong:#6c75b0;
+  --glow:10px;
+}
+
+/* ===== 2. Old page variables -> tokens ===== */
+:root, :root[data-theme="dark"]{
+  --bg-deep:var(--bg); --panel:var(--sf); --panel-2:var(--sf2);
+  --line:var(--bd); --line-soft:color-mix(in srgb,var(--bd) 60%,transparent);
+  --ink:var(--tx); --muted:var(--mu); --faint:var(--mu);
+  --accent:var(--a); --accent-ink:var(--on);
+  --accent-soft:color-mix(in srgb,var(--a) 12%,transparent); --accent-line:color-mix(in srgb,var(--a) 45%,transparent);
+  --rust:var(--a2); --rust-soft:color-mix(in srgb,var(--a2) 12%,transparent);
+  --ok:var(--up); --ok-soft:color-mix(in srgb,var(--up) 14%,transparent);
+  --bad:var(--dn); --bad-soft:color-mix(in srgb,var(--dn) 12%,transparent);
+  --warn:var(--a2); --warn-soft:color-mix(in srgb,var(--a2) 14%,transparent);
+  --info:var(--a); --info-soft:color-mix(in srgb,var(--a) 12%,transparent);
+  --body:var(--font); --display:var(--font);
+  --shadow:0 1px 2px color-mix(in srgb,var(--tx) 10%,transparent);
+  --radius:var(--r); --rb:var(--br);
+  --scan:none; --cells:none;
+  --haze:radial-gradient(120% 70% at 85% -10%,color-mix(in srgb,#4b5daa 34%,transparent),transparent 62%),radial-gradient(90% 60% at 0% 105%,color-mix(in srgb,var(--a) 26%,transparent),transparent 62%);
+  --grid-minor:color-mix(in srgb,var(--a) 8%,transparent); --grid-major:color-mix(in srgb,var(--a) 14%,transparent);
+  /* the page used --glow as a whole box-shadow; the token is a length, so the page's uses get --pcm-glow below */
+  --pcm-glow:0 0 var(--glow) color-mix(in srgb,var(--a) 60%,transparent);
+}
+
+/* ===== 3. Look ===== */
+/* Soft grid on the whole app background, under the haze: 26 px cells, accent ~6%, 1 px lines (Hari style rule). Charts and tables keep the stronger grid below. */
+body{font-family:var(--font);background-color:var(--bg);background-image:linear-gradient(color-mix(in srgb,var(--a) 6%,transparent) 1px,transparent 1px),linear-gradient(90deg,color-mix(in srgb,var(--a) 6%,transparent) 1px,transparent 1px),var(--haze);background-size:26px 26px,26px 26px,auto;background-position:-1px -1px,-1px -1px,0 0;background-attachment:fixed}
+.nav a[aria-current="page"]::before,.meter > i,.kicker i,.stat::after,.progress > div,.drive .bar > i{box-shadow:var(--pcm-glow)}
+.act:hover{box-shadow:var(--pcm-glow)}
+.act.primary,.btn{box-shadow:var(--pcm-glow);border-radius:var(--br)}
+.btn.ghost{box-shadow:none}
+.card,.stat{border-radius:var(--r);box-shadow:none}
+.stat b{font-family:var(--font);font-variant-numeric:tabular-nums;font-weight:700}
+.card h3,.label,th{font-family:var(--font)}
+.label{letter-spacing:.06em}
+.chip{font-family:var(--font);border-radius:var(--br);background:var(--sf);color:var(--mu)}
+.pill{font-family:var(--font);background:color-mix(in srgb,var(--a) 16%,var(--sf));color:var(--tx)}
+code,.path,td.num{font-family:var(--mono)}
+.side{background:color-mix(in srgb,var(--sf) 70%,transparent);backdrop-filter:none}
+/* Excel grid: only on charts and tables */
+table,.hgc{background-image:
+  linear-gradient(color-mix(in srgb,var(--a) 11%,transparent) 1px,transparent 1px),
+  linear-gradient(90deg,color-mix(in srgb,var(--a) 11%,transparent) 1px,transparent 1px);
+  background-size:26px 26px;background-position:-1px -1px}
+th{background:var(--sf2)}
+td,th{border-color:var(--bd)}
+
+/* ===== 4. Touch targets (UX review): every button and link at least 32 px tall, primary ones 44 px ===== */
+button,.btn,.btn2,.icon-btn,.pill,a.pill,.chip,.link,[role="button"],select,input[type="checkbox"]+span{min-height:32px}
+button.primary,.btn.primary{min-height:44px}
+.icon-btn{min-width:32px}
+.link{display:inline-flex;align-items:center;padding:6px 4px}
+.side a,nav a,footer a{display:inline-flex;align-items:center;min-height:32px}

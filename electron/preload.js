@@ -1,0 +1,20 @@
+// Built by Hari - MIT License
+'use strict';
+// Sandboxed preload: exposes only a tiny, fixed surface to the page. The /api/* calls themselves go through
+// the pcm: protocol handler in the main process, so the page's own fetch() works unchanged.
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('pcm', {
+  about: () => ipcRenderer.invoke('pcm:about'),
+  openFull: (href) => ipcRenderer.invoke('pcm:open-full', href),   // compact home -> full dashboard (a path or #view only)
+  openCompact: () => ipcRenderer.invoke('pcm:open-compact'),
+  showTour: () => ipcRenderer.invoke('pcm:show-tour'),   // Settings > Show the tour again (opens the welcome)
+  splash: true,   // whether the splash shows is decided when the page is served (Show Built by Hari setting)
+  platform: process.platform,
+  updates: {   // quiet updater: status badge + Beta opt-in (electron/update/badge.js)
+    get: () => ipcRenderer.invoke('pcm:update-get'),
+    setBeta: (v) => ipcRenderer.invoke('pcm:update-beta', v === true),
+    installNow: () => ipcRenderer.invoke('pcm:update-install'),
+    onState: (cb) => { ipcRenderer.on('pcm:update-state', (_e, s) => cb(s)); },
+  },
+});

@@ -46,7 +46,7 @@ function Get-HGReadyCheckScript {
         # 2. sensors task + live.json freshness
         $live = Join-Path $S.Telemetry 'live.json'; $age = $null
         if (Test-Path -LiteralPath $live) { $age = [int]((Get-Date) - (Get-Item -LiteralPath $live).LastWriteTime).TotalSeconds }
-        $sinfo = 'The sensor collector (task PCManager-Sensors) writes temperatures, fan speeds and load every 2 seconds. Without it the stats pages go quiet.'
+        $sinfo = 'The sensor collector (task PCManager-Sensors) writes temperatures, fan speeds and load every 2 seconds. It runs on demand, only while PC Manager is open. Without it the stats pages go quiet.'
         $st = $tasks['PCManager-Sensors']
         if (-not $st) { Add-Row 'sensors' 'Sensors' 'missing' 'The sensor task is not set up.' $sinfo (Fx 'Needs Hari' 'hari' 'Re-run PC Manager installer step that registers the PCManager-Sensors task (needs admin).') }
         elseif ($null -ne $age -and $age -le 15) { Add-Row 'sensors' 'Sensors' 'ready' "Live readings, updated $age s ago." $sinfo $null }

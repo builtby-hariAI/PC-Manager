@@ -40,12 +40,23 @@ $use = if ($priv) { $priv } else { $profiles | Select-Object -First 1 }
 if (-not $priv -or ($profiles | Where-Object { "$($_.NetworkCategory)" -eq 'Public' })) {
     $warn = 'This PC network is set to Public, so the phone will not connect yet. Set it to Private in Settings > Network and internet, then run Pair phone again.'
 }
-$ip = $null
-if ($use) { $ip = (Get-NetIPAddress -AddressFamily IPv4 -InterfaceIndex $use.InterfaceIndex -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -notlike '169.254*' } | Select-Object -First 1).IPAddress }
-if (-not $ip) { throw 'Could not find the PC address on the home network.' }
-
+. (Join-Path $PSScriptRoot 'PhoneBind.ps1')
+$SettingsPath = Join-Path (Split-Path $PSScriptRoot -Parent) "settings.json"
+$lanOn = Test-PhoneLanOn $SettingsPath
+$sel = Select-PhoneBindAddress (Get-PhoneLocalAddress) $lanOn
+$bind = @($sel | Where-Object { $_ -ne '127.0.0.1' })
+$ip = $null; $scheme = 'https'; $hostName = $null; $port2 = 8443
+# Tailscale first, over HTTPS through `tailscale serve` (tailnet members only, proxies to 127.0.0.1)
+$ts = Get-Command tailscale.exe -ErrorAction SilentlyContinue
+if ($ts) {
+    try { $st = (& $ts.Source status --json 2>$null | ConvertFrom-Json); $hostName = ([string]$st.Self.DNSName).TrimEnd('.') } catch { }
+    if ($hostName) { & $ts.Source @(Get-TailscaleServeArgs $Port $port2) 2>&1 | Out-Null; if ($LASTEXITCODE -ne 0) { $hostName = $null } }
+}
+if (-not $hostName -and $lanOn) { $ip = $bind | Select-Object -First 1; $scheme = 'http'; $warn = (Get-PhoneLanWarning) }   # LAN only when the LAN switch is on: plain HTTP, warned
+if (-not $hostName -and -not $ip) { throw 'Tailscale is not ready on this PC (install it, sign in on the PC and the phone, and turn on HTTPS certificates in the Tailscale admin console), or turn on the LAN switch in Settings for home Wi-Fi only.' }
+if ($hostName) { $warn = '' }          # the Private-network warning only matters for LAN pairing
 # ---- 3. URL
-$url = "http://${ip}:$Port/?p=$code"
+$url = $(if ($hostName) { "https://${hostName}:$port2/?p=$code" } else { "http://${ip}:$Port/?p=$code" })
 
 # ---- 4. QR page (offline, self-contained)
 $qrJs = @'
@@ -130,14 +141,15 @@ if (-not $NoBrowser) {
 $cleanup = "Start-Sleep 300; Get-CimInstance Win32_Process -Filter `"Name='msedge.exe'`" | Where-Object { `$_.CommandLine -like '*$tmpDir*' } | ForEach-Object { Stop-Process -Id `$_.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep 3; Remove-Item -LiteralPath '$tmpDir' -Recurse -Force -ErrorAction SilentlyContinue"
 Start-Process powershell.exe -WindowStyle Hidden -ArgumentList @('-NoProfile', '-Command', $cleanup)
 
-# ---- 5. task: per-user, at logon, hidden, restart on failure, never elevated
+# ---- 5. task: per-user, hidden, never elevated, NO trigger: it starts only when the user pairs (nothing runs at sign-in)
 $t = Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
+# an older install registered this task with a sign-in trigger: remove it so it is re-created without one
+if ($t -and @($t.Triggers).Count -gt 0) { Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false; $t = $null }
 if (-not $t) {
     $act = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument ('-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File "' + (Join-Path $Root 'phone-server.ps1') + '"') -WorkingDirectory $Root
-    $trg = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
     $pr  = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited
     $set = New-ScheduledTaskSettingsSet -Hidden -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -RestartCount 5 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew
-    Register-ScheduledTask -TaskName $TaskName -Action $act -Trigger $trg -Principal $pr -Settings $set -Description "PC Manager phone companion (home Wi-Fi only)" | Out-Null
+    Register-ScheduledTask -TaskName $TaskName -Action $act -Principal $pr -Settings $set -Description "PC Manager phone companion (home Wi-Fi only)" | Out-Null
 }
 Enable-ScheduledTask -TaskName $TaskName | Out-Null
 Start-ScheduledTask -TaskName $TaskName

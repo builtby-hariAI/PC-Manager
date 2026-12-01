@@ -10,8 +10,10 @@
        %USERPROFILE%\Developer\Developer - Hari\Changelog\Backups\<date_time>\
     4. Builds index.html with any Python it finds; falls back to the prebuilt page if there is none.
     5. ONE elevation (UAC) for the admin steps: telemetry code to C:\Program Files\PCManager\telemetry
-       (Administrators/SYSTEM write, Users read+execute), scheduled tasks PCManager-Sensors (elevated,
-       code from Program Files, data in the user folder) and PCManager-Helper (user, at logon, restart on failure).
+       (Administrators/SYSTEM write, Users read+execute) and the scheduled task PCManager-Sensors (elevated,
+       code from Program Files, data in the user folder). The task has NO logon trigger: nothing starts at
+       sign-in. PC Manager starts it on demand (schtasks /run) while its window is open and stops it again.
+       There is no helper task any more: the app serves its own page.
     6. Desktop shortcuts for the app and Game Mode, centered with recenter-gift.ps1.
     7. Runs the selftest and prints the results.
     8. Optional Mole cleaner (off unless "mole": true; asks first).
@@ -42,8 +44,7 @@ param(
     [switch]$SkipAI,            # ignore the HariAI add-on even if it is installed (no AI pages, no memory task)
     [switch]$NoPython,         # ignore Python and use the prebuilt page (for testing the fallback)
     [switch]$Mole,              # install the Mole cleaner even if config.json has "mole": false (still asks first)
-    [switch]$SkipMole,          # never install Mole, whatever config.json says
-    [string]$ElevatedPlan       # internal: the elevated half of the install
+    [switch]$SkipMole          # never install Mole, whatever config.json says
 )
 
 $ErrorActionPreference = 'Stop'
@@ -63,94 +64,72 @@ function Plan([string]$m) { Write-Host "   WHATIF: $m" -ForegroundColor DarkYell
 # LEGACY NAMES: PC Manager was called "Hari's Gift" before 0.1.0. Existing installs have these scheduled tasks,
 # this Program Files folder, this launcher and this desktop shortcut name. They are only used to stop/replace
 # the old install on upgrade (and by Uninstall-PCManager.ps1 to remove it). Never create anything with them.
-$LegacyTaskNames    = @('HarisGift-Sensors', 'HarisGift-Helper')   # replaced by PCManager-Sensors / PCManager-Helper
+$LegacyTaskNames    = @('HarisGift-Sensors', 'HarisGift-Helper', 'PCManager-Helper')   # HarisGift-* replaced by PCManager-*; PCManager-Helper (logon task of 0.1.x) is retired: the app starts what it needs while open
 $LegacyMemoryTask   = 'HarisGift-Memory'                            # replaced by PCManager-Memory (only when HariAI is present)
 $LegacyProgramFiles = 'C:\Program Files\HarisGift'
 $LegacyLauncher     = 'Start-HarisGift.vbs'
 $LegacyAppName      = "Hari's Gift"
 
 # =====================================================================================================
-# ELEVATED HALF (runs in the single UAC-approved process)
+# ELEVATED HALF: started by Invoke-ElevatedInstall. Nothing user-writable is trusted:
+#   * no plan/script in %TEMP%: the UAC process runs an in-memory bootstrap (-EncodedCommand),
+#   * it copies ElevatedInstall.ps1 and the telemetry code into a FRESH admin-only folder (Program Files\PCManager\.stage\<guid>),
+#   * it hashes the COPIES against $EmbeddedHashes (above) and refuses on any mismatch,
+#   * only then it runs the staged ElevatedInstall.ps1, whose parameters are validated (shapes, Program Files binary, no links).
 # =====================================================================================================
-if ($ElevatedPlan) {
-    $p = Get-Content -LiteralPath $ElevatedPlan -Raw | ConvertFrom-Json
-    $log = $p.LogPath
-    function L([string]$m) { $l = '{0} {1}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $m; Add-Content -LiteralPath $log -Value $l -Encoding UTF8; Write-Host $l }
-    try {
-        L "=== elevated part start (user=$($p.User))"
-        $code = 'C:\Program Files\PCManager\telemetry'
-        # stop the old collector so files can be replaced
-        Stop-ScheduledTask -TaskName 'PCManager-Sensors' -ErrorAction SilentlyContinue
-        Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match '(PCManager|HarisGift)\\telemetry\\collector\.ps1' } | ForEach-Object { L "stopping collector pid $($_.ProcessId)"; Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
-        # upgrade from "Hari's Gift": remove its tasks (re-created below under the new names) and its old telemetry code
-        foreach ($lt in $LegacyTaskNames) {
-            if (Get-ScheduledTask -TaskName $lt -ErrorAction SilentlyContinue) {
-                Stop-ScheduledTask -TaskName $lt -ErrorAction SilentlyContinue
-                Unregister-ScheduledTask -TaskName $lt -Confirm:$false -ErrorAction SilentlyContinue
-                L "removed legacy task $lt"
-            }
-        }
-        $legacyCode = Join-Path $LegacyProgramFiles 'telemetry'
-        if (Test-Path -LiteralPath $legacyCode) {
-            $bk = Join-Path $p.BackupDir 'ProgramFiles-HarisGift-telemetry'
-            New-Item -ItemType Directory -Force -Path $bk | Out-Null
-            Copy-Item -Path (Join-Path $legacyCode '*') -Destination $bk -Recurse -Force
-            Remove-Item -LiteralPath $legacyCode -Recurse -Force -ErrorAction SilentlyContinue
-            if (-not (Get-ChildItem -LiteralPath $LegacyProgramFiles -Force -ErrorAction SilentlyContinue)) { Remove-Item -LiteralPath $LegacyProgramFiles -Force -ErrorAction SilentlyContinue }
-            L "moved legacy code $legacyCode to the backup $bk"
-        }
-        # back up existing code, then copy
-        if (Test-Path -LiteralPath $code) {
-            $bk = Join-Path $p.BackupDir 'ProgramFiles-PCManager-telemetry'
-            New-Item -ItemType Directory -Force -Path $bk | Out-Null
-            Copy-Item -Path (Join-Path $code '*') -Destination $bk -Recurse -Force
-            L "backed up old code to $bk"
-        }
-        New-Item -ItemType Directory -Force -Path (Join-Path $code 'lib') | Out-Null
-        $src = $p.TelemetrySrc
-        foreach ($f in 'collector.ps1', 'alerts.ps1', 'blackbox.ps1', 'SCHEMA.md', 'uninstall-elevated.ps1') {
-            if (Test-Path -LiteralPath (Join-Path $src $f)) { Copy-Item -LiteralPath (Join-Path $src $f) -Destination $code -Force }
-        }
-        Copy-Item -Path (Join-Path $src 'lib\*') -Destination (Join-Path $code 'lib') -Recurse -Force
-        icacls.exe 'C:\Program Files\PCManager' /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' /C /Q | Out-Null
-        icacls.exe 'C:\Program Files\PCManager\*' /reset /T /C /Q | Out-Null
-        icacls.exe 'C:\Program Files\PCManager' /setowner '*S-1-5-32-544' /T /C /Q | Out-Null
-        Get-ChildItem -LiteralPath $code -Recurse -File | Unblock-File
-        L "code installed to $code (Administrators/SYSTEM full, Users read+execute)"
+# BEGIN-EMBEDDED-HASHES (generated by scripts/installer-hashes.js; do not edit by hand)
+$EmbeddedHashes = @(
+    @{ Root = 'pkg'; Path = 'ElevatedInstall.ps1'; Sha256 = '04F363EE69AF792C8DC8F568A870E2938439DC7F8355A5B0627128D822C334A1' }
+    @{ Root = 'telemetry'; Path = 'collector.ps1'; Sha256 = '9C471206F50597649010BC4B95CD860E235922C525AAAB698923987713DB4E22' }
+    @{ Root = 'telemetry'; Path = 'alerts.ps1'; Sha256 = '041BE0CAC98C2A9E5D853D21E9B054CC822C8AC9F004E0E856E6252ED0B9E524' }
+    @{ Root = 'telemetry'; Path = 'blackbox.ps1'; Sha256 = '1F3F8D068453D3B5CAF4DFCF696B4ED5AC0468BBF824FCE98064C51ED33ECED5' }
+    @{ Root = 'telemetry'; Path = 'SCHEMA.md'; Sha256 = '2F93A957A4FF314D27FE8F395C45E94D013B2BC478BE6ED010BBF25E5CF50A44' }
+    @{ Root = 'telemetry'; Path = 'uninstall-elevated.ps1'; Sha256 = 'AB6EDD557E62E440A826BF27B9C3C4AF0DBF87B4EEFB95E45237FFA8E32AA3CA' }
+    @{ Root = 'telemetry'; Path = 'lib/BlackSharp.Core.dll'; Sha256 = 'FBACD3AE711BE82F35EDBF0DD1DA00D01CC2629E19D3CBF24A1B5EADCD9D4872' }
+    @{ Root = 'telemetry'; Path = 'lib/DiskInfoToolkit.dll'; Sha256 = 'F3E9030740E6351FD3586D38B72BDEB21D530CD7CCDE5D18743C25D28584226D' }
+    @{ Root = 'telemetry'; Path = 'lib/HidSharp.dll'; Sha256 = '79F2BC8DDFF102E6DBEDE84B2C211A3AEA2ED675BF762FA0F02ECB65F61EE812' }
+    @{ Root = 'telemetry'; Path = 'lib/LibreHardwareMonitorLib.dll'; Sha256 = '984B539048880D37257A5EDEAB36378152C54943069F400D68A34565292D35DA' }
+    @{ Root = 'telemetry'; Path = 'lib/RAMSPDToolkit-NDD.dll'; Sha256 = '42C1CCAF90592542EC64E801AE599ED803BB98F4039B2ABB7119CB8EA2087CBA' }
+)
+# END-EMBEDDED-HASHES
 
-        # PCManager-Sensors: elevated, at logon of the user, code from Program Files, data in the user folder
-        Unregister-ScheduledTask -TaskName 'PCManager-Sensors' -Confirm:$false -ErrorAction SilentlyContinue
-        if ($p.Pwsh) {
-            $arg = "--headless $env:WINDIR\System32\cmd.exe /d /c `"set DOTNET_GCgen0size=0x400000&& `"$($p.Pwsh)`" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$code\collector.ps1`" -DataDir `"$($p.DataDir)`"`""
-            $action    = New-ScheduledTaskAction -Execute "$env:WINDIR\System32\conhost.exe" -Argument $arg -WorkingDirectory $code
-            $trigger   = New-ScheduledTaskTrigger -AtLogOn -User $p.User
-            $principal = New-ScheduledTaskPrincipal -UserId $p.User -LogonType Interactive -RunLevel Highest
-            $settings  = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -Hidden -RestartCount 3 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -StartWhenAvailable -Priority 7
-            Register-ScheduledTask -TaskName 'PCManager-Sensors' -Description "$($p.AppName) hardware telemetry collector (read-only sensors). Code: $code. Data: $($p.DataDir)" -Action $action -Trigger $trigger -Principal $principal -Settings $settings -Force | Out-Null
-            L 'task PCManager-Sensors registered'
-            New-Item -ItemType Directory -Force -Path $p.DataDir | Out-Null
-            try { & $p.Pwsh -NoProfile -ExecutionPolicy Bypass -File (Join-Path $code 'collector.ps1') -Probe -DataDir $p.DataDir | Out-Null; L 'sensor probe done (probe.txt)' } catch { L "probe failed: $($_.Exception.Message)" }
-            Start-ScheduledTask -TaskName 'PCManager-Sensors'
-            L 'task PCManager-Sensors started'
-        } else {
-            L 'PowerShell 7 not found: PCManager-Sensors NOT registered (install PowerShell 7 and run the installer again)'
-        }
-
-        # PCManager-Helper: the user, at logon, not elevated, restart on failure
-        Unregister-ScheduledTask -TaskName 'PCManager-Helper' -Confirm:$false -ErrorAction SilentlyContinue
-        $ha = New-ScheduledTaskAction -Execute "$env:WINDIR\System32\wscript.exe" -Argument "`"$($p.AppDir)\Start-PCManager.vbs`" /helper" -WorkingDirectory $p.AppDir
-        $ht = New-ScheduledTaskTrigger -AtLogOn -User $p.User
-        $hp = New-ScheduledTaskPrincipal -UserId $p.User -LogonType Interactive -RunLevel Limited
-        $hs = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -Hidden -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -StartWhenAvailable
-        Register-ScheduledTask -TaskName 'PCManager-Helper' -Description "$($p.AppName) local helper (127.0.0.1 only)" -Action $ha -Trigger $ht -Principal $hp -Settings $hs -Force | Out-Null
-        L 'task PCManager-Helper registered'
-        L '=== elevated part done'
-        exit 0
-    } catch {
-        L "ERROR: $($_.Exception.Message)"
-        exit 1
-    }
+function Invoke-ElevatedInstall($plan) {
+    $q = { param($v) "'" + ([string]$v).Replace("'", "''") + "'" }
+    $files = ($EmbeddedHashes | ForEach-Object { '@{R=' + (& $q $_.Root) + ';P=' + (& $q $_.Path) + ';H=' + (& $q $_.Sha256) + '}' }) -join ','
+    $pwshArg = $(if ($plan.Pwsh) { '-Pwsh ' + (& $q $plan.Pwsh) } else { '' })
+    $boot = $BootstrapTemplate.Replace('__FILES__', $files).Replace('__PKG__', (& $q $Pkg)).Replace('__TEL__', (& $q $plan.TelemetrySrc)).Replace('__USER__', (& $q $plan.User)).Replace('__APP__', (& $q $plan.AppName)).Replace('__DATA__', (& $q $plan.DataDir)).Replace('__BK__', (& $q $plan.BackupDir)).Replace('__LOG__', (& $q $plan.LogPath)).Replace('__PWSHARG__', $pwshArg)
+    $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($boot))
+    $pr = Start-Process -FilePath "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -Verb RunAs -Wait -PassThru -WindowStyle Hidden -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', $enc
+    return $pr.ExitCode
 }
+$BootstrapTemplate = @'
+$ErrorActionPreference = 'Stop'
+$root = Join-Path $env:ProgramFiles 'PCManager'
+$stage = Join-Path $root ('.stage\' + [guid]::NewGuid().ToString('N'))
+$srcRoots = @{ pkg = __PKG__; telemetry = __TEL__ }
+$files = @(__FILES__)
+$rc = 1
+try {
+  New-Item -ItemType Directory -Force -Path $stage | Out-Null
+  icacls.exe $stage /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' /C /Q | Out-Null
+  foreach ($e in $files) {
+    $dest = $(if ($e.R -eq 'pkg') { Join-Path $stage $e.P } else { Join-Path (Join-Path $stage 'telemetry') $e.P })
+    New-Item -ItemType Directory -Force -Path (Split-Path $dest) | Out-Null
+    Copy-Item -LiteralPath (Join-Path $srcRoots[$e.R] $e.P) -Destination $dest -Force
+    $b = [IO.File]::ReadAllBytes($dest)
+    if ($dest -match '\.(ps1|md|json)$') { $lat = [Text.Encoding]::GetEncoding(28591); $b = $lat.GetBytes($lat.GetString($b).Replace([string][char]13 + [string][char]10, [string][char]10)) }
+    $got = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($b)).Replace('-', '')
+    if ($got -ne $e.H) { throw ('hash mismatch: ' + $e.P) }
+  }
+  $ps = Join-Path $env:WINDIR 'System32\WindowsPowerShell\v1.0\powershell.exe'
+  & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $stage 'ElevatedInstall.ps1') -Stage $stage -User __USER__ -AppName __APP__ -DataDir __DATA__ -BackupDir __BK__ -LogPath __LOG__ __PWSHARG__
+  $rc = $LASTEXITCODE
+} catch {
+  try { Add-Content -LiteralPath __LOG__ -Value ('{0} REFUSED: {1}' -f (Get-Date -Format s), $_.Exception.Message) } catch { }
+  $rc = 4
+} finally { Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue }
+exit $rc
+'@
 
 # =====================================================================================================
 # 1. CONFIG
@@ -304,8 +283,8 @@ $Python = $(if ($NoPython) { $null } else { Find-Python })
 Say "   Python: $(if ($Python) { $Python -join ' ' } else { 'none found (the prebuilt page will be used)' })"
 $Pwsh = $null
 foreach ($cand in "$env:ProgramFiles\PowerShell\7\pwsh.exe", "$env:ProgramFiles\PCManager\pwsh\pwsh.exe") { if (Test-Path -LiteralPath $cand) { $Pwsh = $cand; break } }
-if (-not $Pwsh) { $x = Get-Command pwsh.exe -ErrorAction SilentlyContinue; if ($x) { $Pwsh = $x[0].Source } }
-Say "   PowerShell 7: $(if ($Pwsh) { $Pwsh } else { 'not found: live sensors (PCManager-Sensors) will be skipped' })"
+# (no PATH lookup: the PCManager-Sensors task runs highest-privilege code, so it only ever gets an absolute pwsh.exe under Program Files)
+Say "   PowerShell 7: $(if ($Pwsh) { $Pwsh } else { 'not found: live sensors (the on-demand PCManager-Sensors task) will be skipped' })"
 
 # =====================================================================================================
 # 4. COPY FILES (with backups, install-time tokens)
@@ -447,30 +426,26 @@ Remove-Item -LiteralPath $tmpCfg, $tmpHw -ErrorAction SilentlyContinue -WhatIf:$
 # =====================================================================================================
 Step '6. Admin steps (one UAC prompt)'
 $plan = [ordered]@{
-    User = $User; AppName = $app; AppDir = $AppDir; DataDir = (Join-Path $AppDir 'telemetry')
+    User = $User; AppName = $app; AppDir = $AppDir; DataDir = (Join-Path $env:ProgramData 'PCManager\telemetry')   # admin-owned (the elevated collector writes here)
     TelemetrySrc = (Join-Path $AppDir 'telemetry'); Pwsh = $(if ($SkipSensors) { $null } else { $Pwsh })
     BackupDir = $BackupDir; LogPath = (Join-Path $AppDir "install-$Stamp.log")
 }
 if ($NoElevation) { Say '   skipped (-NoElevation)' 'Yellow' }
 elseif ($DryRun) {
-    Plan "one elevated PowerShell (UAC) that will:"
+    Plan "one elevated PowerShell (UAC) that will: copy ElevatedInstall.ps1 + the telemetry code into a fresh admin-only folder under Program Files, verify SHA-256 of the COPIES against $($EmbeddedHashes.Count) hashes embedded in this installer (refuse on mismatch), run the staged copy with validated parameters (no plan file in TEMP), then:"
     Plan "  copy telemetry code + lib (and licenses) to C:\Program Files\PCManager\telemetry; ACL Administrators/SYSTEM full, Users read+execute"
-    if ($plan.Pwsh) { Plan "  register PCManager-Sensors: at logon of $User, highest privileges, $($plan.Pwsh) -File C:\Program Files\PCManager\telemetry\collector.ps1 -DataDir $($plan.DataDir)" }
+    if ($plan.Pwsh) { Plan "  register PCManager-Sensors: ON DEMAND (no logon trigger, not started), user $User, highest privileges; the app starts it with schtasks /run while it is open" }
     else { Plan '  skip PCManager-Sensors (no PowerShell 7)' }
-    Plan "  register PCManager-Helper: at logon of $User, not elevated, restart every 1 min on failure, wscript `"$AppDir\Start-PCManager.vbs`" /helper"
-    foreach ($t in 'PCManager-Sensors', 'PCManager-Helper') { if (Get-ScheduledTask -TaskName $t -ErrorAction SilentlyContinue) { Say "   (task $t exists now: it would be replaced)" } }
+    Plan '  no helper task and nothing else at sign-in; a leftover PCManager-Helper (or HarisGift-*) task is removed'
+    foreach ($t in 'PCManager-Sensors', 'PCManager-Helper') { if (Get-ScheduledTask -TaskName $t -ErrorAction SilentlyContinue) { Say "   (task $t exists now: it would be $(if ($t -eq 'PCManager-Helper') { 'removed' } else { 'replaced' }))" } }
 } else {
     New-Item -ItemType Directory -Force -Path $AppDir | Out-Null   # the backup folder is created only when something is backed up
-    $planFile = Join-Path $env:TEMP "PCManager-plan-$Stamp.json"
-    [IO.File]::WriteAllText($planFile, ($plan | ConvertTo-Json), (New-Object System.Text.UTF8Encoding($false)))
-    $self = $MyInvocation.MyCommand.Path
+    # no plan file anywhere: Invoke-ElevatedInstall hands the validated values to an in-memory bootstrap (see the ELEVATED HALF comment)
     try {
-        $pr = Start-Process -FilePath "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -Verb RunAs -Wait -PassThru -WindowStyle Hidden `
-              -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$self`"", '-ElevatedPlan', "`"$planFile`""
+        $exit = Invoke-ElevatedInstall $plan
         if (Test-Path -LiteralPath $plan.LogPath) { Get-Content -LiteralPath $plan.LogPath | ForEach-Object { Say "   $_" 'DarkGray' } }
-        if ($pr.ExitCode -ne 0) { Say "   elevated part reported an error (exit $($pr.ExitCode)); see $($plan.LogPath)" 'Red' }
+        if ($exit -ne 0) { Say "   elevated part reported an error or refused (exit $exit); see $($plan.LogPath)" 'Red' }
     } catch { Say "   UAC was cancelled or failed: $($_.Exception.Message). Run the installer again to finish the admin steps." 'Red' }
-    Remove-Item -LiteralPath $planFile -ErrorAction SilentlyContinue
 }
 
 # =====================================================================================================
@@ -537,7 +512,7 @@ else {
         Say '   skipped: git is not installed. Mole for Windows is installed as a git checkout.' 'Yellow'
         Say '   Install Git for Windows (winget install --id Git.Git -e), then run this installer again.' 'Yellow'
     } else {
-        Say "   Mole is a free, open-source clean-up tool (MIT licence): $($MoleUrl -replace '\.git$', '') (branch: windows)."
+        Say "   Mole is a free, open-source clean-up tool (GPL-3.0 licence, a separate program that is only downloaded and run if you say yes; PC Manager itself is MIT): $($MoleUrl -replace '\.git$', '') (branch: windows)."
         Say "   It installs for $env:USERNAME only, no admin. What it downloads (from github.com only):"
         Say "     1. git clone --depth 1 --branch windows $MoleUrl `"$MoleDir`"   (the scripts, a few MB)"
         Say '     2. git fetch --unshallow --tags   (branch history and version tags, so Mole can find its release)'
@@ -599,21 +574,15 @@ if (-not $HariAI) {
     else { Say '   not installed: skipped. PC Manager works without it; install HariAI separately to add the AI pages.' }
 } else {
     Say "   found under $(Join-Path $DevDir 'AI'): AI pages are on"
-    $regM = Join-Path $ToolsDir 'gift-modules\Register-MemoryTask.ps1'
-    if ($DryRun) {
-        Plan "register the user task PCManager-Memory with $regM (current user, not elevated, hidden)"
-        if (Get-ScheduledTask -TaskName $LegacyMemoryTask -ErrorAction SilentlyContinue) { Plan "remove the legacy task $LegacyMemoryTask (replaced by PCManager-Memory)" }
-    } elseif (-not (Test-Path -LiteralPath $regM)) { Say "   PCManager-Memory: script not found ($regM); skipped" 'Yellow' }
-    else {
-        try {
-            $o = & "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -ExecutionPolicy Bypass -File $regM 2>&1 | Select-Object -Last 1; Say "   task PCManager-Memory: $o"
-            if (Get-ScheduledTask -TaskName $LegacyMemoryTask -ErrorAction SilentlyContinue) {
-                Unregister-ScheduledTask -TaskName $LegacyMemoryTask -Confirm:$false -ErrorAction SilentlyContinue; Say "   removed the legacy task $LegacyMemoryTask"
-            }
-        } catch { Say "   task PCManager-Memory failed: $($_.Exception.Message)" 'Yellow' }
+    # Nothing is scheduled without Hari: the old nightly memory task (HarisGift-Memory / PCManager-Memory) is NOT registered any more.
+    # An existing one from an earlier version is removed (it is a plain user task, no admin needed).
+    foreach ($mt in @($LegacyMemoryTask, 'PCManager-Memory')) {
+        if (Get-ScheduledTask -TaskName $mt -ErrorAction SilentlyContinue) {
+            if ($DryRun) { Plan "remove the old nightly task $mt (no scheduled memory task any more)" }
+            else { try { Unregister-ScheduledTask -TaskName $mt -Confirm:$false -ErrorAction Stop; Say "   removed the old nightly task $mt" } catch { Say "   could not remove task ${mt}: $($_.Exception.Message)" 'Yellow' } }
+        }
     }
 }
-
 Step 'Done'
 if ($DryRun) { Say '   Dry run only: nothing was installed or changed.' 'Green' }
 else { Say "   Installed. Open '$app' from the desktop. Backups (if any): $BackupDir" 'Green' }

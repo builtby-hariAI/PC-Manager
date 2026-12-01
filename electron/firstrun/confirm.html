@@ -1,0 +1,55 @@
+<!doctype html>
+<!-- Built by Hari - MIT License. First-launch confirmation screen, Hari Signature tokens (same names as electron/theme/pcm-theme.css section 1). -->
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src file:; script-src 'unsafe-inline'">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PC Manager setup</title>
+<style>
+@font-face{font-family:"Inter";font-weight:400;src:url("../theme/fonts/inter-latin-400.woff2") format("woff2")}
+@font-face{font-family:"Inter";font-weight:600;src:url("../theme/fonts/inter-latin-600.woff2") format("woff2")}
+@font-face{font-family:"Inter";font-weight:700;src:url("../theme/fonts/inter-latin-700.woff2") format("woff2")}
+:root{color-scheme:light;--bg:#eef1fb;--sf:#ffffff;--sf2:#e1e6f7;--bd:#c9d1ee;--tx:#141a3a;--mu:#565f8a;--a:#4257b3;--a2:#b3593a;--on:#ffffff;--glow:5px;--r:10px;--font:"Inter",system-ui,-apple-system,"Segoe UI",sans-serif}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#181c3c;--sf:#20254b;--sf2:#292f5c;--bd:#363d70;--tx:#eceefb;--mu:#a5aace;--a:#86b4e8;--a2:#e39a78;--on:#06182a;--glow:10px}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--tx);font:400 14px/1.5 var(--font);display:flex;align-items:center;justify-content:center;padding:20px}
+main{width:100%;background:var(--sf);border:1px solid var(--bd);border-radius:var(--r);padding:22px;box-shadow:0 0 var(--glow) color-mix(in srgb,var(--a) 35%,transparent)}
+h1{margin:0 0 6px;font:700 20px var(--font)} p{margin:6px 0;color:var(--mu)}
+h2{margin:16px 0 6px;font:600 13px var(--font);color:var(--a);text-transform:uppercase;letter-spacing:.04em}
+ul{margin:0;padding-left:18px} li{margin:3px 0;word-break:break-word}
+.note{margin-top:14px;padding:10px 12px;background:var(--sf2);border-radius:8px;color:var(--tx)}
+.row{display:flex;gap:10px;justify-content:flex-end;margin-top:20px}
+button{font:600 13px var(--font);padding:9px 16px;border-radius:8px;border:1px solid var(--bd);background:var(--sf2);color:var(--tx);cursor:pointer}
+button.go{background:var(--a);color:var(--on);border-color:var(--a)}
+button:focus-visible{outline:2px solid var(--a2);outline-offset:2px}
+.foot{margin-top:14px;font-size:12px;color:var(--mu);text-align:right}
+</style>
+</head>
+<body>
+<main>
+  <h1 id="title">One moment</h1>
+  <p id="summary"></p>
+  <h2>Kept</h2><ul id="keep"></ul>
+  <h2>Removed, after a backup</h2><ul id="remove"></ul>
+  <div class="note" id="admin" hidden>Windows will ask for permission once (a single admin prompt) to remove the old background tasks and program files.</div>
+  <div class="note">Your notes folder and original data files are never deleted by this step. Old AI data is copied to a clearly marked folder for HariAI.</div>
+  <div class="row"><button id="later">Not now</button><button id="go" class="go">Import and remove the old app</button></div>
+  <div class="foot">Built by Hari</div>
+</main>
+<script>
+(function () {
+  var $ = function (i) { return document.getElementById(i); };
+  if (window.matchMedia && !window.matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.setAttribute('data-theme', 'light');
+  function fill(id, items) { var u = $(id); u.textContent = ''; (items || []).forEach(function (t) { var li = document.createElement('li'); li.textContent = t; u.appendChild(li); }); if (!items || !items.length) { var li = document.createElement('li'); li.textContent = 'Nothing'; u.appendChild(li); } }
+  window.firstrun.get().then(function (v) {
+    if (!v) return;
+    $('title').textContent = v.title; $('summary').textContent = v.summary;
+    fill('keep', v.keep); fill('remove', v.remove); $('admin').hidden = !v.needsAdmin;
+  });
+  $('go').addEventListener('click', function () { $('go').disabled = true; $('later').disabled = true; window.firstrun.answer('migrate'); });
+  $('later').addEventListener('click', function () { window.firstrun.answer('later'); });
+})();
+</script>
+</body>
+</html>

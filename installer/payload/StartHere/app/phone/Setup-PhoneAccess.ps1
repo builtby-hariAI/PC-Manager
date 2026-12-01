@@ -1,9 +1,11 @@
 # Setup-PhoneAccess.ps1 - ONE elevated script for the PC Manager phone companion (Hari clicks Yes once).
-#  - URL ACL so the normal user may listen on port 48778 (the server itself never runs elevated).
-#  - Firewall rule "PC Manager Phone": inbound TCP 48778, Private profile ONLY, RemoteAddress LocalSubnet, any program.
+#  - URL ACLs so the normal user may listen on port 48778 on ONLY the addresses the server binds (see PhoneBind.ps1):
+#    127.0.0.1, this PC's Tailscale address, and the private LAN addresses only with -Lan. Never http://+: (all interfaces).
+#  - Firewall: Tailscale rule "PC Manager Phone (Tailscale)": inbound TCP 48778 from 100.64.0.0/10 on the Tailscale adapter;
+#    with -Lan also "PC Manager Phone": Private profile, RemoteAddress LocalSubnet. Without -Lan no LAN rule exists.
 #  - Backs up the URL ACL list and the firewall rules first. Never changes the network profile.
-# Undo: netsh http delete urlacl url=http://+:48778/  and  Remove-NetFirewallRule -Name PCManagerPhone
-param([string]$User = "$env:USERDOMAIN\$env:USERNAME", [string]$ResultPath = (Join-Path $PSScriptRoot 'setup-result.json'))
+# Undo (admin): netsh http delete urlacl url=http://<address>:48778/ for each address, and Remove-NetFirewallRule -Name PCManagerPhone,PCManagerPhoneTailscale
+param([string]$User = "$env:USERDOMAIN\$env:USERNAME", [switch]$Lan, [string]$ResultPath = (Join-Path $PSScriptRoot 'setup-result.json'))
 $ErrorActionPreference = 'Stop'
 $bk = Join-Path (Split-Path -Parent (Split-Path -Parent (Split-Path -Parent $PSScriptRoot))) 'Developer - Hari\Changelog\Reg-Backups'   # phone -> app -> Start Here -> Developer
 $ts = Get-Date -Format 'yyyyMMdd_HHmmss'
@@ -17,16 +19,25 @@ try {
     $f3 = Join-Path $bk "phone-$ts-firewall.wfw"; & netsh.exe advfirewall export "$f3" | Out-Null
     $res.steps += "backup: $f1", "backup: $f2", "backup: $f3"
 
-    & netsh.exe http delete urlacl url=http://+:48778/ 2>&1 | Out-Null
-    $o = & netsh.exe http add urlacl url=http://+:48778/ "user=$User" listen=yes 2>&1
-    if ($LASTEXITCODE -ne 0) { throw "urlacl failed: $o" }
-    $res.steps += "urlacl http://+:48778/ for $User"
-
-    Get-NetFirewallRule -Name 'PCManagerPhone' -ErrorAction SilentlyContinue | Remove-NetFirewallRule
-    Get-NetFirewallRule -DisplayName "PC Manager Phone" -ErrorAction SilentlyContinue | Remove-NetFirewallRule
-    New-NetFirewallRule -Name 'PCManagerPhone' -DisplayName "PC Manager Phone" -Description 'Phone companion, home Wi-Fi only' `
-        -Direction Inbound -Action Allow -Protocol TCP -LocalPort 48778 -Profile Private -RemoteAddress LocalSubnet | Out-Null
-    $res.steps += 'firewall rule PCManagerPhone: inbound TCP 48778, Private, LocalSubnet'
+    . (Join-Path $PSScriptRoot 'PhoneBind.ps1')
+    $addrs = Select-PhoneBindAddress (Get-PhoneLocalAddress) ([bool]$Lan)
+    & netsh.exe http delete urlacl url=http://+:48778/ 2>&1 | Out-Null    # the old all-interfaces reservation
+    foreach ($a in $addrs) {
+        & netsh.exe http delete urlacl "url=http://${a}:48778/" 2>&1 | Out-Null
+        $o = & netsh.exe http add urlacl "url=http://${a}:48778/" "user=$User" listen=yes 2>&1
+        if ($LASTEXITCODE -ne 0) { throw "urlacl for $a failed: $o" }
+        $res.steps += "urlacl http://${a}:48778/ for $User"
+    }
+    Get-NetFirewallRule -Name 'PCManagerPhone', 'PCManagerPhoneTailscale' -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+    Get-NetFirewallRule -DisplayName 'PC Manager Phone*' -ErrorAction SilentlyContinue | Remove-NetFirewallRule
+    # Tailscale phones use `tailscale serve` (HTTPS, proxies to 127.0.0.1): no inbound firewall rule and no tailnet-IP listener are needed any more.
+    $res.steps += 'Tailscale: run  tailscale ' + ((Get-TailscaleServeArgs 48778) -join ' ') + '  (Pair phone does this for you). Old Tailscale-IP firewall rule removed.'
+    if ($Lan) {
+        $res.steps += ('WARNING: ' + (Get-PhoneLanWarning))
+        New-NetFirewallRule -Name 'PCManagerPhone' -DisplayName 'PC Manager Phone' -Description 'Phone companion, home Wi-Fi only (LAN switch on)' `
+            -Direction Inbound -Action Allow -Protocol TCP -LocalPort 48778 -Profile Private -RemoteAddress LocalSubnet | Out-Null
+        $res.steps += 'firewall rule PCManagerPhone: inbound TCP 48778, Private, LocalSubnet (LAN switch is on)'
+    }
 
     $res.networkProfiles = @(Get-NetConnectionProfile | ForEach-Object { "$($_.InterfaceAlias) ($($_.Name)) = $($_.NetworkCategory)" })
     if (Get-NetConnectionProfile | Where-Object { "$($_.NetworkCategory)" -eq 'Public' }) {

@@ -1,0 +1,15 @@
+{
+  "firstrun.done.title": "You are all set",
+  "firstrun.done.body": "{app} is ready. The home screen opens next, and you can see this tour again any time in Settings.",
+  "welcome.tour.1.title": "Live tiles",
+  "welcome.tour.1.body": "The home screen shows how your PC is doing right now: processor, memory, graphics and drives, updated as you watch.",
+  "welcome.tour.2.title": "Game Mode",
+  "welcome.tour.2.body": "One switch gives your game the whole PC by pausing background work and asking before it closes your browsers. Switch it off and everything goes back.",
+  "welcome.tour.3.title": "Cleanup",
+  "welcome.tour.3.body": "See how much space temporary files and the Recycle Bin take, then clear what you choose. Emptying the Recycle Bin always asks you first.",
+  "welcome.tour.4.title": "Health",
+  "welcome.tour.4.body": "A quick check of drives, temperatures and recent crashes, in plain words, so you know if anything needs a look.",
+  "welcome.note.title": "A note from Hari",
+  "welcome.getAi.lead": "Want chat and notes too? HariAI is a separate, optional app that works with {app}.",
+  "welcome.getAi.link": "Get HariAI"
+}

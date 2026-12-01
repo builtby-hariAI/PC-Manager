@@ -2,6 +2,76 @@
 
 All notable changes to PC Manager. Versions follow [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+## [0.2.0-beta.3] - Windows Beta
+
+### Added
+- Hub PC feed: with sharing on, the Mac hub reads a snapshot of this PC (`GET /stats`) and a light game poll (`GET /stats/game`), same shape as the Mac feed. Off by default, Tailscale only. Settings says plainly that program names and the game name are shared and has a switch to leave them out.
+- Kit v0.3.1 vendored (updater, local-api-base, first-run UI).
+
+### Changed
+- Lower memory: lazy-loaded modules, and the installed Start Menu and Desktop shortcuts start the main process with `--js-flags=--max-semi-space-size=1` (about 15 MB less; Electron cannot set it at runtime, so the NSIS installer rewrites the shortcuts with the argument; the portable build runs without it).
+
+### Security (review 10)
+- The one-time admin setup is rate limited (one UAC attempt per 30 seconds, 5 per hour).
+- Auto-install is on only with the signing key: an update is downloaded and installed on next launch only after the kit verifier accepts the signed beta.yml (app id, channel, expiry, no rollback) and the downloaded file matches it; never during Game Mode. Tests cover refused updates never installing.
+- Fixed the L8 test (it failed on CRLF line endings; no app bug).
+
+### Security (review 5)
+- Admin steps (Game Mode's Windows Update pause, fix batches) now run only from an admin-owned `ProgramData\PCManager	rusted` folder that a normal user process cannot write. A one-time admin setup copies the scripts and SHA-256 pins there; every elevation re-checks owner, ACL and links and refuses otherwise. Without the setup, Game Mode still works and says the Windows Update step needs it. Limits: the setup trusts the app files at that moment, and the UAC prompt still reads "Windows PowerShell" (Windows has no description hook for unsigned third-party elevation).
+- Stats sharing: the allow-list matches the stable node id, full MagicDNS name or `user:<login>`, never the short device name; nodes shared into your tailnet are refused unless explicitly allowed.
+- At most one UAC prompt per Game Mode action per minute; external links must be plain https to a real host; API token compare is constant-time; the page's connect-src no longer allows a foreign port.
+
+## [0.2.0-beta.2] - Windows Beta
+
+### Fixed
+- Beta builds now get Beta updates by default (an explicit channel choice in Settings still wins).
+
+## [0.2.0-beta.1] - Windows Beta
+
+### Added
+- Quiet updater (vendored hari-app-kit, Ed25519-signed manifests): checks at launch and daily, downloads in the background, installs on the next launch, paused while Game Mode is on, Beta channel is an opt-in setting.
+- First-launch migration from the old Hari's Gift: confirmation screen, import, ONE admin prompt to retire the old app; AI data copied to a marked folder (`HariAI-handoff`) for HariAI. Resumable and idempotent.
+- About > Licenses and a generated third-party notices file; the release fails on any GPL/AGPL/NC/UNLICENSED dependency.
+- Game Mode journals every step, so a crash mid-engage can still be restored; Restore only clears what really restored.
+- Fix undo restores the old value or deletes a value that never existed.
+
+### Security
+- Installer: the elevated half runs from an admin-only staging copy, verified against SHA-256 hashes embedded in the installer; parameters are validated; no plan or script in TEMP; the sensors task uses an absolute Program Files pwsh.
+- Phone companion: loopback only by default; Tailscale phones come in over HTTPS through `tailscale serve`; plain-HTTP LAN only with the LAN switch (with a warning).
+
+### Changed
+- Game detection is event-driven (foreground-window hook + fullscreen state, compiled once) instead of polling; the sensors collector is stopped synchronously on quit and orphans are ended at launch; the nightly memory task is gone; logs are cleaned after 30 days in every log folder; missing sensor values show as a dash / "Unknown".
+
+## [Unreleased] - Windows Beta features
+
+### Added
+- **Game Mode** (Node engine + `GameModeExtras.ps1`): unloads local AI (Ollama API + HariAI voice), closes Brave/Chrome/Edge/Firefox (asked once with the list, choice remembered, closed politely, never forced), pauses Windows Update (needs admin: skipped unless allowed), notifications off, High performance plan. Launchers and chat apps stay. Turning it off restores everything.
+- **Compact home** (the window opens to it): live CPU/GPU/RAM/temperature/fan tiles, Game Mode, Cleanup and Health quick actions, "Full dashboard" link. Subtle motion, reduce-motion respected, light and dark.
+- Kit **local API** (vendored `vendor/hari-app-kit/local-api-base`): `/v1/system_stats`, `/v1/game_mode`, `/v1/game_detect`.
+- Endpoints ported: `/api/ready` (fixes the "Reconnecting..." pill), `/api/icons`, `/api/clips`, `/api/netstats`, `/api/bench/status`, crash event-log summary.
+- Notifications: update ready, high temperatures, problems (thresholds configurable); no file-arrival notifications. Soft sound cues with one mute switch.
+- Help: Report a problem (prefilled GitHub issue), Ask HariAI / Get HariAI card, Discord link setting.
+- "Set up by Hari" mode (hidden, 5-tap unlock): note, before/after, changelog.
+
+## [0.2.0] - unreleased
+
+### Changed
+- Electron shell is the Windows app: one lean window, API served in-process, **tray mode is opt-in** (default: closing the window quits;
+  with tray mode on, closing destroys the window and its renderer, only the tray icon stays). Sensors run only while the window is visible.
+- **Nothing starts at sign-in.** `PCManager-Helper` (logon task) is gone; `PCManager-Sensors` stays installed but has no trigger and is
+  started on demand by the app (`schtasks /run`) while it is open. Installer, uninstaller, selftest and README updated; the old helper
+  task is removed on upgrade.
+- Phone companion binds to 127.0.0.1 and the Tailscale address only (LAN addresses only when `phone.lan` is switched on); never all interfaces.
+- Hari Signature theme (light "Shore mist", dark "Dusk indigo", follows the system, toggle in the page) as one override stylesheet; Inter bundled locally.
+- AI, life, notes, inbox and voice routes answer 501 with a "Get HariAI" card (HariAI is a separate app).
+- Removed the macOS stub (the Mac app is native Swift).
+
+### Added
+- Node ports of history, journal, projects, updates, cleanup (list + confirmed Recycle Bin), storage, codestats, energy, games, report.
+- `electron-builder --win` works without Developer Mode (no executable editing); produces Setup and portable builds.
+
 ## [0.1.0] - 2026-11-30
 
 First public version, prepared from the private "Hari's Gift" build.

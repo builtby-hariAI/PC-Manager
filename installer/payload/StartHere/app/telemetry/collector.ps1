@@ -68,7 +68,6 @@ $ForegroundIgnore   = @('explorer','pwsh','powershell','conhost','ApplicationFra
                         'SearchHost','StartMenuExperienceHost','LockApp','dwm','TextInputHost','Idle','FanControl',
                         'Taskmgr','SystemSettings','WindowsTerminal','OpenConsole','Claude','msedge')
 
-New-Item -ItemType Directory -Force -Path $HistDir | Out-Null
 
 # ------------------------------------------------------------------ reparse-point guard (the data dir is user-writable;
 # this process is elevated, so never write/append/delete through a symlink or junction planted there)
@@ -80,12 +79,38 @@ function Test-Reparse([string]$p) {
     } catch { return $true }
     return $false
 }
+# EVERY component from the drive root down to the path is checked (not just the leaf and its parent): a swapped grandparent (ProgramData\PCManager -> junction)
+# would otherwise redirect all writes. Existing components only; a not-yet-created leaf is fine.
+function Test-ChainReparse([string]$p) {
+    $x = [IO.Path]::GetFullPath($p)
+    while ($x) {
+        if (Test-Reparse $x) { return $x }
+        $up = [IO.Path]::GetDirectoryName($x)
+        if (-not $up -or $up -eq $x) { break }
+        $x = $up
+    }
+    return $null
+}
 function Assert-Safe([string]$p) {
-    if ((Test-Reparse $p) -or (Test-Reparse ([IO.Path]::GetDirectoryName($p)))) { throw "refusing reparse point: $p" }
+    $hit = Test-ChainReparse $p
+    if ($hit) { throw "refusing reparse point: $hit (in the path of $p)" }
 }
+# Elevated: the data folder (and its parent) must be owned by Administrators/SYSTEM, i.e. created by the installer, never pre-created by a user.
+# settings.json, state.json and records.json are read back from here, so a user-owned tree must not be trusted.
+function Test-AdminOwned([string]$d) {
+    try {
+        $sid = (Get-Acl -LiteralPath $d).GetOwner([System.Security.Principal.SecurityIdentifier]).Value
+        return (@('S-1-5-32-544', 'S-1-5-18') -contains $sid)
+    } catch { return $false }
+}
+$IsElevated = $false
+try { $IsElevated = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator) } catch { }
 foreach ($d in @($Root, $HistDir, (Join-Path $HistDir 'archive'), (Join-Path $Root 'blackbox'), (Join-Path $Root 'crashes'))) {
-    if (Test-Reparse $d) { exit 3 }
+    if (Test-ChainReparse $d) { exit 3 }
 }
+if ($IsElevated -and -not ((Test-AdminOwned $Root) -and (Test-AdminOwned ([IO.Path]::GetDirectoryName($Root))))) { exit 4 }
+New-Item -ItemType Directory -Force -Path $HistDir | Out-Null
+if (Test-ChainReparse $HistDir) { exit 3 }
 
 # ------------------------------------------------------------------ logging
 $script:LastLogMsg = @{}

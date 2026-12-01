@@ -1,0 +1,11 @@
+#!/bin/sh
+# Built by Hari - MIT License
+# Runs test + scan before every push. Bypass only deliberately: git push --no-verify
+root=$(git rev-parse --show-toplevel)
+if command -v pwsh >/dev/null 2>&1; then
+  pwsh -NoProfile -File "$root/scripts/test.ps1" && pwsh -NoProfile -File "$root/scripts/scan.ps1"
+elif [ -x "$root/scripts/test.sh" ]; then
+  "$root/scripts/test.sh" && "$root/scripts/scan.sh"
+else
+  powershell -NoProfile -File "$root/scripts/test.ps1" && powershell -NoProfile -File "$root/scripts/scan.ps1"
+fi

@@ -1,0 +1,27 @@
+{
+  "name": "pc-manager",
+  "version": "0.2.0-beta.3",
+  "description": "PC Manager: dashboard, sensors, Game Mode and quick fixes for your PC. Built by Hari.",
+  "author": "Built by Hari",
+  "license": "MIT",
+  "private": true,
+  "main": "electron/main.js",
+  "homepage": "https://github.com/builtby-hariAI/PC-Manager",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/builtby-hariAI/PC-Manager.git"
+  },
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test electron/test/*.test.js electron/update/test/*.test.js electron/firstrun/test/*.test.js electron/share/test/*.test.js electron/welcome/test/*.test.js migrate/test/*.test.js vendor/hari-app-kit/packages/updater/test/updater.test.js vendor/hari-app-kit/packages/local-api-base/test/*.test.js fixes/test/*.test.js installer/test/*.test.js",
+    "dist:win:dir": "electron-builder --win --dir --publish never",
+    "dist:win": "electron-builder --win nsis portable --publish never"
+  },
+  "devDependencies": {
+    "electron": "33.4.11",
+    "electron-builder": "25.1.8"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11"
+  }
+}

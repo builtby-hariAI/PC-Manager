@@ -39,7 +39,7 @@ were edited on purpose. `-Repair -Force` puts every changed file back to the sna
 for Hari, not for the everyday repair button).
 
 If `code.needsAdmin` is not empty, the Program Files sensor code differs. The tool never elevates by itself.
-Show `code.adminCommand` (a ready `Start-Process ... -Verb RunAs` line) or offer a button that runs it, so the
+`code.adminCommand` is always null now (security review 3: no ready-made elevated line over a user-writable script). Tell the user to run the installer again, so the
 UAC prompt only appears when {{OWNER_PLAIN}} clicks.
 
 ## 2. Selftest (selftest\Test-PCManager.ps1, owned by the selftest agent)
