@@ -18,6 +18,20 @@ public struct NearbyPeer: Equatable, Sendable {
     }
     public var proto: String { info.proto }
     public var fingerprint: String { info.fingerprint }
+
+    /// The peer behind a typed or probed address, from its register answer. The answer was fetched without a
+    /// fingerprint check, so the fingerprint it claims is only believed when it is the certificate that connection
+    /// really showed (`certificate`: SHA-256 of the leaf, hex). Otherwise anyone answering the probe could claim the
+    /// fingerprint of a device we know and take its entry: that throws NearbyError.fingerprintMismatch.
+    static func probed(_ answer: NearbyInfo, certificate: String?, address: String, port: Int) throws -> NearbyPeer {
+        let claimed = nearbyNormFingerprint(answer.fingerprint)
+        guard let certificate, !claimed.isEmpty, nearbyConstantTimeEqual(claimed, nearbyNormFingerprint(certificate)) else {
+            throw NearbyError.fingerprintMismatch
+        }
+        var info = answer
+        info.proto = "https"     // it just answered over https; never downgrade on its say-so
+        return NearbyPeer(info: info, address: address, port: port)
+    }
 }
 
 public enum NearbyFileSource: Sendable {
@@ -34,7 +48,7 @@ public enum NearbyError: Error, Equatable, Sendable {
     case tooManyRequests        // 429
     case invalidBody            // 400
     case checksumMismatch       // 422
-    case fingerprintMismatch    // the peer's certificate is not the fingerprint we know
+    case fingerprintMismatch    // the peer's certificate is not the fingerprint we know, or not the one it claims
     case http(Int)
     case uploadFailed(Int)
     case cancelled

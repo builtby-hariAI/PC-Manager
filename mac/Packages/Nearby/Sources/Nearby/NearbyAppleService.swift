@@ -118,15 +118,16 @@ public final class NearbyService: @unchecked Sendable {
 
     public func refresh() { multicast?.announce(true) }
 
-    /// Add a typed "host[:port]" by registering with it. The fingerprint is learnt from the answer.
-    /// Throws NearbyError.invalidAddress when the text is not a usable address.
+    /// Add a typed "host[:port]" by registering with it. The fingerprint is learnt from the answer, and only believed
+    /// when it is the certificate the peer presented on that connection.
+    /// Throws NearbyError.invalidAddress when the text is not a usable address, and NearbyError.fingerprintMismatch
+    /// when the answer claims a fingerprint that is not its certificate (nothing is added or replaced then).
     public func addPeer(address: String) async throws -> NearbyPeer? {
         let (host, port) = try NearbyAddress.parse(address)
         let probe = NearbyPeer(info: NearbyInfo(alias: "?", fingerprint: "0", port: port), address: host, port: port, verifyFingerprint: false)
-        let r = try await currentTransport.request(to: probe, method: "POST", pathAndQuery: "\(NearbyProto.api)/register", body: myInfo.json())
-        guard r.status == 200, var info = NearbyInfo.parse(r.json) else { return nil }
-        info.proto = "https"     // it just answered over https; never downgrade on its say-so
-        let p = NearbyPeer(info: info, address: host, port: port)
+        let (r, certificate) = try await currentTransport.probe(to: probe, method: "POST", pathAndQuery: "\(NearbyProto.api)/register", body: myInfo.json())
+        guard r.status == 200, let info = NearbyInfo.parse(r.json) else { return nil }
+        let p = try NearbyPeer.probed(info, certificate: certificate, address: host, port: port)
         add(p, source: .typed); return p
     }
 

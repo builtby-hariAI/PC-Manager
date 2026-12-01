@@ -180,6 +180,8 @@ final class NearbyModel: ObservableObject {
                 else { manualAddress = "" }
             } catch NearbyError.invalidAddress {
                 status = "\"\(a)\" is not a valid address. Use host or host:port (port 1 to 65535), for example 192.168.1.20:53317."
+            } catch NearbyError.fingerprintMismatch {
+                status = "\(a) was not added: the identity it claims does not match its certificate."
             } catch { status = "Could not reach \(a)." }
         }
     }

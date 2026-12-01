@@ -182,8 +182,145 @@ final class PeerTableTests: XCTestCase {
     }
 }
 
+/// A typed or probed address is only believed when the fingerprint its register answer claims is the certificate the
+/// probe connection really showed. Pure logic: the observed fingerprint is passed in, no TLS and no Keychain.
+final class ProbedPeerTests: XCTestCase {
+    private let certA = String(repeating: "a1", count: 32), certB = String(repeating: "b2", count: 32)
+    private func answer(_ fp: String, proto: String = "https") -> NearbyInfo { NearbyInfo(alias: "Phone", fingerprint: fp, port: 53317, proto: proto) }
+
+    func testClaimedFingerprintThatIsNotTheCertificateIsRejected() {
+        // The impostor presents certificate A and claims the known device's fingerprint B.
+        XCTAssertThrowsError(try NearbyPeer.probed(answer(certB), certificate: certA, address: "100.64.0.9", port: 53317)) {
+            XCTAssertEqual($0 as? NearbyError, .fingerprintMismatch)
+        }
+        // No certificate was seen, or the claim has no hex digits at all: never accepted.
+        XCTAssertThrowsError(try NearbyPeer.probed(answer(certB), certificate: nil, address: "100.64.0.9", port: 53317))
+        XCTAssertThrowsError(try NearbyPeer.probed(answer("zz"), certificate: "", address: "100.64.0.9", port: 53317))
+        XCTAssertThrowsError(try NearbyPeer.probed(answer(certA + "00"), certificate: certA, address: "100.64.0.9", port: 53317))
+    }
+
+    func testMatchingFingerprintIsAccepted() throws {
+        let p = try NearbyPeer.probed(answer(certA.uppercased(), proto: "http"), certificate: certA, address: "100.64.0.9", port: 4000)
+        XCTAssertEqual(p.address, "100.64.0.9"); XCTAssertEqual(p.port, 4000)
+        XCTAssertEqual(p.proto, "https", "never downgraded on the answer's say-so")
+        XCTAssertTrue(p.verifyFingerprint, "later requests to it are pinned")
+        XCTAssertEqual(nearbyNormFingerprint(p.fingerprint), certA)
+    }
+
+    /// The attack end to end at the table: the real device B is known; an impostor answering a typed address with
+    /// certificate A cannot replace B's entry, and a peer that proves its own certificate only touches its own entry.
+    func testImpostorCannotReplaceAKnownEntry() throws {
+        var t = NearbyPeerTable()
+        let real = NearbyPeer(info: answer(certB), address: "10.0.0.2", port: 53317)
+        t.add(real, source: .verified)
+        XCTAssertThrowsError(try t.add(NearbyPeer.probed(answer(certB), certificate: certA, address: "100.64.0.66", port: 53317), source: .typed))
+        XCTAssertEqual(t.peers, [real])
+        t.add(try NearbyPeer.probed(answer(certA), certificate: certA, address: "100.64.0.66", port: 53317), source: .typed)
+        XCTAssertEqual(t.peers.count, 2)
+        XCTAssertEqual(t.map[certB], real, "the entry of another fingerprint is untouched")
+        // The real B answering at a new address (its certificate matches its claim) may move its own entry.
+        t.add(try NearbyPeer.probed(answer(certB), certificate: certB, address: "100.64.0.2", port: 53317), source: .typed)
+        XCTAssertEqual(t.map[certB]?.address, "100.64.0.2")
+    }
+}
+
 #if canImport(Network) && canImport(Security)
 import Network
+
+/// One URLSession (one connection pool) per trust policy. Sessions are made but no request is ever sent, and the
+/// trust decision is fed leaf fingerprints by hand: a real TLS handshake needs an identity from the Keychain, which
+/// tests must not touch. What is not covered here is URLSession itself calling the delegate for a new connection.
+final class TransportSessionIsolationTests: XCTestCase {
+    private let fpA = String(repeating: "a1", count: 32), fpB = String(repeating: "b2", count: 32)
+    private func peer(_ fp: String, _ address: String = "10.0.0.9", port: Int = 53317, verify: Bool = true) -> NearbyPeer {
+        NearbyPeer(info: NearbyInfo(alias: "x", fingerprint: fp, port: port), address: address, port: port, verifyFingerprint: verify)
+    }
+
+    func testSessionKeySeparatesPolicies() {
+        typealias T = NearbyURLSessionTransport
+        XCTAssertEqual(T.sessionKey(for: peer(fpA)), .pinned(host: "10.0.0.9", port: 53317, fingerprint: fpA))
+        XCTAssertEqual(T.sessionKey(for: peer(fpA)), T.sessionKey(for: peer(fpA.uppercased())), "same fingerprint, written differently")
+        XCTAssertNotEqual(T.sessionKey(for: peer(fpA)), T.sessionKey(for: peer(fpB)), "same host, other fingerprint")
+        XCTAssertNotEqual(T.sessionKey(for: peer(fpA)), T.sessionKey(for: peer(fpA, port: 4000)))
+        XCTAssertNotEqual(T.sessionKey(for: peer(fpA)), T.sessionKey(for: peer(fpA, "10.0.0.10")))
+        XCTAssertEqual(T.sessionKey(for: peer("0", verify: false)), .probe)
+        XCTAssertEqual(T.sessionKey(for: peer(fpA, verify: false)), .probe, "unverified is a probe whatever fingerprint it carries")
+    }
+
+    func testPinnedSessionsAreSharedOnlyForTheSamePolicy() throws {
+        let t = NearbyURLSessionTransport(withoutIdentity: ()); defer { t.shutdown() }
+        let a = try t.session(for: peer(fpA))
+        XCTAssertTrue(a === (try t.session(for: peer(fpA))), "same host, port and fingerprint: same pool")
+        let b = try t.session(for: peer(fpB))
+        XCTAssertFalse(a === b, "same host with another fingerprint must not share connections")
+        XCTAssertFalse(a === (try t.session(for: peer(fpA, port: 4000))))
+        XCTAssertFalse(a === (try t.session(for: peer(fpA, "10.0.0.10"))))
+    }
+
+    func testProbeSessionIsNeverUsedForPinnedWork() throws {
+        let t = NearbyURLSessionTransport(withoutIdentity: ()); defer { t.shutdown() }
+        let probe1 = try t.session(for: peer("0", verify: false))
+        let pinned = try t.session(for: peer(fpB))             // the fingerprint the probed host then claims
+        let probe2 = try t.session(for: peer("0", verify: false))
+        XCTAssertFalse(probe1 === pinned); XCTAssertFalse(probe2 === pinned)
+        XCTAssertFalse(probe1 === probe2, "every probe gets a session of its own")
+        XCTAssertTrue(pinned === (try t.session(for: peer(fpB))), "pinned work keeps its own session after probes")
+        XCTAssertEqual(t.pinnedSessionCount, 1, "probe sessions are not cached")
+    }
+
+    func testTrustDecisionBelongsToTheSession() throws {
+        let t = NearbyURLSessionTransport(withoutIdentity: ()); defer { t.shutdown() }
+        let pinnedB = try t.session(for: peer(fpB))
+        XCTAssertTrue(t.accepts(leafFingerprint: fpB, on: pinnedB))
+        XCTAssertFalse(t.accepts(leafFingerprint: fpA, on: pinnedB), "a session pinned to B never accepts the impostor's certificate A")
+        XCTAssertFalse(t.accepts(leafFingerprint: nil, on: pinnedB))
+        XCTAssertFalse(t.accepts(leafFingerprint: fpB, on: URLSession.shared), "a session without a policy is refused")
+
+        let seen = NearbyProbeCertificate()
+        let probe = try t.session(for: peer("0", verify: false), probe: seen)
+        XCTAssertNil(seen.fingerprint)
+        XCTAssertTrue(t.accepts(leafFingerprint: fpA, on: probe), "a probe accepts the unknown certificate")
+        XCTAssertEqual(seen.fingerprint, fpA, "and records what it saw")
+        XCTAssertTrue(t.accepts(leafFingerprint: fpA, on: probe))
+        XCTAssertFalse(t.accepts(leafFingerprint: fpB, on: probe), "one probe is bound to one certificate")
+        XCTAssertEqual(seen.fingerprint, fpA)
+        XCTAssertFalse(t.accepts(leafFingerprint: nil, on: probe))
+    }
+
+    func testPinnedSessionsAreBoundedAndTheOldestIsRetired() throws {
+        let t = NearbyURLSessionTransport(withoutIdentity: ()); defer { t.shutdown() }
+        let cap = NearbyURLSessionTransport.maxPinnedSessions
+        XCTAssertEqual(cap, 32)
+        let first = try t.session(for: peer(fpA, "10.0.1.0"))
+        for i in 1..<cap { _ = try t.session(for: peer(fpA, "10.0.1.\(i)")) }
+        XCTAssertEqual(t.pinnedSessionCount, cap)
+        XCTAssertTrue(first === (try t.session(for: peer(fpA, "10.0.1.0"))), "still cached, and now the most recently used")
+        _ = try t.session(for: peer(fpA, "10.0.2.0"))          // one too many: 10.0.1.1 is the least recently used
+        XCTAssertEqual(t.pinnedSessionCount, cap)
+        XCTAssertTrue(first === (try t.session(for: peer(fpA, "10.0.1.0"))), "the recently used one was kept")
+        _ = try t.session(for: peer(fpA, "10.0.1.1"))          // was retired: a new session, still within the cap
+        XCTAssertEqual(t.pinnedSessionCount, cap)
+    }
+
+    func testShutdownInvalidatesEverySession() throws {
+        let t = NearbyURLSessionTransport(withoutIdentity: ())
+        let pinned = try t.session(for: peer(fpA))
+        let probe = try t.session(for: peer("0", verify: false))
+        t.shutdown()
+        XCTAssertEqual(t.pinnedSessionCount, 0)
+        XCTAssertThrowsError(try t.session(for: peer(fpA))) { XCTAssertEqual($0 as? NearbyError, .cancelled) }
+        XCTAssertThrowsError(try t.session(for: peer("0", verify: false))) { XCTAssertEqual($0 as? NearbyError, .cancelled) }
+        // Both sessions report being invalid, after which their policies are forgotten (nothing is trusted on them).
+        let gone = expectation(description: "policies forgotten")
+        DispatchQueue.global().async {
+            for _ in 0..<200 where t.accepts(leafFingerprint: self.fpA, on: pinned) || t.accepts(leafFingerprint: self.fpA, on: probe) { usleep(10_000) }
+            gone.fulfill()
+        }
+        wait(for: [gone], timeout: 5)
+        XCTAssertFalse(t.accepts(leafFingerprint: fpA, on: pinned))
+        XCTAssertFalse(t.accepts(leafFingerprint: fpA, on: probe))
+    }
+}
 
 final class TransportRefusesHTTPTests: XCTestCase {
     func testPlainHTTPPeerIsRefused() {
