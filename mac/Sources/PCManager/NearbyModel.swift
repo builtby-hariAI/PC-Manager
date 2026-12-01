@@ -87,10 +87,17 @@ final class NearbyModel: ObservableObject {
             s.onPeersChanged = { [weak self] peers in
                 Task { @MainActor in self?.merge(peers) }
             }
+            s.onDiscoveryChanged = { [weak self, weak s] on in
+                Task { @MainActor in
+                    // Only while this service is the live one, and only over the listening line (not over a transfer's status).
+                    guard let self, let s, self.service === s, Self.isListeningStatus(self.status, alias: self.alias) else { return }
+                    self.status = Self.listeningStatus(alias: self.alias, discovery: on)
+                }
+            }
             try s.start()
             service = s
             running = true
-            status = "Listening as \"\(alias)\". Other devices on this network can see you."
+            status = Self.listeningStatus(alias: alias, discovery: s.discoveryAvailable)
             scanTailscale()
         } catch NearbyError.listenFailed(let why) {
             status = "Could not start Nearby share: the listener did not come up. Port 53317 may be in use by another app (\(why))."
@@ -101,6 +108,15 @@ final class NearbyModel: ObservableObject {
             service = nil
             running = false
         }
+    }
+
+    /// The status line while listening. Without multicast discovery nobody can see this Mac, so it must not say so.
+    nonisolated static func listeningStatus(alias: String, discovery: Bool) -> String {
+        discovery ? "Listening as \"\(alias)\". Other devices on this network can see you."
+                  : "Listening as \"\(alias)\". Automatic discovery is off on this network; add devices by address."
+    }
+    nonisolated static func isListeningStatus(_ status: String, alias: String) -> Bool {
+        status == listeningStatus(alias: alias, discovery: true) || status == listeningStatus(alias: alias, discovery: false)
     }
 
     func stop() {

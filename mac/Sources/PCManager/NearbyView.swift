@@ -52,19 +52,23 @@ struct NearbyView: View {
         .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [6]))
             .foregroundColor(targeted ? Theme.accent : Theme.border))
         .onDrop(of: [UTType.fileURL], isTargeted: $targeted) { providers in
-            var urls: [URL] = []
+            // loadObject calls back on arbitrary queues, so each provider writes only its own slot, under a lock.
+            let slots = DropSlots(count: providers.count)
             let group = DispatchGroup()
-            for p in providers {
+            for (i, p) in providers.enumerated() {
                 group.enter()
                 _ = p.loadObject(ofClass: URL.self) { url, _ in
                     if let url, url.isFileURL {
                         var isDir: ObjCBool = false
-                        if FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir), !isDir.boolValue { urls.append(url) }
+                        if FileManager.default.fileExists(atPath: url.path, isDirectory: &isDir), !isDir.boolValue { slots.set(i, url) }
                     }
                     group.leave()
                 }
             }
-            group.notify(queue: .main) { if !urls.isEmpty { model.droppedFiles = urls } }
+            group.notify(queue: .main) {
+                let urls = slots.urls
+                if !urls.isEmpty { model.droppedFiles = urls }
+            }
             return true
         }
     }
@@ -129,4 +133,13 @@ struct NearbyView: View {
         }
         .card()
     }
+}
+
+/// Results of a drop, one slot per provider, kept in drop order. Written from the providers' callback queues.
+final class DropSlots: @unchecked Sendable {
+    private let lock = NSLock()
+    private var slots: [URL?]
+    init(count: Int) { slots = Array(repeating: nil, count: count) }
+    func set(_ i: Int, _ url: URL) { lock.lock(); slots[i] = url; lock.unlock() }
+    var urls: [URL] { lock.lock(); defer { lock.unlock() }; return slots.compactMap { $0 } }
 }

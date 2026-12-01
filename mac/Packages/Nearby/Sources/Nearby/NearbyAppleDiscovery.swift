@@ -33,6 +33,10 @@ public final class NearbyMulticast: @unchecked Sendable {
     private let getInfo: @Sendable () -> NearbyInfo
     private let onHeard: @Sendable (NearbyDiscovery.Heard) -> Void
 
+    /// Reports whether the group is usable: true once it is ready, false when it fails or is waiting for a network
+    /// (no LAN multicast, or no entitlement). Set before start().
+    public var onAvailability: (@Sendable (Bool) -> Void)?
+
     public init(getInfo: @escaping @Sendable () -> NearbyInfo, onHeard: @escaping @Sendable (NearbyDiscovery.Heard) -> Void) {
         self.getInfo = getInfo; self.onHeard = onHeard
     }
@@ -46,6 +50,13 @@ public final class NearbyMulticast: @unchecked Sendable {
             guard let self, let content, case .hostPort(let host, _)? = msg.remoteEndpoint else { return }
             let addr = "\(host)".split(separator: "%").first.map(String.init) ?? "\(host)"
             if let heard = NearbyDiscovery.decode(content, ownFingerprint: self.getInfo().fingerprint, from: addr) { self.onHeard(heard) }
+        }
+        g.stateUpdateHandler = { [weak self] state in
+            switch state {
+            case .ready: self?.onAvailability?(true)
+            case .failed, .waiting: self?.onAvailability?(false)
+            default: break
+            }
         }
         g.start(queue: queue)
         group = g

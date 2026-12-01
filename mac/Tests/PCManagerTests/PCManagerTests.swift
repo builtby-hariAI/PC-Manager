@@ -5,6 +5,25 @@ import XCTest
 @testable import PCManager
 
 final class PCManagerTests: XCTestCase {
+    func testNearbyStatusDoesNotClaimVisibilityWithoutDiscovery() {
+        let on = NearbyModel.listeningStatus(alias: "Mac", discovery: true)
+        let off = NearbyModel.listeningStatus(alias: "Mac", discovery: false)
+        XCTAssertTrue(on.contains("can see you"))
+        XCTAssertFalse(off.contains("can see you"))
+        XCTAssertTrue(off.contains("Automatic discovery is off on this network; add devices by address"))
+        XCTAssertTrue(NearbyModel.isListeningStatus(on, alias: "Mac") && NearbyModel.isListeningStatus(off, alias: "Mac"))
+        XCTAssertFalse(NearbyModel.isListeningStatus("Sent 1 file(s) to Phone.", alias: "Mac"))
+    }
+
+    func testDropSlotsCollectFromManyQueuesInDropOrder() {
+        let n = 2000
+        let slots = DropSlots(count: n)
+        DispatchQueue.concurrentPerform(iterations: n) { i in
+            if i % 2 == 0 { slots.set(i, URL(fileURLWithPath: "/tmp/f\(i)")) }
+        }
+        XCTAssertEqual(slots.urls.map { $0.lastPathComponent }, stride(from: 0, to: n, by: 2).map { "f\($0)" })
+    }
+
     func testMarkdownBlocks() {
         let text = "# Title\n\nFirst line\nsecond line\n\n- one\n- two\n\n1. step a\n2. step b\n\n## Sub"
         let blocks = MarkdownBlocks.parse(text)

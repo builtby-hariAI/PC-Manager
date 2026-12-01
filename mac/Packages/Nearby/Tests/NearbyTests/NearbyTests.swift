@@ -194,6 +194,70 @@ final class TransportRefusesHTTPTests: XCTestCase {
     }
 }
 
+final class TransportRedirectTests: XCTestCase {
+    /// A peer that answers 307/308 must not be followed anywhere (least of all to http://): the delegate refuses.
+    func testEveryRedirectIsRefused() throws {
+        let t = NearbyURLSessionTransport(withoutIdentity: ())
+        let from = try XCTUnwrap(URL(string: "https://10.0.0.9:53317/api/localsend/v2/upload?sessionId=s&fileId=f&token=t"))
+        let task = URLSession.shared.dataTask(with: from)      // never resumed
+        defer { task.cancel() }
+        for (status, target) in [(307, "http://10.0.0.9:53317/steal"), (308, "http://evil.example/steal"), (302, "https://10.0.0.9:53317/other")] {
+            let resp = try XCTUnwrap(HTTPURLResponse(url: from, statusCode: status, httpVersion: "HTTP/1.1", headerFields: ["Location": target]))
+            var answered = false
+            var followed: URLRequest? = nil
+            t.urlSession(URLSession.shared, task: task, willPerformHTTPRedirection: resp, newRequest: URLRequest(url: try XCTUnwrap(URL(string: target)))) {
+                answered = true; followed = $0
+            }
+            XCTAssertTrue(answered, "\(status): the completion handler must be called")
+            XCTAssertNil(followed, "\(status) to \(target) must not be followed")
+        }
+    }
+}
+
+final class TransportShutdownTests: XCTestCase {
+    private let peer = NearbyPeer(info: NearbyInfo(alias: "x", fingerprint: "bb", port: 1), address: "127.0.0.1", port: 1)
+
+    func testRequestsFailCleanlyAfterShutdown() async {
+        let t = NearbyURLSessionTransport(withoutIdentity: ())
+        t.shutdown()
+        t.shutdown()                                           // twice is harmless
+        do {
+            _ = try await t.request(to: peer, method: "POST", pathAndQuery: "\(NearbyProto.api)/register", body: nil)
+            XCTFail("a shut down transport must not send")
+        } catch { XCTAssertEqual(error as? NearbyError, .cancelled) }
+        do {
+            _ = try await t.upload(to: peer, pathAndQuery: "\(NearbyProto.api)/upload", source: .data(name: "a", Data([1])), size: 1, progress: { _ in })
+            XCTFail("a shut down transport must not upload")
+        } catch { XCTAssertEqual(error as? NearbyError, .cancelled) }
+    }
+
+    /// The session holds its delegate (the transport) until it is invalidated: after shutdown() the transport is freed.
+    func testShutdownReleasesTheTransport() async {
+        weak var gone: NearbyURLSessionTransport?
+        do {
+            let t = NearbyURLSessionTransport(withoutIdentity: ())
+            gone = t
+            _ = try? await t.request(to: peer, method: "POST", pathAndQuery: "\(NearbyProto.api)/register", body: nil)   // makes the session; nothing listens on port 1
+            t.shutdown()
+        }
+        for _ in 0..<100 where gone != nil { try? await Task.sleep(nanoseconds: 50_000_000) }
+        XCTAssertNil(gone, "the invalidated session must let go of its delegate")
+    }
+
+    /// Without shutdown() the session keeps the transport alive: this is the leak the call in NearbyService.stop() closes.
+    func testSessionKeepsTheTransportUntilShutdown() async {
+        weak var kept: NearbyURLSessionTransport?
+        do {
+            let t = NearbyURLSessionTransport(withoutIdentity: ())
+            kept = t
+            _ = try? await t.request(to: peer, method: "POST", pathAndQuery: "\(NearbyProto.api)/register", body: nil)
+        }
+        try? await Task.sleep(nanoseconds: 300_000_000)
+        XCTAssertNotNil(kept)
+        kept?.shutdown()
+    }
+}
+
 final class ConnectionLimiterTests: XCTestCase {
     func testCaps() {
         var l = NearbyConnectionLimiter(maxTotal: 3, maxPerHost: 2)

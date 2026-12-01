@@ -12,13 +12,27 @@ public final class NearbyService: @unchecked Sendable {
     public let downloadsDir: URL
     private let identity: NearbyIdentity
     private let receiver: NearbyReceiver
-    private let transport: NearbyURLSessionTransport
+    private var transport: NearbyURLSessionTransport    // replaced on every start(), shut down on stop() (guarded by `lock`)
     private var server: NearbyServer?
     private var multicast: NearbyMulticast?
     private let lock = NSLock()
     private var table = NearbyPeerTable()               // by fingerprint (guarded by `lock`)
     private var replies = NearbyReplyLimiter()          // register replies per announcer address (guarded by `lock`)
     public var onPeersChanged: (@Sendable ([NearbyPeer]) -> Void)?
+    private var discovery = false                       // guarded by `lock`
+    /// False when multicast discovery is not working (no LAN multicast, no entitlement, group failed): other devices
+    /// cannot find this one by themselves, and only typed addresses work. Meaningful between start() and stop().
+    public var discoveryAvailable: Bool { lock.lock(); defer { lock.unlock() }; return discovery }
+    /// Called when discoveryAvailable changes after start() (the multicast group reports its state asynchronously).
+    public var onDiscoveryChanged: (@Sendable (Bool) -> Void)?
+    private func setDiscovery(_ on: Bool, from m: NearbyMulticast) {
+        lock.lock()
+        let changed = multicast === m && discovery != on
+        if changed { discovery = on }
+        lock.unlock()
+        if changed { onDiscoveryChanged?(on) }
+    }
+    private var currentTransport: NearbyURLSessionTransport { lock.lock(); defer { lock.unlock() }; return transport }
 
     /// `onIncoming` is the accept prompt (decline on no answer). `pin: nil` generates a random 6-digit PIN; pass "" to turn the PIN off.
     public init(alias: String, downloadsDir: URL, pin: String? = nil, deviceType: String = "mobile", deviceModel: String? = nil,
@@ -60,6 +74,10 @@ public final class NearbyService: @unchecked Sendable {
         let s = NearbyServer(identity: identity, receiver: receiver)
         try s.start(addresses: nearbyLocalIPv4Addresses())
         server = s
+        // A fresh transport per start: stop() invalidates the old one's session for good.
+        let t = NearbyURLSessionTransport(identity: identity)
+        lock.lock(); let old = transport; transport = t; lock.unlock()
+        old.shutdown()
         let m = NearbyMulticast(getInfo: { [myInfo] in myInfo }, onHeard: { [weak self] heard in
             guard let self else { return }
             self.add(heard.peer, source: .announce)
@@ -68,19 +86,27 @@ public final class NearbyService: @unchecked Sendable {
                 // Preferred reply: HTTP register to the announcer. Fallback: multicast reply with announce:false.
                 Task {
                     var p = heard.peer; p.verifyFingerprint = true
-                    let r = try? await self.transport.request(to: p, method: "POST", pathAndQuery: "\(NearbyProto.api)/register", body: self.myInfo.json())
+                    let r = try? await self.currentTransport.request(to: p, method: "POST", pathAndQuery: "\(NearbyProto.api)/register", body: self.myInfo.json())
                     if r?.status != 200 { self.multicast?.announce(false) }
                 }
             }
         })
-        try? m.start()     // no LAN multicast (or no entitlement): typed addresses still work
+        // No LAN multicast (or no entitlement): typed addresses still work, so the service keeps starting, but the
+        // failure is reported through discoveryAvailable instead of being hidden.
+        m.onAvailability = { [weak self, weak m] on in
+            guard let self, let m else { return }
+            self.setDiscovery(on, from: m)
+        }
+        lock.lock(); multicast = m; discovery = true; lock.unlock()   // set first: the group may report its state at once
+        do { try m.start() } catch { setDiscovery(false, from: m) }
         m.announce(true)
-        multicast = m
     }
 
     public func stop() {
-        multicast?.stop(); multicast = nil
+        lock.lock(); let m = multicast; multicast = nil; discovery = false; lock.unlock()
+        m?.stop()
         server?.stop(); server = nil
+        currentTransport.shutdown()     // cancels requests in flight and lets the session and the transport go
     }
 
     public func refresh() { multicast?.announce(true) }
@@ -90,7 +116,7 @@ public final class NearbyService: @unchecked Sendable {
     public func addPeer(address: String) async throws -> NearbyPeer? {
         let (host, port) = try NearbyAddress.parse(address)
         let probe = NearbyPeer(info: NearbyInfo(alias: "?", fingerprint: "0", port: port), address: host, port: port, verifyFingerprint: false)
-        let r = try await transport.request(to: probe, method: "POST", pathAndQuery: "\(NearbyProto.api)/register", body: myInfo.json())
+        let r = try await currentTransport.request(to: probe, method: "POST", pathAndQuery: "\(NearbyProto.api)/register", body: myInfo.json())
         guard r.status == 200, var info = NearbyInfo.parse(r.json) else { return nil }
         info.proto = "https"     // it just answered over https; never downgrade on its say-so
         let p = NearbyPeer(info: info, address: host, port: port)
@@ -99,7 +125,7 @@ public final class NearbyService: @unchecked Sendable {
 
     public func send(_ items: [NearbyFileSource], to peer: NearbyPeer, pin: String? = nil,
                      onProgress: @escaping @Sendable (NearbyProgress) -> Void = { _ in }) async throws -> NearbySendResult {
-        try await NearbySender(transport: transport, myInfo: myInfo).send(items, to: peer, pin: pin, onProgress: onProgress)
+        try await NearbySender(transport: currentTransport, myInfo: myInfo).send(items, to: peer, pin: pin, onProgress: onProgress)
     }
 }
 

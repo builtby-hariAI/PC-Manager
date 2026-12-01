@@ -10,23 +10,50 @@ import Security
 final class TaskBox: @unchecked Sendable { var task: URLSessionTask? }
 
 public final class NearbyURLSessionTransport: NSObject, NearbyTransport, URLSessionTaskDelegate, @unchecked Sendable {
-    private let identity: NearbyIdentity
+    private let identity: NearbyIdentity?
     private let lock = NSLock()
     private var expected: [Int: String] = [:]          // task id -> fingerprint to verify (absent = do not verify)
     private var progress: [Int: @Sendable (Int64) -> Void] = [:]
-    private lazy var session: URLSession = {
-        let cfg = URLSessionConfiguration.ephemeral
-        cfg.timeoutIntervalForRequest = Self.longTimeout   // prepare-upload waits for the owner; uploads are long
-        cfg.timeoutIntervalForResource = 7 * 24 * 3600
-        cfg.waitsForConnectivity = false
-        return URLSession(configuration: cfg, delegate: self, delegateQueue: nil)
-    }()
+    // The session keeps a strong reference to its delegate (this object) until it is invalidated, so it is made on
+    // first use and shutdown() must be called to let both go. Both fields are guarded by `lock`.
+    private var session: URLSession?
+    private var closed = false
 
     static let longTimeout: TimeInterval = 24 * 3600
     /// Timeout for every JSON request except prepare-upload (register, cancel): the peer answers at once or not at all.
     var shortTimeout: TimeInterval = 10
 
     public init(identity: NearbyIdentity) { self.identity = identity }
+    /// Tests only: no client certificate, so nothing touches the Keychain.
+    init(withoutIdentity: Void) { identity = nil }
+
+    /// Cancels every request in flight and invalidates the session, which also releases this object.
+    /// Final: later requests throw NearbyError.cancelled. Make a new transport to send again.
+    public func shutdown() {
+        lock.lock(); let s = session; session = nil; closed = true; lock.unlock()
+        s?.invalidateAndCancel()
+    }
+
+    /// Builds a task on the live session, under the lock so it cannot race shutdown() (a task made on an
+    /// invalidated session raises), and records the fingerprint to verify and the progress callback for it.
+    private func makeTask(for peer: NearbyPeer, progress: (@Sendable (Int64) -> Void)? = nil,
+                          _ build: (URLSession) -> URLSessionTask) throws -> URLSessionTask {
+        lock.lock(); defer { lock.unlock() }
+        if closed { throw NearbyError.cancelled }
+        let s: URLSession
+        if let live = session { s = live } else {
+            let cfg = URLSessionConfiguration.ephemeral
+            cfg.timeoutIntervalForRequest = Self.longTimeout   // prepare-upload waits for the owner; uploads are long
+            cfg.timeoutIntervalForResource = 7 * 24 * 3600
+            cfg.waitsForConnectivity = false
+            s = URLSession(configuration: cfg, delegate: self, delegateQueue: nil)
+            session = s
+        }
+        let t = build(s)
+        if peer.proto == "https" && peer.verifyFingerprint { expected[t.taskIdentifier] = nearbyNormFingerprint(peer.fingerprint) }
+        if let progress { self.progress[t.taskIdentifier] = progress }
+        return t
+    }
 
     /// The request URL for a peer. An IPv6 literal (the address contains ":") is put in brackets, as a URL needs.
     static func url(for peer: NearbyPeer, pathAndQuery: String) -> URL? {
@@ -56,10 +83,14 @@ public final class NearbyURLSessionTransport: NSObject, NearbyTransport, URLSess
         let box = TaskBox()
         let (data, resp) = try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { (k: CheckedContinuation<(Data, URLResponse), Error>) in
-                let t = session.dataTask(with: r) { d, resp, e in
-                    if let e = e { k.resume(throwing: e) } else { k.resume(returning: (d ?? Data(), resp!)) }
-                }
-                box.task = t; arm(t, peer); t.resume()
+                do {
+                    let t = try makeTask(for: peer) { s in
+                        s.dataTask(with: r) { d, resp, e in
+                            if let e = e { k.resume(throwing: e) } else { k.resume(returning: (d ?? Data(), resp!)) }
+                        }
+                    }
+                    box.task = t; t.resume()
+                } catch { k.resume(throwing: error) }
             }
         } onCancel: { box.task?.cancel() }
         return NearbyResponse((resp as? HTTPURLResponse)?.statusCode ?? 0, try? JSONValue.parse(data))
@@ -73,19 +104,16 @@ public final class NearbyURLSessionTransport: NSObject, NearbyTransport, URLSess
             let done: @Sendable (Data?, URLResponse?, Error?) -> Void = { _, resp, e in
                 if let e = e { k.resume(throwing: e) } else { k.resume(returning: (resp as? HTTPURLResponse)?.statusCode ?? 0) }
             }
-            let t: URLSessionUploadTask
-            switch source {
-            case .file(let u): t = session.uploadTask(with: r, fromFile: u, completionHandler: done)   // streamed from disk
-            case .data(_, let d): t = session.uploadTask(with: r, from: d, completionHandler: done)
-            }
-            arm(t, peer); lock.lock(); self.progress[t.taskIdentifier] = progress; lock.unlock()
-            t.resume()
+            do {
+                let t = try makeTask(for: peer, progress: progress) { s in
+                    switch source {
+                    case .file(let u): return s.uploadTask(with: r, fromFile: u, completionHandler: done)   // streamed from disk
+                    case .data(_, let d): return s.uploadTask(with: r, from: d, completionHandler: done)
+                    }
+                }
+                t.resume()
+            } catch { k.resume(throwing: error) }
         }
-    }
-
-    private func arm(_ t: URLSessionTask, _ peer: NearbyPeer) {
-        lock.lock(); defer { lock.unlock() }
-        if peer.proto == "https" && peer.verifyFingerprint { expected[t.taskIdentifier] = nearbyNormFingerprint(peer.fingerprint) }
     }
 
     // MARK: delegate
@@ -94,6 +122,7 @@ public final class NearbyURLSessionTransport: NSObject, NearbyTransport, URLSess
                            completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
         switch challenge.protectionSpace.authenticationMethod {
         case NSURLAuthenticationMethodClientCertificate:
+            guard let identity else { return completionHandler(.performDefaultHandling, nil) }
             completionHandler(.useCredential, URLCredential(identity: identity.secIdentity, certificates: nil, persistence: .none))
         case NSURLAuthenticationMethodServerTrust:
             guard let trust = challenge.protectionSpace.serverTrust else { return completionHandler(.cancelAuthenticationChallenge, nil) }
@@ -108,6 +137,14 @@ public final class NearbyURLSessionTransport: NSObject, NearbyTransport, URLSess
         default:
             completionHandler(.performDefaultHandling, nil)
         }
+    }
+
+    /// No redirect is ever followed. requireHTTPS only checks the first request, and LocalSend never redirects, so a
+    /// peer answering 307/308 to an http:// (or any other) URL must not be sent the file or the device info again.
+    /// The task ends with the 3xx answer itself, which callers treat as a failed request.
+    public func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                           newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+        completionHandler(nil)
     }
 
     public func urlSession(_ session: URLSession, task: URLSessionTask, didSendBodyData bytesSent: Int64, totalBytesSent: Int64, totalBytesExpectedToSend: Int64) {
