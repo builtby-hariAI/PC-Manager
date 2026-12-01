@@ -22,7 +22,8 @@ test('cardMode: offer only when sensors are unavailable (or no CPU temperature) 
   assert.equal(m({ sensorsAvailable: true, cpuTempC: null }), 'offer', 'collector answers but no CPU temperature');
   assert.equal(m({ sensorsAvailable: true, cpuTempC: 54 }), null, 'everything works: no card');
   assert.equal(m({ sensorsAvailable: false, cpuTempC: null, taskInstalled: true }), 'installed', 'task is there: offer Undo, not the install');
-  assert.equal(m({ sensorsAvailable: true, cpuTempC: 54, taskInstalled: true }), 'installed');
+  assert.equal(m({ sensorsAvailable: true, cpuTempC: 54, taskInstalled: true }), null, 'sensors work (even with the task installed): card hidden');
+  assert.equal(m({ sensorsAvailable: true, cpuTempC: 54, state: 'idle' }), null, 'sensors available -> card hidden');
   assert.equal(m({ state: 'running' }), 'progress');
   assert.equal(m({ state: 'verifying', sensorsAvailable: true, cpuTempC: 50 }), 'progress');
   for (const s of ['done', 'partial', 'failed', 'declined', 'needsPwsh', 'removed']) assert.equal(m({ state: s, sensorsAvailable: true, cpuTempC: 50 }), 'result', s);
@@ -70,7 +71,7 @@ test('install, anchor current: one elevation of sensors-run.ps1, then verifies c
   const s = await flow.status();
   assert.equal(s.state, 'done'); assert.equal(s.mode, 'result'); assert.equal(s.cpuTempC, 61); assert.match(s.message, /CPU temperature is now showing/);
   assert.equal((await flow.act('dismiss')).state, 'idle');
-  assert.equal((await flow.status()).mode, 'installed', 'after dismiss the task is there: Undo is offered');
+  assert.equal((await flow.status()).mode, null, 'after dismiss, sensors work: the card is gone');
 });
 
 test('install, anchor stale: the one-time setup carries the install as its second step (still ONE prompt)', async () => {
@@ -109,7 +110,7 @@ test('a build without the collector files fails up front, with no prompt', async
 
 test('remove: stops the collector, elevates Remove, ends as removed with no task', async () => {
   const { flow, calls } = fakes({ hasTask: true });
-  assert.equal((await flow.status()).mode, 'installed');
+  assert.equal((await flow.status()).mode, 'installed', 'task there, sensors not answering');
   await flow.act('remove'); await flow.whenIdle();
   assert.deepEqual(calls.filter((c) => c[0] === 'elevate'), [['elevate', 'sensors-run.ps1', ['-Action', 'Remove']]]);
   assert.ok(calls.some((c) => c[0] === 'stop'));

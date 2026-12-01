@@ -19,14 +19,14 @@ const RESULT = new Set(['done', 'partial', 'failed', 'declined', 'needsPwsh', 'r
 //   offer      sensors are unavailable (no collector reading, or no CPU temperature) and the task is not installed
 //   progress   the flow is running (waiting for the prompt, or verifying)
 //   result     the flow just finished (done / partial / failed / declined / removed); stays until dismissed
-//   installed  the task exists: a small "detailed sensors are on" line with the Undo button
+//   installed  the task exists but sensors are still unavailable: a small line with the Undo button (never shown while sensors work)
 function cardMode({ state = 'idle', sensorsAvailable = false, cpuTempC = null, taskInstalled = false, supported = true } = {}) {
   if (!supported) return null;
   if (BUSY.has(state)) return 'progress';
   if (RESULT.has(state)) return 'result';
-  if (taskInstalled) return 'installed';
-  if (!sensorsAvailable || cpuTempC == null) return 'offer';
-  return null;
+  if (sensorsAvailable && cpuTempC != null) return null;   // sensors already work: no card (Undo is shown only in the result of a flow run in this session)
+  if (taskInstalled) return 'installed';   // the task exists but the collector is not answering right now: Undo, not a second install
+  return 'offer';
 }
 
 // pure: process exit code of the elevated step -> flow result
