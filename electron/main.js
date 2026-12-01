@@ -9,26 +9,28 @@ if (process.platform !== 'win32') {   // the Mac app is native Swift now; this s
   app.whenReady().then(() => { dialog.showErrorBox('PC Manager', 'This build is for Windows. On a Mac, use the native PC Manager app.'); app.quit(); });
   return;
 }
+// Modules only needed late (updater, local API, sharing, about box, welcome) load on first use: a Proxy that requires on first property access.
+const lazy = (file) => { let m = null; return new Proxy({}, { get: (_t, k) => (m || (m = require(file)))[k] }); };
 const platform = require('./platform');
 const cleanup = require('./api/cleanup');
 const settings = require('./settings');
 const router = require('./api/router');
 const page = require('./page');
-const updates = require('./update');
-const updateBadge = require('./update/badge');
-const logs = require('./update/logs');
-const licenses = require('./licenses');
+const updates = lazy('./update');
+const updateBadge = lazy('./update/badge');
+const logs = lazy('./update/logs');
+const licenses = lazy('./licenses');
 const firstrun = require('./firstrun');
-const firstrunWindow = require('./firstrun/confirm');
+const firstrunWindow = lazy('./firstrun/confirm');
 const home = require('./home/home');
-const welcome = require('./welcome');
+const welcome = lazy('./welcome');
 const setupbyhari = require('./api/setupbyhari');
 const gamemode = require('./api/gamemode');
-const localapi = require('./api/localapi');
+const localapi = lazy('./api/localapi');
 const stats = require('./api/stats');
-const telemetry = require('./api/telemetry');
+const telemetry = lazy('./api/telemetry');
 const notify = require('./notify');
-const shareStats = require('./share');
+const shareStats = lazy('./share');
 
 const SCHEME = 'pcm';
 const ORIGIN = `${SCHEME}://app`;
@@ -40,7 +42,7 @@ protocol.registerSchemesAsPrivileged([{ scheme: SCHEME, privileges: { standard: 
 
 // RAM: no GPU-heavy extras, no background networking we do not use
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion,MediaRouter,OptimizationHints,Translate');
-app.commandLine.appendSwitch('js-flags', '--max-old-space-size=192');
+app.commandLine.appendSwitch('js-flags', '--max-old-space-size=192 --max-semi-space-size=1');
 // Software rendering: measured on this PC, it cuts private memory by about 100 MB (window open 167 vs 266 MB, tray 104 vs 208 MB) because the
 // GPU process stays tiny. The dashboard is charts and cards, not 3D. PCM_GPU=on turns hardware acceleration back on.
 if (process.env.PCM_GPU !== 'on') app.disableHardwareAcceleration();
@@ -181,7 +183,7 @@ function startServices() {
       return { close: r.response === 0, remember: r.checkboxChecked };
     },
   });
-  if (settings.load().ui['ui.localApi'] !== false) localapi.start({ userData: app.getPath('userData'), version: app.getVersion() }).catch(() => {});   // no API, no problem: the app still works
+  if (settings.load().ui['ui.localApi'] !== false) setTimeout(() => localapi.start({ userData: app.getPath('userData'), version: app.getVersion() }).catch(() => {}), 8000);   // after first paint; no API, no problem: the app still works
   const n = notify.create({
     settings: () => settings.load(),
     notify: ({ title, body, silent }) => { try { if (Notification.isSupported()) new Notification({ title, body, silent, icon: nativeImage.createFromPath(brandIcon(256)) }).show(); } catch { /* no toast */ } },
@@ -256,9 +258,9 @@ app.whenReady().then(async () => {
   createWindow();
   syncTray();
   app.on('second-instance', showWindow);
-  startUpdates();
+  setTimeout(startUpdates, 15000);   // after first paint: the updater (electron-updater + kit) is a big load and nothing needs it sooner
 });
 
 // default: closing the window quits. Tray mode: the window is gone (renderer destroyed) but the app and its tray icon stay.
 app.on('window-all-closed', () => { platform.stopCollector(); if (!trayOn()) app.quit(); });
-app.on('before-quit', () => { platform.stopCollector({ sync: true }); require('./api/gamedetect').stopWatcher(); localapi.stop().catch(() => {}); if (shareSvc) shareSvc.stop(); });
+app.on('before-quit', () => { platform.stopCollector({ sync: true }); require('./api/gamedetect').stopWatcher(); try { localapi.stop().catch(() => {}); } catch { /* never started */ } if (shareSvc) shareSvc.stop(); });
