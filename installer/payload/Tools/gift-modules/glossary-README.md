@@ -5,7 +5,7 @@ Content for the (i) hover explanations. Source: `glossary.json` in this folder.
 Each id maps to `{ term, short, normal, worry, category }`.
 - `short`: one sentence, what it is.
 - `normal`: what is normal on this PC (temperatures in both °C and °F).
-- `worry`: when to worry and what to do, pointing to app buttons by name (Health Check, Repair, Cleanup, Updates panel, Crash Black Box, PC Journal, Benchmark).
+- `worry`: when to worry and what to do, pointing to app buttons by name (Diagnostics, Repair, Cleanup, Updates panel, Crash Black Box, PC Journal, Benchmark).
 
 Suggested lookup: `glossary[id]`; fall back to hiding the (i) if an id is missing.
 Crash codes use lowercase hex ids (`crash.0x1a`, `crash.0xd1`), so lowercase a bugcheck code before looking it up.
@@ -116,7 +116,7 @@ Total entries: 274
 - `win.task-manager`: Task Manager
 - `win.safe-mode`: Safe Mode
 
-## Health checks (28)
+## Diagnostics (28)
 
 - `health.status`: Check result (OK / Warning / Problem)
 - `health.gpu-temp`: GPU temperature check
@@ -145,7 +145,7 @@ Total entries: 274
 - `health.refresh-rate`: Refresh rate check
 - `health.power-plan`: Power plan check
 - `health.smart`: Drive health check
-- `health.run`: Run Health Check
+- `health.run`: Run Diagnostics
 
 ## Crashes (21)
 
@@ -300,7 +300,7 @@ Total entries: 274
 - `gift.sessions`: Gaming sessions
 - `gift.records`: Records
 - `gift.blackbox`: Crash Black Box
-- `gift.healthcheck`: Health Check
+- `gift.healthcheck`: Diagnostics
 - `gift.benchmark`: Benchmark
 - `bench.score`: Benchmark score
 - `bench.cpu-single`: CPU single-core score

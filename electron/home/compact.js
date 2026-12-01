@@ -211,7 +211,7 @@
     themeLabel();
     $('theme').addEventListener('click', function () {
       var r = document.documentElement, dark = r.getAttribute('data-theme') === 'dark', nx = dark ? 'light' : 'dark';
-      r.setAttribute('data-theme', nx); try { localStorage.setItem('hg-theme-v2', nx); } catch (e) { /* private mode */ }
+      r.setAttribute('data-theme', nx); try { localStorage.setItem('hg-theme-v2', nx); localStorage.setItem('hg-theme-picked', '1'); } catch (e) { /* private mode */ }
       themeLabel();
     });
   }

@@ -454,7 +454,7 @@ elseif ($DryRun) {
 Step '7. Desktop shortcuts'
 $wscript = "$env:WINDIR\System32\wscript.exe"
 $links = @(
-    @{ Path = (Join-Path $Desktop "$app.lnk"); Args = "`"$AppDir\Start-PCManager.vbs`""; Wd = $AppDir; Icon = "$env:WINDIR\System32\imageres.dll,204"; Desc = "$app (offline)" },
+    @{ Path = (Join-Path $Desktop "$app.lnk"); Args = "`"$AppDir\Start-PCManager.vbs`""; Wd = $AppDir; Icon = $(if (Test-Path -LiteralPath (Join-Path $AppDir 'pc-manager.ico')) { Join-Path $AppDir 'pc-manager.ico' } else { "$env:WINDIR\System32\imageres.dll,204" }); Desc = "$app (offline)" },
     @{ Path = (Join-Path $Desktop 'Game Mode.lnk'); Args = "`"$GameDir\Game Mode.vbs`""; Wd = $GameDir; Icon = "$env:WINDIR\System32\ddores.dll,29"; Desc = 'Game Mode: close background apps before playing' }
 )
 $sh = New-Object -ComObject WScript.Shell

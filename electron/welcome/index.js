@@ -17,6 +17,7 @@ const JS = 'text/javascript; charset=utf-8', CSS = 'text/css; charset=utf-8', JS
 const FILES = {
   '/welcome/boot.js': [path.join(__dirname, 'boot.js'), JS],
   '/welcome/welcome.css': [path.join(__dirname, 'welcome.css'), CSS],
+  '/welcome/sensor-step.js': [path.join(__dirname, 'sensor-step.js'), JS],
   '/welcome/en.json': [path.join(__dirname, 'en.json'), JSON_T],
   '/welcome/kit-en.json': [path.join(KIT, 'locales', 'en.json'), JSON_T],
   '/welcome/kit/t.js': [path.join(UI, 't.js'), JS],
@@ -45,12 +46,13 @@ function markFresh(store) {
 }
 
 // -> { status, type, body, csp?, noStore? } or null when the path is not ours. note() returns the note text or ''.
-function serve(pathname, { token, note }) {
+function serve(pathname, { token, note, prefill }) {
   if (pathname === '/welcome' || pathname === '/welcome/') {
     const html = fs.readFileSync(path.join(__dirname, 'welcome.html'), 'utf8').replace('__HG_TOKEN__', htmlEsc(token));
     return { status: 200, type: 'text/html; charset=utf-8', body: html, csp: CSP, noStore: true };
   }
   if (pathname === '/welcome/note') return { status: 200, type: JSON_T, body: JSON.stringify({ note: (note && note()) || '' }), noStore: true };
+  if (pathname === '/welcome/prefill') { let name = ''; try { name = (prefill && prefill()) || ''; } catch { /* none */ } return { status: 200, type: JSON_T, body: JSON.stringify({ name: String(name) }), noStore: true }; }
   const f = Object.prototype.hasOwnProperty.call(FILES, pathname) ? FILES[pathname] : null;
   if (!f) return null;
   try { return { status: 200, type: f[1], body: fs.readFileSync(f[0]), noStore: false }; } catch { return { status: 404, type: 'text/plain', body: 'Not found' }; }

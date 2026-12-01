@@ -86,6 +86,8 @@ These belong to the AI / life / notes add-ons and moved to HariAI (a separate ap
 | Method | Path | What |
 |---|---|---|
 | GET | `/api/home` | live stats for the compact home (CPU, GPU, RAM, temps, fans, drives) + Game Mode state |
+| GET | `/api/sensors/setup` | state of the "Turn on detailed sensors" home card: `mode` offer / progress / result / installed / null, `state`, `message`, `taskInstalled`, `cpuTempC` |
+| POST | `/api/sensors/setup` `{action}` | `install` / `remove` start the flow (ONE UAC prompt: sensors-run.ps1 from the admin-owned trusted folder, or the one-time setup carrying it when the anchor is stale; rate limited), `dismiss` clears a result. `network.rxBps/txBps` in `/api/home` and `/v1/system_stats` come from `netstat -e` deltas and need no admin |
 | GET/POST | `/api/gamemode` `{active, browsers?, remember?, dryRun?}` | Game Mode on/off. Also the actions `game-mode-engage` / `game-mode-restore` |
 | POST | `/api/ready/fix` `{id}` | whitelist: `start-ollama`, `start-sensors` |
 | GET | `/api/help` | Report-a-problem issue URL (prefilled), Ask HariAI availability / Get HariAI card, Discord link |

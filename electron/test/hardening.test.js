@@ -119,7 +119,8 @@ test('licences: the package ships licenses/ and the generated notices; About > L
   const text = lic.collect({ resources: null, appRoot: root });
   assert.match(text, /LICENSE-MPL-2\.0\.txt/); assert.match(text, /Apache/);
   assert.ok(lic.html('<b>&').includes('&lt;b&gt;&amp;'), 'text is escaped');
-  assert.match(fs.readFileSync(path.join(root, 'electron', 'main.js'), 'utf8'), /'Licenses\.\.\.'/);
+  assert.match(fs.readFileSync(path.join(root, 'electron', 'main.js'), 'utf8'), /pcm:licenses/);   // About is an in-app card; its Licenses button opens the Licenses window
+  assert.match(fs.readFileSync(path.join(root, 'electron', 'chrome', 'about.js'), 'utf8'), /'Licenses'/);
   const inst = fs.readFileSync(path.join(root, 'installer', 'Install-PCManager.ps1'), 'utf8');
   assert.ok(/Mole is a free, open-source clean-up tool \(GPL-3\.0/.test(inst) && !/Mole[^\n]*MIT licence/.test(inst));
 });

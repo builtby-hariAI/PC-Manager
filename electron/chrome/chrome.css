@@ -50,3 +50,13 @@ body.win-blur .pcm-wc-btn:hover { opacity: 1; }
   .pcm-in { animation: pcm-in var(--dur-3) var(--ease) both; }
 }
 @keyframes pcm-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* ---------- About card (about.js) ---------- */
+.pcm-about-back { position: fixed; inset: var(--bar-h, 40px) 0 0 0; z-index: 2147482000; display: grid; place-items: center; padding: var(--s-4); background: color-mix(in srgb, var(--shade) 38%, transparent); }
+.pcm-about { width: min(360px, 100%); background: var(--sf); color: var(--tx); border-radius: var(--r-lg); box-shadow: var(--e-card), 0 18px 48px color-mix(in srgb, var(--shade) 30%, transparent); padding: var(--s-6); display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--s-2); }
+.pcm-about-icon { width: 72px; height: 72px; border-radius: var(--r); }
+.pcm-about-h { margin: var(--s-2) 0 0; font-size: var(--fs-2xl); font-weight: var(--fw-s); }
+.pcm-about p { margin: 0; }
+.pcm-about-by { font-weight: var(--fw-s); }
+.pcm-about-link { color: var(--a); font-size: var(--fs-sm); }
+.pcm-about-actions { display: flex; gap: var(--s-2); margin-top: var(--s-4); }

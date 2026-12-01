@@ -70,7 +70,7 @@ function patch(body) {
         if (typeof v === 'string' && /^[A-Za-z0-9 '-]{1,40}$/.test(v.trim())) cur.appName = v.trim(); else err.push("appName: 1-40 letters, numbers, spaces, ' or -");
         break;
       case 'iconId': if (typeof v === 'string' && /^[a-z0-9-]{1,30}$/.test(v)) cur.iconId = v; else err.push('iconId: unknown icon'); break;
-      case 'theme': if (['auto', 'dark', 'light'].includes(v)) cur.theme = v; else err.push('theme: auto, dark or light'); break;
+      case 'theme': if (['auto', 'dark', 'light'].includes(v)) { cur.theme = v; if (v !== 'auto') cur.ui['ui.themePicked'] = true; } else err.push('theme: auto, dark or light'); break;
       case 'accent': if (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v)) cur.accent = v; else err.push('accent: #rrggbb'); break;
       case 'historyDays': if (isInt(v, 0, 36500)) cur.historyDays = v; else err.push('historyDays: whole number 0 (forever) to 36500'); break;
       case 'alerts':
@@ -103,6 +103,16 @@ function patch(body) {
   return { ok: true, settings: cur, ignored };
 }
 
+// One time (Beta 3 upgraders): the old page wrote a dark theme for everyone, so a theme nobody hand-picked is cleared and the app follows Windows ("Match Windows").
+// A theme counts as picked once the person chose light or dark themselves (ui["ui.themePicked"]). ui["ui.themeFix"] makes this run once.
+function migrateTheme() {
+  const ui = load().ui;
+  if (ui['ui.themeFix'] === 1) return false;
+  const body = { ui: { 'ui.themeFix': 1 } };
+  if (ui['ui.themePicked'] !== true) { body.theme = 'auto'; body.ui['ui.windowTheme'] = null; }
+  return patch(body).ok === true;
+}
+
 const showBuiltByHari = () => load().ui['ui.showBuiltByHari'] !== false;
 
-module.exports = { init, load, patch, showBuiltByHari, onChange, isFresh };
+module.exports = { init, load, patch, showBuiltByHari, onChange, isFresh, migrateTheme };

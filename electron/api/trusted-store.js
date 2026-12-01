@@ -25,15 +25,24 @@ const unpacked = (p) => p.replace('app.asar' + path.sep, 'app.asar.unpacked' + p
 function trustedRoot(env = process.env) { return path.join(env.ProgramData || 'C:\\ProgramData', 'PCManager', 'trusted'); }
 
 // the files that make up the anchor: [{ rel, src, sha }]. gm + fix scripts use the hashes baked into the app; the catalog and the two runners are hashed here.
-function expectedFiles({ adminDir, fixesDir, catalogFile, gmFile, gmHashes, fixHashes, read = hashFile, list = (d) => fs.readdirSync(d) }) {
+function expectedFiles({ adminDir, fixesDir, catalogFile, gmFile, gmHashes, fixHashes, telemetryDir, read = hashFile, list = (d) => fs.readdirSync(d), exists = fs.existsSync }) {
   const out = [];
   for (const n of ['gm-run.ps1', 'fix-run.ps1']) out.push({ rel: n, src: path.join(adminDir, n), sha: read(path.join(adminDir, n)) });
   const gmName = path.basename(gmFile);
   out.push({ rel: 'gm/' + gmName, src: gmFile, sha: (gmHashes || {})[gmName] });
   out.push({ rel: 'fixes/catalog.json', src: catalogFile, sha: read(catalogFile) });
   for (const n of list(fixesDir).filter((x) => /\.ps1$/i.test(x)).sort()) out.push({ rel: 'fixes/' + n, src: path.join(fixesDir, n), sha: (fixHashes || {})[n] });
+  // the sensors runner and the collector (the PCManager-Sensors install, sensors-run.ps1). Optional: only when this build ships them.
+  const sr = path.join(adminDir, 'sensors-run.ps1');
+  if (exists(sr)) {
+    out.push({ rel: 'sensors-run.ps1', src: sr, sha: read(sr) });
+    if (telemetryDir && exists(path.join(telemetryDir, 'collector.ps1'))) {
+      for (const n of SENSOR_FILES) { const p = path.join(telemetryDir, ...n.split('/')); if (exists(p)) out.push({ rel: 'telemetry/' + n, src: p, sha: read(p) }); }
+    }
+  }
   return out;
 }
+const SENSOR_FILES = ['collector.ps1', 'alerts.ps1', 'blackbox.ps1', 'lib/BlackSharp.Core.dll', 'lib/DiskInfoToolkit.dll', 'lib/HidSharp.dll', 'lib/LibreHardwareMonitorLib.dll', 'lib/RAMSPDToolkit-NDD.dll'];
 
 function create(o = {}) {
   const env = o.env || process.env;
@@ -62,12 +71,15 @@ function create(o = {}) {
   const launch = (file, args, ms) => exec(psPath, ['-NoProfile', '-Command', runAsCommand(file, args)], ms);
 
   // ONE UAC prompt: install / refresh the anchor. Explicit user action only.
-  async function setup() {
+  // after: '' | 'SensorsInstall' | 'SensorsRemove' = also run sensors-run.ps1 from the fresh trusted copy in the SAME elevated process (still one prompt).
+  async function setup(after = '') {
+    if (!['', 'SensorsInstall', 'SensorsRemove'].includes(after)) throw new Error('bad after');
     const want = wanted();
     if (want.some((f) => !f.sha)) return { ok: false, error: 'No baked hash for a script: run node scripts/fix-hashes.js' };
     const spec = Buffer.from(JSON.stringify({ files: want.map((f) => ({ rel: f.rel, src: f.src, sha: f.sha })) }), 'utf8').toString('base64');
     if (spec.length > 24000) return { ok: false, error: 'The admin setup is too large.' };
-    const r = await launch(o.setupScript || path.join(o.sources.adminDir, 'trust-setup.ps1'), ['-Spec', spec], 300000);
+    const r = await launch(o.setupScript || path.join(o.sources.adminDir, 'trust-setup.ps1'), ['-Spec', spec, ...(after ? ['-After', after] : [])], 300000);
+    if (after) return { ok: r.exit === 0 && status().state === 'ok', exit: r.exit, declined: r.exit === 1, needsPwsh: r.exit === 7 };   // 1 = UAC refused / PowerShell failed to start, 7 = no PowerShell 7
     return r.exit === 0 && status().state === 'ok' ? { ok: true } : { ok: false, declined: r.exit !== 0 };
   }
 
@@ -94,6 +106,7 @@ function defaultStore(gmDir) {
     adminDir: unpacked(path.join(base, 'electron', 'admin')), fixesDir: unpacked(path.join(base, 'fixes', 'ps')),
     catalogFile: unpacked(path.join(base, 'fixes', 'catalog.json')), gmFile: path.join(dir, 'GameModeUpdates.ps1'),
     gmHashes: require('./gm-hashes.json'), fixHashes: require('../../fixes/hashes.json'),
+    telemetryDir: path.join(path.dirname(dir), 'StartHere', 'app', 'telemetry'),
   } });
   stores.set(dir, s);
   return s;

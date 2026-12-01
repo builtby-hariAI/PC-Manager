@@ -3,14 +3,14 @@
  "term": "CPU temperature",
  "short": "How hot your processor (the PC's main brain) is right now.",
  "normal": "Idle or browsing: about 40-55 °C / 104-131 °F. Gaming: 70-85 °C / 158-185 °F is normal for this chip. X3D chips run warm on purpose because the extra cache layer sits on top of the cores.",
- "worry": "Only worry if it sits at 89 °C / 192 °F for long stretches, or idles above 65 °C / 149 °F. Check that the CPU fan is spinning in FanControl, clean dust from the cooler, then run Health Check.",
+ "worry": "Only worry if it sits at 89 °C / 192 °F for long stretches, or idles above 65 °C / 149 °F. Check that the CPU fan is spinning in FanControl, clean dust from the cooler, then run Diagnostics.",
  "category": "Temps"
  },
  "cpu.temp.ccd": {
  "term": "CPU core-die temperature (CCD)",
  "short": "The temperature of the part of the chip that holds the 6 cores, read from a sensor inside it.",
  "normal": "Tracks close to the main CPU temperature: about 40-55 °C / 104-131 °F idle and 70-85 °C / 158-185 °F in games. Short jumps of a few degrees are normal.",
- "worry": "Same as CPU temperature: long stretches at 89 °C / 192 °F mean the cooler is not keeping up. Check fans and dust, then run Health Check.",
+ "worry": "Same as CPU temperature: long stretches at 89 °C / 192 °F mean the cooler is not keeping up. Check fans and dust, then run Diagnostics.",
  "category": "Temps"
  },
  "cpu.tjmax": {
@@ -24,7 +24,7 @@
  "term": "GPU temperature",
  "short": "How hot the main chip on your graphics card is.",
  "normal": "Idle: about 30-50 °C / 86-122 °F (the fans may even be stopped). Gaming: 60-80 °C / 140-176 °F. Under 83 °C / 181 °F is typical.",
- "worry": "If it goes above 85 °C / 185 °F in games often, check the case has airflow, the GPU fans spin, and dust is cleaned out. Health Check flags this for you.",
+ "worry": "If it goes above 85 °C / 185 °F in games often, check the case has airflow, the GPU fans spin, and dust is cleaned out. Diagnostics flags this for you.",
  "category": "Temps"
  },
  "gpu.hotspot": {
@@ -80,7 +80,7 @@
  "term": "RAM temperature",
  "short": "How hot your memory sticks are. DDR5 sticks have their own small sensor.",
  "normal": "About 30-55 °C / 86-131 °F. They warm up a little in long gaming or AI sessions.",
- "worry": "Above 70 °C / 158 °F can cause random crashes with fast memory settings (EXPO). Improve airflow and run Health Check.",
+ "worry": "Above 70 °C / 158 °F can cause random crashes with fast memory settings (EXPO). Improve airflow and run Diagnostics.",
  "category": "Temps"
  },
  "temp.throttle": {
@@ -157,7 +157,7 @@
  "term": "CPU power",
  "short": "How much electricity the processor is using right now, in watts (W).",
  "normal": "About 20-40 W at idle and roughly 40-80 W in games. Desktop processors usually top out somewhere between 65 W and 250 W.",
- "worry": "High power at idle with nothing open often means a background program is busy. Check Top processes in Health Check.",
+ "worry": "High power at idle with nothing open often means a background program is busy. Check Top processes in Diagnostics.",
  "category": "Power"
  },
  "power.gpu": {
@@ -248,7 +248,7 @@
  "term": "CPU load",
  "short": "How busy your processor is, as a percentage of its full power.",
  "normal": "Under 10 % at idle, 30-70 % in most games. Short spikes to 100 % when opening apps are fine.",
- "worry": "Above 80 % for minutes with nothing open means a program is stuck or busy. Check Top processes in Health Check.",
+ "worry": "Above 80 % for minutes with nothing open means a program is stuck or busy. Check Top processes in Diagnostics.",
  "category": "Performance"
  },
  "cpu.load.thread": {
@@ -304,7 +304,7 @@
  "term": "Disk activity",
  "short": "How busy a drive is reading or writing, as a percentage of the time.",
  "normal": "Short bursts during loading and updates. Usually low.",
- "worry": "100 % for many minutes with nothing happening can mean an update or antivirus scan is running. If it never stops, run Health Check.",
+ "worry": "100 % for many minutes with nothing happening can mean an update or antivirus scan is running. If it never stops, run Diagnostics.",
  "category": "Performance"
  },
  "disk.speed": {
@@ -374,7 +374,7 @@
  "term": "SMART drive health",
  "short": "A self-report every drive keeps about its own health, like a car's service log.",
  "normal": "Status 'OK' or 'Good' with no warnings.",
- "worry": "'Caution' or 'Bad' means back up important files today and ask Hari. PC Manager shows this in Health Check.",
+ "worry": "'Caution' or 'Bad' means back up important files today and ask Hari. PC Manager shows this in Diagnostics.",
  "category": "Storage"
  },
  "drive.life": {
@@ -507,7 +507,7 @@
  "term": "Windows Update",
  "short": "Microsoft's built-in way of installing security fixes and improvements.",
  "normal": "Small updates a few times a month and a big one once a year.",
- "worry": "If updates fail repeatedly, run Health Check, then Repair. See the Updates panel.",
+ "worry": "If updates fail repeatedly, open Diagnostics, then Repair. See the Updates panel.",
  "category": "Windows"
  },
  "win.driver": {
@@ -556,7 +556,7 @@
  "term": "Microsoft Defender",
  "short": "The antivirus built into Windows. It is all you need.",
  "normal": "Real-time protection on and virus definitions updated within the last day or two.",
- "worry": "If Health Check says it is off, open Windows Security and turn it back on.",
+ "worry": "If Diagnostics says it is off, open Windows Security and turn it back on.",
  "category": "Windows"
  },
  "win.uac": {
@@ -582,199 +582,199 @@
  },
  "health.status": {
  "term": "Check result (OK / Warning / Problem)",
- "short": "Each Health Check line shows green for OK, amber for something to keep an eye on, and red for something to fix.",
+ "short": "Each Diagnostics line shows green for OK, amber for something to keep an eye on, and red for something to fix.",
  "normal": "Mostly green. One or two ambers are common and not urgent.",
  "worry": "Red items have a short 'what to do' next to them. Start at the top.",
- "category": "Health checks"
+ "category": "Diagnostics"
  },
  "health.gpu-temp": {
  "term": "GPU temperature check",
  "short": "Checks the graphics card's current temperature.",
  "normal": "Under 83 °C / 181 °F is OK.",
  "worry": "Above 85 °C / 185 °F flags a warning. Check fans and dust, and make sure nothing blocks the case vents.",
- "category": "Health checks"
+ "category": "Diagnostics"
  },
  "health.gpu-driver": {
  "term": "GPU driver check",
  "short": "Checks the NVIDIA graphics driver is installed and reasonably recent.",
  "normal": "A driver from the last few months is OK.",
  "worry": "If it is missing or very old, use the Updates panel or the NVIDIA app to install the latest one.",
- "category": "Health checks"
+ "category": "Diagnostics"
  },
  "health.nvidia-smi": {
  "term": "nvidia-smi check",
  "short": "Checks that NVIDIA's own status tool answers. PC Manager uses it to read GPU sensors.",
  "normal": "It should respond instantly.",
  "worry": "If it fails, the GPU driver may be broken. Restart, then reinstall the driver from the Updates panel.",
- "category": "Health checks"
+ "category": "Diagnostics"
  },
  "health.cpu-load": {
  "term": "CPU load check",
  "short": "Checks the processor is not stuck at a high load.",
  "normal": "Under about 30 % when you are not gaming.",
  "worry": "High load at rest means a busy background program. See Top processes.",
- "category": "Health checks"
+ "category": "Diagnostics"
  },
  "health.disk-c": {
  "term": "C: free space check",
  "short": "Checks your main drive has enough room.",
  "normal": "15 % or more free is OK.",
  "worry": "Under 10 % flags a warning. Run Cleanup, or check WizTree to find big folders.",
- "category": "Health checks"
+ "category": "Diagnostics"
  },
  "health.disk-g": {
  "term": "{{GAMES_DRIVE}} free space check",
  "short": "Checks your Gaming drive has room for updates.",
  "normal": "10 % or more free is OK.",
  "worry": "Uninstall games you no longer play, or check WizTree.",
- "category": "Health checks"
+ "category": "Diagnostics"
  },
  "health.ram": {
  "term": "RAM check",
  "short": "Checks memory use and that all 32 GB is detected at the right speed.",
  "normal": "32 GB seen, running at 6000 MT/s, and use under about 85 %.",
  "worry": "If less than 32 GB shows, a stick may have come loose. If speed is 4800, EXPO is off. Ask Hari.",
- "category": "Health checks"
+ "category": "Diagnostics"
  },
  "health.ai-ports": {
  "term": "AI ports check",
  "short": "Checks your local AI tools answer on their usual addresses: Ollama on port 11434 and ComfyUI on port 8188.",
  "normal": "OK while the tools are running. If you have not opened them, 'not running' is fine.",
  "worry": "If a tool is open but the check fails, close and reopen it, or use Repair.",
- "category": "Health checks"
+ "category": "Diagnostics"
  },
  "health.internet": {
  "term": "Internet check",
  "short": "Checks the PC can reach the internet.",
  "normal": "Connected.",
  "worry": "If it fails, check the cable or Wi-Fi, restart the router, then try Repair (network reset).",
- "category": "Health checks"
+ "category": "Diagnostics"
  },
  "health.dns": {
  "term": "DNS check",
  "short": "Checks the PC can turn website names into addresses (like a phone book for the internet).",
  "normal": "OK and quick.",
  "worry": "If the internet works by number but not by name, run Repair to flush DNS, or restart the router.",
- "category": "Health checks"
+ "category": "Diagnostics"
  },
  "health.pending-reboot": {
  "term": "Pending reboot",
  "short": "Windows has finished installing something and is waiting for a restart to complete it.",
  "normal": "No pending reboot, or one that clears after your next restart.",
  "worry": "Restart when convenient. Updates are not finished until you do.",
- "category": "Health checks"
+ "category": "Diagnostics"
  },
  "health.defender-realtime": {
  "term": "Defender real-time protection",
  "short": "Checks Windows' built-in antivirus is actively watching for threats.",
  "normal": "On.",
  "worry": "If it is off, open Windows Security and switch Real-time protection back on.",
- "category": "Health checks"
+ "category": "Diagnostics"
  },
  "health.defender-signatures": {
  "term": "Defender signature age",
  "short": "How old Defender's list of known threats is. It normally updates itself daily.",
  "normal": "Less than 1-2 days old.",
  "worry": "Older than about 3 days: open Windows Security and click 'Check for updates', or see the Updates panel.",
- "category": "Health checks"
+ "category": "Diagnostics"
  },
  "health.uptime": {
  "term": "Uptime",
  "short": "How long the PC has been running since its last full restart.",
  "normal": "Under a week is ideal.",
  "worry": "Over 7-14 days, restart. It clears memory leaks and finishes updates. Shut down is not always a full restart, see Fast Startup.",
- "category": "Health checks"
+ "category": "Diagnostics"
  },
  "health.kernel-power-41": {
  "term": "Kernel-Power 41 events",
  "short": "Windows logged that the PC restarted without shutting down properly, such as a power cut, a freeze, or holding the power button.",
  "normal": "0 in the last 30 days. One from a power cut is fine.",
  "worry": "Several, especially during gaming, point to an instability or power problem. Open Crash Black Box and ask Hari.",
- "category": "Health checks"
+ "category": "Diagnostics"
  },
  "health.whea": {
  "term": "WHEA events",
  "short": "Windows Hardware Error Architecture: the hardware itself reported an error to Windows.",
  "normal": "0 in the last 30 days.",
  "worry": "Any WHEA events are worth telling Hari about. Often fixed by a BIOS update or turning EXPO off for testing.",
- "category": "Health checks"
+ "category": "Diagnostics"
  },
  "health.display-4101": {
  "term": "Display driver reset (event 4101)",
  "short": "The graphics driver stopped responding for a moment and Windows restarted it. The screen may have blinked black.",
  "normal": "0, or a rare one.",
  "worry": "Repeated ones mean the GPU driver or a game is unstable. Reinstall the driver from the Updates panel and check GPU temperature.",
- "category": "Health checks"
+ "category": "Diagnostics"
  },
  "health.app-crash-1000": {
  "term": "App crash (event 1000)",
  "short": "Windows logged that a program crashed.",
  "normal": "A few per month across all apps is normal.",
  "worry": "The same app crashing over and over: update or reinstall it. Crash Black Box lists the app's name.",
- "category": "Health checks"
+ "category": "Diagnostics"
  },
  "health.app-crash-1001": {
  "term": "Error report (event 1001)",
  "short": "Windows sent or saved a report about a crash or hang. It usually follows an event 1000.",
  "normal": "A few per month is normal.",
  "worry": "Only matters if the same app keeps showing up. Check Crash Black Box.",
- "category": "Health checks"
+ "category": "Diagnostics"
  },
  "health.top-processes": {
  "term": "Top processes check",
  "short": "Lists what is using the most CPU, memory and GPU right now.",
  "normal": "Things you opened yourself at the top.",
  "worry": "Unknown names using a lot for a long time: ask Hari before ending them.",
- "category": "Health checks"
+ "category": "Diagnostics"
  },
  "health.startup-apps": {
  "term": "Startup apps check",
  "short": "Lists programs that launch automatically when Windows starts. Fewer means faster boot.",
  "normal": "Hari left only Windows Security, Segra and FanControl on.",
  "worry": "New entries that you did not add can be switched off in Task Manager, Startup apps tab.",
- "category": "Health checks"
+ "category": "Diagnostics"
  },
  "health.secure-boot": {
  "term": "Secure Boot",
  "short": "A startup protection that only lets trusted software load before Windows. Some games' anti-cheat requires it.",
  "normal": "On.",
  "worry": "If it shows off, do not change BIOS settings yourself. Ask Hari.",
- "category": "Health checks"
+ "category": "Diagnostics"
  },
  "health.tpm": {
  "term": "TPM",
  "short": "A small security chip (built into your Ryzen CPU) that Windows 11 needs for encryption and sign-in.",
  "normal": "TPM 2.0 present and ready.",
  "worry": "If it shows missing after a BIOS update, the setting may have reset. Ask Hari.",
- "category": "Health checks"
+ "category": "Diagnostics"
  },
  "health.refresh-rate": {
  "term": "Refresh rate check",
  "short": "Checks your monitor is running at its full speed (Hz) instead of a default 60 Hz.",
  "normal": "On your 1440p monitor: 2560x1440 at 144 Hz or more, the highest number Windows offers.",
  "worry": "If it shows 60 Hz, use the DisplayPort cable plugged into the graphics card, then open Settings, System, Display, Advanced display and choose the highest number. The guide 'Get the most from your 144 Hz monitor' walks you through it.",
- "category": "Health checks"
+ "category": "Diagnostics"
  },
  "health.power-plan": {
  "term": "Power plan check",
  "short": "Checks which Windows power plan is active.",
  "normal": "High performance (what Hari set) or Balanced are both fine for this PC.",
  "worry": "Power saver will slow games down. Switch back in Control Panel, Power Options.",
- "category": "Health checks"
+ "category": "Diagnostics"
  },
  "health.smart": {
  "term": "Drive health check",
  "short": "Reads each drive's SMART self-report.",
  "normal": "OK on both C: and {{GAMES_DRIVE}}.",
  "worry": "Any warning: back up important files and ask Hari.",
- "category": "Health checks"
+ "category": "Diagnostics"
  },
  "health.run": {
- "term": "Run Health Check",
+ "term": "Run Diagnostics",
  "short": "Runs all the checks above in a few seconds. It only looks, it changes nothing.",
  "normal": "Run it whenever something feels off, or once a week.",
  "worry": "If it shows red items, follow the tip next to each one, or open Repair.",
- "category": "Health checks"
+ "category": "Diagnostics"
  },
  "crash.type.hard-reset": {
  "term": "Hard reset",
@@ -927,7 +927,7 @@
  "term": "FPS (frames per second)",
  "short": "How many new pictures your PC draws every second. Higher means smoother.",
  "normal": "60 FPS feels smooth. Matching your monitor's refresh rate (like 144) feels great. ",
- "worry": "Sudden drops compared with your Records may mean heat, a background program, or a new driver. Run Health Check.",
+ "worry": "Sudden drops compared with your Records may mean heat, a background program, or a new driver. Run Diagnostics.",
  "category": "Gaming"
  },
  "game.frametime": {
@@ -954,7 +954,7 @@
  "game.refresh": {
  "term": "Refresh rate (Hz)",
  "short": "How many times per second your monitor updates its picture.",
- "normal": "Your monitor: 144 Hz or more at 2560x1440. Set it to the highest number listed. Health Check shows what it is using now.",
+ "normal": "Your monitor: 144 Hz or more at 2560x1440. Set it to the highest number listed. Diagnostics shows what it is using now.",
  "worry": "If it is stuck at 60 Hz, use the DisplayPort cable (into the graphics card, not the motherboard) and pick the highest number in Settings, System, Display, Advanced display.",
  "category": "Gaming"
  },
@@ -1067,7 +1067,7 @@
  "term": "Anti-cheat",
  "short": "Software some online games install to stop cheaters. Some need Secure Boot and TPM on.",
  "normal": "Runs only with its game.",
- "worry": "If a game says anti-cheat failed, restart the PC and check Secure Boot in Health Check.",
+ "worry": "If a game says anti-cheat failed, restart the PC and check Secure Boot in Diagnostics.",
  "category": "Gaming"
  },
  "game.mode": {
@@ -1088,7 +1088,7 @@
  "term": "Ollama",
  "short": "The program that runs your chat AI models locally. It quietly listens on port 11434.",
  "normal": "Uses GPU memory only while a model is loaded. Models unload after a few idle minutes.",
- "worry": "If chats fail, check the AI ports item in Health Check, or restart Ollama from the tray icon.",
+ "worry": "If chats fail, check the AI ports item in Diagnostics, or restart Ollama from the tray icon.",
  "category": "AI"
  },
  "ai.qwen3-8b": {
@@ -1708,7 +1708,7 @@
  "category": "PC Manager"
  },
  "gift.healthcheck": {
- "term": "Health Check",
+ "term": "Diagnostics",
  "short": "A quick check-up of the whole PC: temperatures, drives, security, updates and recent errors.",
  "normal": "Mostly green.",
  "worry": "Follow the tip on any red line, or try Repair.",
@@ -1718,7 +1718,7 @@
  "term": "Benchmark",
  "short": "A short performance test of your CPU, GPU, memory and drives that gives a score.",
  "normal": "Run it now and then. Your first result becomes your baseline.",
- "worry": "Close games and AI tools first. A score more than about 10 % below your baseline is worth a Health Check.",
+ "worry": "Close games and AI tools first. A score more than about 10 % below your baseline is worth a Diagnostics.",
  "category": "PC Manager"
  },
  "bench.score": {
@@ -1774,7 +1774,7 @@
  "term": "Baseline",
  "short": "Your first benchmark result, saved as a reference to compare later runs against.",
  "normal": "Later runs within about 5 % of the baseline are normal variation.",
- "worry": "Over 10 % slower: run Health Check.",
+ "worry": "Over 10 % slower: run Diagnostics.",
  "category": "PC Manager"
  },
  "gift.recap": {
@@ -1914,7 +1914,7 @@
  "term": "Alert pop-up",
  "short": "A warning when something passes a level set in Settings, like a high temperature.",
  "normal": "Rare on a healthy PC.",
- "worry": "Read it, then follow its tip. If it repeats often, open Health Check.",
+ "worry": "Read it, then follow its tip. If it repeats often, open Diagnostics.",
  "category": "PC Manager"
  },
  "mole": {
@@ -1949,7 +1949,7 @@
  "term": "Refresh rate",
  "short": "How many times a second the monitor redraws the picture, in Hz. Higher feels smoother.",
  "normal": "Your 1440p monitor should run at 144 Hz or more (the highest number in Settings, System, Display, Advanced display).",
- "worry": "60 Hz makes games and the mouse feel choppy. Use the DisplayPort cable into the graphics card, then pick the highest number. Run Health Check (Care, Diagnostics) to see the current rate.",
+ "worry": "60 Hz makes games and the mouse feel choppy. Use the DisplayPort cable into the graphics card, then pick the highest number. Run Diagnostics (Care, Diagnostics) to see the current rate.",
  "category": "Gaming"
  },
  "setting.phone": {

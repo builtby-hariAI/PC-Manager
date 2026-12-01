@@ -4,6 +4,15 @@ All notable changes to PC Manager. Versions follow [Semantic Versioning](https:/
 
 ## [Unreleased]
 
+### Fixed (1.0 sensors and review findings)
+- Detailed sensors: Home offers "Turn on detailed sensors" (See temperatures and fan speeds. Windows will ask once.) when the elevated collector task was never set up, which is the case after a normal Setup.exe install. One Windows prompt; Undo is in Settings. The card never shows when sensors already work. Network speed is measured without admin. The first-run tour offers the same step once (skippable), and `--setup-sensors` runs it with no window (exit 0 done, 2 declined, 1 error) for the USB launcher.
+- Game Mode summary counted "Windows extras paused" as 0 and showed browser ids; it now counts the steps and shows Chrome, Edge, Firefox, Brave.
+- The saved theme now applies in the compact view (the window follows it through Electron's theme setting); the sidebar Theme label shows the theme that is really showing, including Match Windows. People who upgraded from Beta 3 and never picked a theme are moved back to Match Windows once.
+- Settings: the first Escape in a text box with an unsaved draft only leaves the box; the next one closes.
+- First run: the welcome and tour use a 1040 x 760 centred window and finish on the full dashboard. The welcome asks "What should I call you?" (prefilled from the Windows account, or from the USB installer's welcome.json) and saves it as the Home greeting name; Settings keeps a field to change it.
+- Your first hour card has Hide (and goes away for good once finished). The app icon is fixed: the old icon picker is gone and the desktop shortcut uses the new icon. About is a card inside the app. No "Health Check" wording is left, and the Ready page no longer has a "Check again" button.
+- `npm test` removes the temp folders its tests make.
+
 ### Changed (the 1.0 look)
 - No Windows title bar and no dark frame: every window (full dashboard, compact view, welcome, the first-launch import window, Licenses) draws its own top bar, which is the page itself in light and dark. Minimize, Maximize / Restore and Close sit flush in the top right corner (Close turns red on hover); drag the bar to move, double-click it to maximise; resize, snap, Alt+F4 and Alt+Space work as before. The window opens already in the page colour of your theme, so there is no dark or white flash.
 - Only the content area scrolls, with thin scrollbars that show on hover or while scrolling. In the full dashboard the sidebar starts under the top bar, has no line beside it and uses 32 px rows.
@@ -31,6 +40,9 @@ First stable release. Includes everything from the betas, plus:
 ### Changed
 - Settings is a paged view with topics, keyboard navigation (arrows flip pages and topics, Escape closes) and focus that follows the page.
 - The app and its installer are versioned 1.0.0.
+### Added
+- Detailed sensors card on the home page, shown only when CPU temperature, fans and power are unavailable: one button runs a guided admin step (one Windows prompt), shows progress and checks that the CPU temperature appears. It installs the collector into Program Files and the on-demand PCManager-Sensors task (no sign-in trigger: it runs only while the window is open) through the admin-owned trusted folder, and "Undo detailed sensors" removes both.
+- Network speed (`network.rxBps` / `network.txBps`) in the shared stats, measured in the app with no admin setup.
 
 ## [0.2.0-beta.3] - Windows Beta
 

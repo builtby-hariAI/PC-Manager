@@ -11,6 +11,7 @@ const FILES = {
   '/home/compact.css': ['compact.css', 'text/css; charset=utf-8'],
   '/home/compact.js': ['compact.js', 'text/javascript; charset=utf-8'],
   '/home/cues.js': ['cues.js', 'text/javascript; charset=utf-8'],
+  '/home/sensor-card.js': ['sensor-card.js', 'text/javascript; charset=utf-8'],
 };
 const htmlEsc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 

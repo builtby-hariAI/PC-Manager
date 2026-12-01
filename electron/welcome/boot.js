@@ -5,6 +5,7 @@ import { loadLocale, addStrings, t } from '/welcome/kit/t.js';
 import { configure } from '/welcome/kit/appconfig.js';
 import { h } from '/welcome/kit/core.js';
 import * as firstrun from '/welcome/kit/firstrun.js';
+import * as sensorStep from '/welcome/sensor-step.js';
 
 const token = document.querySelector('meta[name="hg-token"]').content;
 const call = (method, url, body) => fetch(url, { method, headers: { 'X-HG-Token': token, 'Content-Type': 'application/json' }, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' }).then((r) => r.json());
@@ -25,6 +26,7 @@ const api = {
     async set(p) {
       const body = { ui: {} };
       if ('name' in p) body.ui['ui.name'] = String(p.name || '').slice(0, 40);
+      if ('greetName' in p) body.ui['ui.greetName'] = String(p.greetName || '').replace(/\s+/g, ' ').trim().slice(0, 24);
       if ('theme' in p) { body.theme = toApp(p.theme); mirror(p.theme); }
       if ('firstRunDone' in p) body.ui['ui.firstRunDone'] = p.firstRunDone === true;
       if ('welcomed' in p) body.ui['ui.welcomed'] = p.welcomed === true;
@@ -41,7 +43,8 @@ configure({
 });
 
 const stage = document.getElementById('stage');
-const go = () => { location.href = '/home'; };
+// The tour ends on the full dashboard (the default start view): the normal switch path also resizes the window and remembers ui.startView.
+const go = () => { const f = () => { location.href = '/'; }; try { if (window.pcm && window.pcm.openFull) { Promise.resolve(window.pcm.openFull('/')).then((ok) => { if (!ok) f(); }, f); return; } } catch { /* fall through */ } f(); };
 
 function showNote(note) {
   stage.textContent = '';
@@ -59,6 +62,12 @@ new MutationObserver(() => {
   if (!head || card.querySelector('.pcm-get') || head.textContent !== t('firstrun.done.title')) return;
   card.insertBefore(h('p', { class: 'pcm-get' }, t('welcome.getAi.lead') + ' ', h('a', { href: HARIAI_URL, target: '_blank', rel: 'noopener' }, t('welcome.getAi.link'))), card.querySelector('.hu-actions'));
 }).observe(stage, { childList: true, subtree: true });
+
+// People who installed from Setup.exe have no sensor task: offer the one-prompt set-up once, after the welcome (skippable). Nothing is asked when sensors already work.
+const offerSensors = async (after) => {
+  let d = null; try { d = await call('GET', '/api/sensors/setup'); } catch { /* no offer */ }
+  if (sensorStep.shouldOffer(d)) sensorStep.mount(document, stage, { call, onDone: () => { stage.textContent = ''; after(); } }); else after();
+};
 
 const tour = () => firstrun.mount(stage, {
   api,
@@ -79,20 +88,24 @@ function showGift(s) {
   const next = async () => {
     if (done) return; done = true;
     document.removeEventListener('keydown', onKey);
-    try { await api.settings.set({ welcomed: true }); } catch { /* shown again next time: harmless */ }
-    stage.textContent = ''; tour();
+    const typed = nameBox.value.replace(/\s+/g, ' ').trim().slice(0, 24);
+    try { await api.settings.set({ welcomed: true, greetName: typed, ...(typed ? { name: typed } : {}) }); } catch { /* shown again next time: harmless */ }
+    stage.textContent = ''; offerSensors(tour);
   };
-  const onKey = (e) => { if (e.key === 'Escape' || (e.key === 'Enter' && e.target === document.body)) { e.preventDefault(); next(); } };
+  const nameBox = h('input', { class: 'wl-name', id: 'wl-name', type: 'text', maxlength: '24', autocomplete: 'off', spellcheck: 'false', value: s.greetName || s.name || '' });
+  nameBox.addEventListener('input', () => { title.textContent = giftTitle(nameBox.value); });
+  const onKey = (e) => { if (e.key === 'Escape' || (e.key === 'Enter' && (e.target === document.body || e.target === nameBox))) { e.preventDefault(); next(); } };
   const btn = h('button', { class: 'btn lg wl-go', type: 'button', onclick: next }, t('welcome.gift.go'));
   stage.append(h('section', { class: 'wl-root', 'aria-labelledby': 'wl-h' },
     h('div', { class: 'wl-face', 'aria-hidden': 'true' }, h('img', { class: 'wl-mark', src: '/chrome/icon-256.png', alt: '', width: '128', height: '128' })),
     h('div', { class: 'wl-text' }, title, h('p', { class: 'wl-lead' }, t('welcome.gift.lead'))),
+    h('div', { class: 'wl-ask' }, h('label', { class: 'wl-ask-l', for: 'wl-name' }, t('welcome.gift.ask')), nameBox),
     h('div', { class: 'wl-actions' }, btn, h('p', { class: 'wl-hint' }, t('welcome.gift.hint'))),
     h('p', { class: 'wl-foot' }, t('welcome.gift.foot'))));
-  // no saved name yet: the same name the home screen greets with (the Windows account, when it reads like a person's name)
-  if (!(s.name || s.greetName)) call('GET', '/api/home').then((r) => { if (r && r.name && !done) title.textContent = giftTitle(r.name); }).catch(() => {});
+  // nothing saved yet: offer the name from %LOCALAPPDATA%\HariApps\welcome.json (the USB installer), else the Windows account name, when it reads like a person's name
+  if (!(s.name || s.greetName)) call('GET', '/welcome/prefill').then((r) => { if (r && r.name && !done && !nameBox.value) { nameBox.value = r.name; title.textContent = giftTitle(r.name); } }).catch(() => {});
   document.addEventListener('keydown', onKey);
-  btn.focus({ preventScroll: true });
+  nameBox.focus({ preventScroll: true });
 }
 
 let first = {}; try { first = await api.settings.get(); } catch { /* no settings: straight to the tour */ }

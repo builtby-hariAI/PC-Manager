@@ -765,7 +765,7 @@ window.HGFanName = function (raw) {
     <a href="#next"><svg class="i" aria-hidden="true"><use href="#i-checks"/></svg>Habits &amp; to-do</a>
   </nav>
   <div class="side-foot">
-    <button class="theme-btn" type="button" data-theme-toggle data-testid="theme-toggle"><svg class="i" aria-hidden="true"><use href="#i-theme"/></svg>Theme: <span data-theme-label>dark</span></button>
+    <button class="theme-btn" type="button" data-theme-toggle data-testid="theme-toggle"><svg class="i" aria-hidden="true"><use href="#i-theme"/></svg>Theme: <span data-theme-label>light</span></button>
     <small>Runs offline. The app's background part only listens on this PC.</small>
   </div>
 </aside>
@@ -788,7 +788,7 @@ window.HGFanName = function (raw) {
     <section class="panel fhcard" id="fh-card" hidden aria-labelledby="fhc-h">
     <div class="fhc-row">
       <div><span class="label" id="fhc-h">Your first hour</span><b class="fhc-n" id="fh-card-n">0 of 10 done</b><span class="count">Next: <span id="fh-card-next"></span></span></div>
-      <a class="act primary" href="#first-hour"><svg class="i" aria-hidden="true"><use href="#i-checks"/></svg>Continue the checklist</a>
+      <span class="fhc-acts"><a class="act primary" href="#first-hour"><svg class="i" aria-hidden="true"><use href="#i-checks"/></svg>Continue the checklist</a> <button class="act" type="button" id="fh-card-hide" title="Hide this card for good">Hide</button></span>
     </div>
     <div class="progress"><div id="fh-card-bar"></div></div>
   </section>
@@ -1397,7 +1397,7 @@ window.HGFanName = function (raw) {
   <p class="lede">Everything here runs on this PC only. Run a health check, read what each result means, and fix it yourself, or export a report and send it to Hari. Every check runs as you (no admin) and only reads; nothing is changed unless you click a fix button.</p>
   <p class="offline-note">The health check and fix buttons work when this app is opened through the <b>{{APP_NAME}}</b> shortcut. The troubleshooter below works anywhere.</p>
   <div class="panel">
-    <div class="panel-h"><span class="label">Health check</span><span class="count" id="hc-when">Not run yet</span></div>
+    <div class="panel-h"><span class="label">Check-up</span><span class="count" id="hc-when">Not run yet</span></div>
     <div class="launchrow" style="display:flex;flex-wrap:wrap;gap:8px">
       <button class="act primary" type="button" id="hc-run"><svg class="i"><use href="#i-pulse"/></svg>Run health check</button>
       <button class="act" type="button" id="hc-export"><svg class="i"><use href="#i-ext"/></svg>Export report for Hari</button> <i data-info="app.exportReport"></i>
@@ -1436,7 +1436,7 @@ window.HGFanName = function (raw) {
       <ol class="steps"><li><b>Settings &gt; System &gt; Sound</b>: pick the right Output and Input (your headset), and check the volume and mute.</li><li>Headset on USB/wireless: unplug and plug it back in, and open its own app if it has one.</li><li>Discord: User Settings &gt; Voice &amp; Video, set the same devices.</li><li>Still nothing: Device Manager &gt; Sound, video and game controllers: any warning sign?</li></ol>
       <div class="launchrow"><button class="act" type="button" data-action="open-sound"><svg class="i"><use href="#i-gear"/></svg>Sound settings</button><button class="act" type="button" data-action="open-devmgr"><svg class="i"><use href="#i-chip"/></svg>Device Manager</button><button class="act" type="button" data-launch="discord" data-name="Discord"><svg class="i"><use href="#i-chat"/></svg>Discord</button></div></div></details>
     <details class="guide"><summary><span class="bi" aria-hidden="true"><svg class="i"><use href="#i-pulse"/></svg></span><b>Internet slow or down</b><span class="chev" aria-hidden="true"><svg class="i"><use href="#i-chev"/></svg></span></summary><div class="gbody">
-      <ol class="steps"><li>Health check &gt; <b>Internet</b>: can the PC reach the internet at all?</li><li>Click <b>Flush DNS</b>, then try again.</li><li>Restart the router (unplug 30 s).</li><li>Downloads hogging it? Pause Steam/Epic/Battle.net downloads.</li></ol>
+      <ol class="steps"><li>Care &gt; Diagnostics &gt; <b>Internet</b>: can the PC reach the internet at all?</li><li>Click <b>Flush DNS</b>, then try again.</li><li>Restart the router (unplug 30 s).</li><li>Downloads hogging it? Pause Steam/Epic/Battle.net downloads.</li></ol>
       <div class="launchrow"><button class="act" type="button" data-action="flush-dns"><svg class="i"><use href="#i-pulse"/></svg>Flush DNS</button></div></div></details>
     <!--IF:AI--><details class="guide"><summary><span class="bi" aria-hidden="true"><svg class="i"><use href="#i-chip"/></svg></span><b>An AI tool won't start</b><span class="chev" aria-hidden="true"><svg class="i"><use href="#i-chev"/></svg></span></summary><div class="gbody">
       <ol class="steps"><li>Click <b>Game mode</b> to stop both AI tools, wait 10 s, then launch the one you want again.</li><li>The first start of AI Studio can take a minute; the status dot turns green when it's ready.</li><li>A game running? Close it: the graphics memory is shared.</li><li>Still stuck: restart the PC, then try once more.</li></ol>
@@ -1539,11 +1539,13 @@ window.addEventListener("unhandledrejection", function (e) { if (window.console)
   /* ---- theme toggle: light <-> dark (light is the default) ---- */
   /* "Match Windows": the page follows the system theme until the person picks light or dark (a local choice, kept in this app only) */
   function themeAuto() { return store("hg-theme-auto") === "1"; }
-  function themeLabel() { var t = root.getAttribute("data-theme") === "light" ? "light" : "dark"; $$("[data-theme-label]").forEach(function (el) { el.textContent = t; }); }
+  function themeLabel() { var a = root.getAttribute("data-theme"), t = a === "light" || a === "dark" ? a : (window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); $$("[data-theme-label]").forEach(function (el) { el.textContent = t; }); }
   $$("[data-theme-toggle]").forEach(function (b) {
     b.addEventListener("click", function () { var next = root.getAttribute("data-theme") === "light" ? "dark" : "light"; if (typeof settingsApi !== "undefined" && settingsApi) settingsApi.set("theme", next); else { root.setAttribute("data-theme", next); store("hg-theme-v2", next); themeLabel(); } });
   });
   themeLabel();
+  /* the label names the theme actually showing, also when Windows switches (Match Windows) */
+  try { if (window.MutationObserver) new MutationObserver(themeLabel).observe(root, { attributes: true, attributeFilter: ["data-theme"] }); if (window.matchMedia) { var mq = matchMedia("(prefers-color-scheme: dark)"); if (mq.addEventListener) mq.addEventListener("change", themeLabel); } } catch (e) { /* the click handler still updates it */ }
 
   /* ---- hash navigation: one view at a time ---- */
   var views = $$(".view"), links = $$(".nav a");
@@ -1749,7 +1751,7 @@ window.addEventListener("unhandledrejection", function (e) { if (window.console)
   function renderHealth(h) {
     if (!h || !Array.isArray(h.checks)) {
       if (h && /forbid/i.test(h.message || "")) staleToken();
-      hcList.innerHTML = '<div class="chk fail"><span class="badge">FAIL</span><div><div class="nm">Health check</div><div class="mn">' + esc((h && h.message) || "No results came back.") + ' Close this window, open {{APP_NAME_JS}} again and retry.</div></div></div>';
+      hcList.innerHTML = '<div class="chk fail"><span class="badge">FAIL</span><div><div class="nm">Check-up</div><div class="mn">' + esc((h && h.message) || "No results came back.") + ' Close this window, open {{APP_NAME_JS}} again and retry.</div></div></div>';
       return;
     }
     var GORD = {}; ((h && h.checks) || []).forEach(function (c, i) { if (!(c.group in GORD)) GORD[c.group] = i; });
@@ -1783,7 +1785,7 @@ window.addEventListener("unhandledrejection", function (e) { if (window.console)
     if (!LIVE) { toast(OFFLINE_MSG, "bad"); return; }
     hcRun.setAttribute("aria-busy", "true"); hcSum.hidden = true;
     hcList.innerHTML = '<div class="scan"><i></i>Scanning this PC. This takes up to 20 seconds...</div>';
-    api("GET", "/api/health", undefined, 60000).then(hcFresh).then(renderHealth, function () { hcList.innerHTML = '<div class="chk fail"><span class="badge">FAIL</span><div><div class="nm">Health check</div><div class="mn">The app\'s background part didn\'t answer in time. Close this window, open {{APP_NAME_JS}} again and retry.</div></div></div>'; })
+    api("GET", "/api/health", undefined, 60000).then(hcFresh).then(renderHealth, function () { hcList.innerHTML = '<div class="chk fail"><span class="badge">FAIL</span><div><div class="nm">Check-up</div><div class="mn">The app\'s background part didn\'t answer in time. Close this window, open {{APP_NAME_JS}} again and retry.</div></div></div>'; })
       .then(function () { hcRun.removeAttribute("aria-busy"); });
   });
   var hcExp = $("#hc-export");
@@ -1929,7 +1931,7 @@ window.addEventListener("unhandledrejection", function (e) { if (window.console)
     set: function (k, v) {
       if (k === "theme") {
         if (v === "auto") { store("hg-theme-auto", "1"); store("hg-theme-v2", null); root.setAttribute("data-theme", window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"); }
-        else { store("hg-theme-auto", null); root.setAttribute("data-theme", v === "dark" ? "dark" : "light"); store("hg-theme-v2", v === "dark" ? "dark" : "light"); }
+        else { store("hg-theme-auto", null); root.setAttribute("data-theme", v === "dark" ? "dark" : "light"); store("hg-theme-v2", v === "dark" ? "dark" : "light"); store("hg-theme-picked", "1"); }
         themeLabel();
       }
       else { mergeShared(); SET[k] = v; store(SET_KEY, JSON.stringify(SET)); }
@@ -2333,12 +2335,16 @@ window.addEventListener("unhandledrejection", function (e) { if (window.console)
     W("up-g", TODAY_MIN != null ? hm(TODAY_MIN + (ses && ses.active ? ses.minutes : 0)) : "--");
     $$("[data-spark]").forEach(function (el) { drawSpark(el, el.getAttribute("data-spark")); });
   }
+  /* the first-hour card shows until the list is finished or Hide is pressed, then never again (kept in this app and in the saved settings) */
+  function fhHidden() { try { return store("hg-fh-hide") === "1" || (typeof SET !== "undefined" && SET && SET["ui.firstHourHidden"] === true); } catch (e) { return false; } }
+  function fhHide() { if (fhHidden()) return; store("hg-fh-hide", "1"); try { if (typeof settingsApi !== "undefined" && settingsApi) settingsApi.set("ui.firstHourHidden", true); } catch (e) { /* the local marker is enough */ } }
+  document.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("#fh-card-hide"); if (!b) return; fhHide(); var c = $("#fh-card"); if (c) c.hidden = true; });
   function updateFirstHour() {
     var boxes = $$("#fh > .fhrow > input[type=checkbox]"), n = boxes.filter(function (b) { return b.checked; }).length, next = null;
     boxes.some(function (b) { if (!b.checked) { next = b; return true; } return false; });
     var nb = next && next.parentNode.querySelector("summary b");
     W("fh-n", String(n)); Wbar("fh-bar", n / (boxes.length || 10) * 100); W("fh-next", nb ? "Next: " + nb.textContent.trim() : "All done.");
-    var card = $("#fh-card"); if (card) { card.hidden = !boxes.length || n === boxes.length; setText("fh-card-n", n + " of " + boxes.length + " done"); var cb = $("#fh-card-bar"); if (cb) cb.style.width = (n / boxes.length * 100) + "%"; setText("fh-card-next", nb ? nb.textContent.trim() : ""); }
+    var card = $("#fh-card"); if (card) { if (boxes.length && n === boxes.length) fhHide(); card.hidden = !boxes.length || n === boxes.length || fhHidden(); setText("fh-card-n", n + " of " + boxes.length + " done"); var cb = $("#fh-card-bar"); if (cb) cb.style.width = (n / boxes.length * 100) + "%"; setText("fh-card-next", nb ? nb.textContent.trim() : ""); }
   }
   document.addEventListener("change", function (e) { if (e.target.matches && e.target.matches("#fh > .fhrow > input")) updateFirstHour(); });
 

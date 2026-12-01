@@ -188,6 +188,8 @@ function reapOrphan() {
   if (!hasTask()) return false;
   try { _deps.execFileSync(SCHTASKS, ['/end', '/tn', TASK], { stdio: 'ignore', windowsHide: true, timeout: 8000 }); return true; } catch { return false; }
 }
+// after an install/remove of the task: forget the cached answer so the next check asks Windows
+function resetTaskCache() { taskKnown = null; taskCheckedAt = 0; byTask = false; liveCache = { file: null, mtime: 0, v: null }; }
 const collectorRunning = () => byTask || !!(collector && collector.exitCode === null);
 
-module.exports = { readSensors, systemStatus, readLive, startCollector, stopCollector, collectorRunning, hasTask, reapOrphan, portOpen, _deps };
+module.exports = { readSensors, systemStatus, readLive, startCollector, stopCollector, collectorRunning, hasTask, resetTaskCache, reapOrphan, portOpen, _deps };

@@ -35,6 +35,7 @@ function trayIconPath() { return pngPath(16); }
 const SIZES = Object.freeze({
   full: Object.freeze({ width: 1280, height: 860, minWidth: 900, minHeight: 600 }),
   compact: Object.freeze({ width: 480, height: 780, minWidth: 360, minHeight: 520 }),
+  welcome: Object.freeze({ width: 1040, height: 760, minWidth: 720, minHeight: 560 }),   // the welcome and the tour: the same gift moment as HariAI's
 });
 
 /** BrowserWindow options that make a window frameless and flash-free. The caller adds the size and webPreferences.
@@ -105,6 +106,7 @@ const DIR = path.join(__dirname, 'chrome');
 const FILES = Object.freeze({
   '/chrome/chrome.css': [path.join(DIR, 'chrome.css'), 'text/css; charset=utf-8'],
   '/chrome/windowbar.js': [path.join(DIR, 'windowbar.js'), 'text/javascript; charset=utf-8'],
+  '/chrome/about.js': [path.join(DIR, 'about.js'), 'text/javascript; charset=utf-8'],
   '/chrome/theme.js': [path.join(DIR, 'theme.js'), 'text/javascript; charset=utf-8'],
   '/chrome/icon.png': [pngPath(64), 'image/png'],
   '/chrome/icon-256.png': [pngPath(256), 'image/png'],

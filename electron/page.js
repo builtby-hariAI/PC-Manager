@@ -21,7 +21,7 @@ const htmlEsc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').re
 // light/dark setting until the user picks one with the page's theme button (which stores hg-theme-v2).
 // The window has no Windows title bar (electron/chrome.js): the page gets the shared top bar (/chrome/chrome.css + windowbar.js), and
 // only the content area (#main) scrolls, so the page's own "scroll the window" calls are pointed at #main.
-const THEME_HEAD = '<link rel="stylesheet" href="/theme/tokens.css"><link rel="stylesheet" href="/theme/components.css"><link rel="stylesheet" href="/chrome/chrome.css"><link rel="stylesheet" href="/theme/pcm-theme.css"><script>(function(){try{var r=document.documentElement,s=null;try{s=localStorage.getItem("hg-theme-v2")}catch(e){}'
+const THEME_HEAD = '<link rel="stylesheet" href="/theme/tokens.css"><link rel="stylesheet" href="/theme/components.css"><link rel="stylesheet" href="/chrome/chrome.css"><link rel="stylesheet" href="/theme/pcm-theme.css"><script>(function(){try{var r=document.documentElement,s=null;var P=null;try{if(localStorage.getItem("hg-theme-fix")!=="1"){if(localStorage.getItem("hg-theme-picked")!=="1")localStorage.removeItem("hg-theme-v2");localStorage.setItem("hg-theme-fix","1")}}catch(e){}try{s=localStorage.getItem("hg-theme-v2")}catch(e){}'
   + 'var m=window.matchMedia("(prefers-color-scheme: dark)");function f(){var t=null;try{t=localStorage.getItem("hg-theme-v2")}catch(e){}if(t!=="light"&&t!=="dark")r.setAttribute("data-theme",m.matches?"dark":"light")}'
   + 'f();if(m.addEventListener)m.addEventListener("change",f)}catch(e){}'
   + 'try{r.classList.add("pcm-shell");var M=function(){return document.getElementById("main")};'
@@ -39,7 +39,7 @@ const INJECT = `<script>(function(){
     fetch("/api/settings",{headers:{"X-HG-Token":t.content},cache:"no-store"}).then(function(r){return r.json();}).then(function(j){ var u=(j.settings||j).ui||{}; on=u[KEY]!==false; tray=u["ui.trayMode"]===true; share=u["ui.shareStats"]===true; shareApps=u["ui.shareStatsApps"]!==false; apply(); }).catch(function(){}); }
   function save(v){ on=v; apply(); var t=document.querySelector('meta[name="hg-token"]'); var b={ui:{}}; b.ui[KEY]=v;
     fetch("/api/settings",{method:"POST",headers:{"X-HG-Token":t.content,"Content-Type":"application/json"},body:JSON.stringify(b)}).catch(function(){}); }
-  document.addEventListener("click",function(e){ var a=e.target.closest&&e.target.closest("#pcm-about"); if(a){ e.preventDefault(); if(window.pcm) window.pcm.about(); } });
+  document.addEventListener("click",function(e){ var a=e.target.closest&&e.target.closest("#pcm-about"); if(a){ e.preventDefault(); if(window.pcmAbout) window.pcmAbout.open(); else if(window.pcm) window.pcm.about(); } });
   function post(k,v){ var m=document.querySelector('meta[name="hg-token"]'); var b={ui:{}}; b.ui[k]=v;
     fetch("/api/settings",{method:"POST",headers:{"X-HG-Token":m.content,"Content-Type":"application/json"},body:JSON.stringify(b)}).catch(function(){}); }
   function row(id,name,desc){ return '<div class="hg-settings-row"><div class="hg-settings-label"><label class="hg-settings-name" for="'+id+'">'+name+'</label>'+(desc?'<div class="hg-settings-desc">'+desc+'</div>':'')+'</div><div class="hg-settings-control"><input type="checkbox" id="'+id+'"></div></div>'; }
@@ -96,7 +96,7 @@ function build({ file, token, version, showSplash }) {
   const inj = showSplash ? INJECT : INJECT.replace('if(window.pcm&&window.pcm.splash)', 'if(false)');
   html = html.replace('</head>', THEME_HEAD + '</head>');
   html = html.replace('<body>', '<body>' + chrome.BAR_HTML);   // the top bar = title bar (brand; windowbar.js adds the window buttons)
-  return html.replace('</body>', inj + '<script src="/chrome/windowbar.js"></script></body>');
+  return html.replace('</body>', inj + '<script src="/chrome/windowbar.js"></script><script src="/chrome/about.js"></script></body>');
 }
 
 module.exports = { build, CSP, THEME_HEAD };

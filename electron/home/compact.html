@@ -41,6 +41,28 @@
     <div class="card tile rise" id="t-fan"><span class="lab"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12m-2 0a2 2 0 1 0 4 0 2 2 0 1 0-4 0M12 10c0-4 1-6 3.5-6S18 8 14 11M14 12c4 0 6 1 6 3.5S16 18 13 14M12 14c0 4-1 6-3.5 6S6 16 10 13M10 12c-4 0-6-1-6-3.5S8 6 11 10"/></svg>Fans</span><span class="num" id="fan-n">&mdash;</span><span class="dl mu fan-list" id="fans">No fan readings yet</span></div>
   </section>
 
+  <section class="card sensor-card" id="sc" hidden aria-labelledby="sc-title" aria-busy="false">
+    <b class="sc-t" id="sc-title">Turn on detailed sensors</b>
+    <p class="hint" id="sc-sub">See temperatures and fan speeds. Windows will ask once.</p>
+    <details class="sc-more" id="sc-info">
+      <summary>What this does</summary>
+      <ul class="sc-list">
+        <li>Installs a small sensor reader that only administrators can change, plus a Windows task named PCManager-Sensors.</li>
+        <li>Reads hardware sensors only (CPU temperature, fans, power). Readings stay on this PC.</li>
+        <li>Runs only while the PC Manager window is open, never at sign-in.</li>
+        <li>You can undo it any time in Settings, under Sensors and fans.</li>
+      </ul>
+    </details>
+    <p class="hint" id="sc-msg" tabindex="-1" role="status" aria-live="polite" hidden></p>
+    <div class="sc-row">
+      <button class="btn" id="sc-on" type="button" hidden>Turn on</button>
+      <button class="btn" id="sc-retry" type="button" hidden>Try again</button>
+      <button class="btn2" id="sc-undo" type="button" hidden>Undo</button>
+      <button class="btn2" id="sc-ok" type="button" hidden>OK</button>
+    </div>
+  </section>
+
+
   <section class="card gm" id="qa-gm" aria-label="Game Mode">
     <span class="gm-dot" id="gm-dot" aria-hidden="true"></span>
     <div class="grow"><span class="lab"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3 5 13h6l-1 8 8-10h-6z"/></svg>Game Mode</span><b class="gm-s" id="gm-s">Off</b><p class="hint" id="gm-hint">Gives your game the whole PC.</p><span class="qa-note" id="gm-note"></span></div>
@@ -97,5 +119,6 @@
 <script src="/chrome/windowbar.js"></script>
 <script src="/home/cues.js"></script>
 <script src="/home/compact.js"></script>
+<script src="/home/sensor-card.js"></script>
 </body>
 </html>

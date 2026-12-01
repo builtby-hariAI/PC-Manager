@@ -15,6 +15,7 @@
   "welcome.gift.title": "Welcome.",
   "welcome.gift.title.named": "Welcome, {name}.",
   "welcome.gift.lead": "This was made for you.",
+  "welcome.gift.ask": "What should I call you?",
   "welcome.gift.go": "Continue",
   "welcome.gift.hint": "A short tour comes next. It takes about a minute.",
   "welcome.gift.foot": "Built by Hari"

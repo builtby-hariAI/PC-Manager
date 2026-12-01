@@ -126,6 +126,10 @@
     return out;
   }
 
+  // the Game Mode state stores browser ids ('chrome', 'edge' ...): show their friendly names
+  var BROWSER_NAMES = { chrome: 'Chrome', msedge: 'Edge', edge: 'Edge', firefox: 'Firefox', brave: 'Brave', opera: 'Opera', vivaldi: 'Vivaldi' };
+  function browserName(b) { var raw = b && typeof b === 'object' ? (b.label || b.name || b.id) : b, k = String(raw == null ? '' : raw).toLowerCase().replace(/\.exe$/, ''); return BROWSER_NAMES[k] || String(raw == null ? '' : raw).replace(/^./, function (c) { return c.toUpperCase(); }); }
+
   // Game Mode status -> what to show. g = /api/gamemode (or the home status block).
   function gmSummary(g, now) {
     g = g || {}; now = now || Date.now();
@@ -133,12 +137,12 @@
     var mins = active && isFinite(since) ? Math.max(0, Math.round((now - since) / 60000)) : null;
     var models = (g.ai && Array.isArray(g.ai.models)) ? g.ai.models : [], voice = g.ai && g.ai.voice;
     var closed = (g.browsers && Array.isArray(g.browsers.closed)) ? g.browsers.closed : [];
-    var steps = Array.isArray(g.windows) ? g.windows : [];
+    var steps = Array.isArray(g.windows) ? g.windows : (g.windows && typeof g.windows === 'object' ? Object.keys(g.windows).map(function (k) { return g.windows[k]; }) : []);   // /api/gamemode gives the steps as an object keyed by step name
     var paused = [];
     models.forEach(function (m) { paused.push({ name: String(m && m.name || m), after: 'Stays closed' }); });
     if (voice && voice !== 'absent' && voice !== 'none') paused.push({ name: 'Voice tools', after: 'Stays closed' });
-    closed.forEach(function (b) { paused.push({ name: String(b && b.label || b && b.name || b), after: 'Tabs can come back' }); });
-    var doneSteps = steps.filter(function (s) { return s && s.status === 'done'; });
+    closed.forEach(function (b) { paused.push({ name: browserName(b), after: 'Tabs can come back' }); });
+    var doneSteps = steps.filter(function (s) { return s && (s.status === 'done' || s.status === 'paused'); });
     return {
       active: active, mins: mins, onFor: mins == null ? '' : mins < 1 ? 'On for under a minute' : mins < 60 ? 'On for ' + mins + ' min' : 'On for ' + Math.floor(mins / 60) + ' h ' + (mins % 60) + ' min',
       stats: active ? [['AI tools stopped', models.length + (voice && voice !== 'absent' && voice !== 'none' ? 1 : 0)], ['Browsers closed', closed.length], ['Windows extras paused', doneSteps.length]] : [],

@@ -170,9 +170,11 @@ test('Home and End jump between topics only from the tabs', () => {
   assert.equal(P.keyAction('End', {}), null);
 });
 
-test('typing fields keep their arrow keys; Escape closes Settings from anywhere', () => {
+test('typing fields keep their arrow keys; Escape closes Settings from anywhere, except the first one in a text box with an unsaved draft', () => {
   for (const k of ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End']) assert.equal(P.keyAction(k, { field: true, inTabs: true }), null, k);
   assert.equal(P.keyAction('Escape', { field: true }), 'close');
+  assert.equal(P.keyAction('Escape', { field: true, dirty: true }), 'blur', 'a draft is kept: the first Escape only leaves the box');
+  assert.equal(P.keyAction('Escape', { field: false, dirty: true }), 'close', 'then the next Escape closes');
   assert.equal(P.keyAction('Escape', {}), 'close');
   assert.equal(P.keyAction('Escape', { inTabs: true }), 'close');
 });

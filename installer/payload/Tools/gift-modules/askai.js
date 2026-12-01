@@ -187,7 +187,7 @@
     const d = document.getElementById('diag');
     if (!d || d.querySelector('.hg-askai-linkwrap')) return;
     const anchor = d.querySelector('#hc-export');
-    const link = askLink('health', () => { const l = d.querySelector('#hc-list'); return l && l.innerText.trim() ? 'Health check as shown in the app:\n' + l.innerText.trim() : null; });
+    const link = askLink('health', () => { const l = d.querySelector('#hc-list'); return l && l.innerText.trim() ? 'Diagnostics as shown in the app:\n' + l.innerText.trim() : null; });
     if (anchor && anchor.parentNode) anchor.parentNode.append(link); else (d.querySelector('.panel') || d).append(link);
   }
   function crashLinks(scope) {

@@ -23,4 +23,18 @@ function displayName(custom, info) {
   return cleanName(u && u.username);
 }
 
-module.exports = { cleanName, displayName, GENERIC };
+// The name the welcome offers to start from: %LOCALAPPDATA%\HariApps\welcome.json {"name": "..."} (written by the USB installer) when it holds a usable name,
+// else the Windows account name when it reads like a person's name, else ''. env is passed in so tests never touch the real folder.
+function welcomeName(env = process.env, info) {
+  try {
+    const base = env.LOCALAPPDATA;
+    if (base) {
+      const j = JSON.parse(require('fs').readFileSync(require('path').join(base, 'HariApps', 'welcome.json'), 'utf8'));
+      const n = cleanName(j && j.name);
+      if (n) return n;
+    }
+  } catch { /* no file, or not readable: fall back to the account name */ }
+  return displayName('', info);
+}
+
+module.exports = { cleanName, displayName, welcomeName, GENERIC };

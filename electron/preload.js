@@ -5,7 +5,8 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('pcm', {
-  about: () => ipcRenderer.invoke('pcm:about'),
+  about: () => ipcRenderer.invoke('pcm:about'),   // { version, license, url }: the About card is drawn in the page (chrome/about.js)
+  licenses: () => ipcRenderer.invoke('pcm:licenses'),
   openFull: (href) => ipcRenderer.invoke('pcm:open-full', href),   // compact home -> full dashboard (a path or #view only)
   openCompact: () => ipcRenderer.invoke('pcm:open-compact'),
   showTour: () => ipcRenderer.invoke('pcm:show-tour'),   // Settings > Show the tour again (opens the welcome)

@@ -30,12 +30,10 @@
       '<div class="hg-rd-head">' +
         '<div><h2 class="hg-rd-title">Is everything ready?</h2>' +
         '<p class="hg-rd-lede">Every part of {{AI_NAME_JS}}, checked on this PC. Nothing gets fixed without you pressing a button.</p></div>' +
-        '<button type="button" class="act hg-rd-again">Check again</button>' +
       '</div>' +
       '<div class="hg-rd-sum" role="status" aria-live="polite"><span class="hg-rd-dot"></span><b class="hg-rd-sumtext"></b><span class="hg-rd-sumsub"></span></div>' +
       '<ul class="hg-rd-list" aria-label="Parts"></ul>' +
       '<p class="hg-rd-foot">Off means it sleeps until it is needed. Missing parts that are still being built tonight will turn green by themselves.</p>';
-    el.querySelector('.hg-rd-again').addEventListener('click', function () { refresh(st, true); });
     el.querySelector('.hg-rd-list').addEventListener('click', function (ev) {
       var b = ev.target.closest('button'); if (!b) return;
       var li = b.closest('li'); var id = li && li.getAttribute('data-id'); if (!id) return;
@@ -62,7 +60,6 @@
   function refresh(st, manual) {
     if (st.busy || st.ctx.online === false) return;
     st.busy = true;
-    if (manual) st.el.querySelector('.hg-rd-again').disabled = true;
     getReady(st.ctx).then(function (d) {
       st.busy = false; st.data = d; st.el.classList.remove('hg-rd-stale'); paint(st);
       /* first check still running on the app: poll quickly, but give up after about 10 tries (the 5 s timer carries on) */
@@ -80,7 +77,7 @@
         sum.className = 'hg-rd-sum hg-rd-wait';
         st.el.querySelector('.hg-rd-sumtext').textContent = "The app is restarting, the check fills in when it's back.";
       }
-    }).then(function () { if (manual) setTimeout(function () { var b = st.el.querySelector('.hg-rd-again'); if (b) b.disabled = false; }, 800); });
+    });
   }
   function paint(st) {
     var d = st.data, s = summaryText(d), sum = st.el.querySelector('.hg-rd-sum');

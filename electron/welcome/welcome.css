@@ -32,3 +32,8 @@
 @keyframes wl-fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes wl-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.025); } }
 @media (max-height: 600px) { .wl-root { gap: var(--s-5); } .wl-mark { width: 96px; height: 96px; } }
+
+/* the name question on the welcome */
+.v1 .wl-ask { display: flex; flex-direction: column; align-items: center; gap: var(--s-2); }
+.v1 .wl-ask-l { color: var(--mu); font-size: var(--fs-sm); letter-spacing: var(--tr-sm); }
+.v1 .wl-name { width: min(280px, 80vw); text-align: center; font: var(--fw-m) var(--fs-lg) var(--font); }

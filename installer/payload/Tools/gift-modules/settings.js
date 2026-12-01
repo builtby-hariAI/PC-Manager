@@ -464,14 +464,7 @@
     const aiNameRow = nameRow('ai');
     const pinNote = row('pinNote', 'Taskbar', 'After a rename, a pinned taskbar icon may keep its old name. Unpin it and pin the app again.', h('span'));
 
-    // App icons (gift box is the default for both apps: the dashboard one and a light blue AI one)
-    st.ui.iconsBox = h('div', { class: 'hg-settings-icons' });
-    st.ui.iconsBoxAi = h('div', { class: 'hg-settings-icons' });
-    renderIcons();
-    const iconRow = row('appIcon', 'Dashboard icon',
-      'The picture on the dashboard desktop shortcut and the taskbar. Click one to use it.', st.ui.iconsBox, { stack: true });
-    const aiIconRow = row('aiIcon', 'AI app icon',
-      'The picture on the AI app desktop shortcut. Click one to use it.', st.ui.iconsBoxAi, { stack: true });
+    // the app icon is fixed (the PC Manager gauge): there is no icon picker
 
     // Accent colour
     const swWrap = h('div', { class: 'hg-settings-swatches', role: 'radiogroup', 'aria-label': 'Accent colour' });
@@ -501,7 +494,7 @@
 
     // Theme and accent colour live in "Make it yours" (customize.js) when it is loaded.
     const own = {
-      names: card('Names and icons', 'What the dashboard and the AI app are called, and the pictures on their shortcuts.', dashNameRow, aiNameRow, pinNote, iconRow, aiIconRow),
+      names: card('Names', 'What the dashboard and the AI app are called.', dashNameRow, aiNameRow, pinNote),
       welcome: card('Welcome note', null, noteRow)
     };
     if (!window.HGCustomize) own.look = card('Look', 'The colour of buttons and charts, and light or dark.', accentRow, themeRow);
@@ -810,7 +803,8 @@
         h('dt', null, 'Build date'), h('dd', null, st.ui.build)),
       // visible on the card itself: the footer About link lives in a hidden view, so this is the working way to the Licenses window
       h('p', { class: 'hg-settings-about' },
-        h('button', { class: 'hg-settings-btn', type: 'button', 'data-testid': 'about-licenses', onclick: () => { try { if (window.pcm && typeof window.pcm.about === 'function') window.pcm.about(); } catch { /* ignore */ } } }, 'Licenses')),
+        h('button', { class: 'hg-settings-btn', type: 'button', 'data-testid': 'about-licenses', onclick: () => { try { if (window.pcm && typeof window.pcm.licenses === 'function') window.pcm.licenses(); else if (window.pcm && typeof window.pcm.about === 'function') window.pcm.about(); } catch { /* ignore */ } } }, 'Licenses'),
+        ' ', h('button', { class: 'hg-settings-btn', type: 'button', 'data-testid': 'about-card', onclick: () => { try { if (window.pcmAbout) window.pcmAbout.open(); } catch { /* ignore */ } } }, 'About PC Manager')),
       h('p', { class: 'hg-settings-sign' }, 'Built for {{OWNER_NAME_JS}} by Hari, Nov 2026'));
   }
   function renderAbout() {
@@ -1258,13 +1252,15 @@
     if (t !== document.body && !(t && st.ui.root.contains(t))) return;
     const field = t && t.closest ? !!t.closest('input[type="text"],input[type="search"],input[type="number"],input[type="url"],input:not([type]),textarea,select,[contenteditable=""],[contenteditable="true"],[role="radio"],[role="slider"]') : false;
     const inTabs = t && t.closest ? !!t.closest('[role="tablist"]') : false;
-    const act = PG().keyAction(e.key, { field, inTabs });
+    const dirty = field && !!t && /^(input|textarea)$/i.test(t.tagName) && t.type !== 'checkbox' && t.type !== 'radio' && t.type !== 'range' && typeof t.value === 'string' && t.value !== t.defaultValue;
+    const act = PG().keyAction(e.key, { field, inTabs, dirty });
     if (!act) return;
     e.preventDefault();
     if (act === 'prev') flip(-1);
     else if (act === 'next') flip(1);
     else if (act === 'topicPrev' || act === 'topicNext') moveTopic(act === 'topicNext' ? 1 : -1, inTabs);
     else if (act === 'first' || act === 'last') { const ts = st.pg.topics; if (ts.length) selectTopic((act === 'first' ? ts[0] : ts[ts.length - 1]).id, true); }
+    else if (act === 'blur') { if (t.blur) t.blur(); }
     else if (act === 'close') {
       const open = st.ui.page.querySelector('.hg-settings-confirm:not([hidden])'); // an open question is answered first
       if (open) { const no = open.querySelector('button:last-child'); if (no) no.click(); }

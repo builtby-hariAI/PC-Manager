@@ -58,7 +58,10 @@ if (process.env.PCM_GPU !== 'on') app.disableHardwareAcceleration();
 // Test/dev hook: a separate data folder (RAM gate, fake-release test) so a run never touches the real settings or first-run state.
 if (process.env.PCM_USER_DATA) app.setPath('userData', path.resolve(process.env.PCM_USER_DATA));
 
-if (!app.requestSingleInstanceLock()) { app.quit(); }
+// `--setup-sensors`: run the trusted sensor set-up (one Windows prompt) with no window, print the result, exit 0 / 2 (declined) / 1 (error). The USB launcher uses it.
+// It does not take the single-instance lock, so it also works while the app is open.
+const SETUP_SENSORS = require('./setup-sensors').hasSwitch(process.argv);
+if (!SETUP_SENSORS && !app.requestSingleInstanceLock()) { app.quit(); }
 
 let win = null;
 let updater = null;
@@ -93,7 +96,7 @@ function registerProtocol() {
       try { return new Response(fs.readFileSync(path.join(__dirname, u.pathname)), { status: 200, headers: { 'content-type': u.pathname.endsWith('.woff2') ? 'font/woff2' : 'text/css; charset=utf-8', 'cache-control': 'max-age=3600', 'x-content-type-options': 'nosniff' } }); } catch { return json(404, { ok: false, message: 'Not found' }); }
     }
     if (u.pathname === '/welcome' || u.pathname.startsWith('/welcome/')) {   // first-run welcome (kit UI firstrun module)
-      const w = welcome.serve(u.pathname, { token: TOKEN, note: setupbyhari.note });
+      const w = welcome.serve(u.pathname, { token: TOKEN, note: setupbyhari.note, prefill: () => require('./api/username').welcomeName() });
       if (!w) return json(404, { ok: false, message: 'Not found' });
       const headers = { 'content-type': w.type, 'cache-control': w.noStore ? 'no-store' : 'max-age=3600', 'x-content-type-options': 'nosniff' };
       if (w.csp) headers['content-security-policy'] = w.csp;
@@ -145,7 +148,7 @@ function createWindow() {
   welcomePending = welcome.needsWelcome(settings.load());
   // No Windows title bar and no frame: the page draws the top bar (drag region + window buttons). See electron/chrome.js.
   win = new BrowserWindow({
-    ...chrome.windowOptions({ theme: themeChoice(), systemDark: nativeTheme.shouldUseDarkColors }), ...(startFull() && !welcomePending ? FULL : COMPACT),
+    ...chrome.windowOptions({ theme: themeChoice(), systemDark: nativeTheme.shouldUseDarkColors }), ...(welcomePending ? WELCOME : startFull() ? FULL : COMPACT), center: true,
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true, sandbox: true, nodeIntegration: false, webSecurity: true,
@@ -168,9 +171,11 @@ function createWindow() {
 // 1.0: the window opens to the full dashboard; the compact view is one click away. The last choice is remembered (ui["ui.startView"] = 'full' | 'compact').
 const FULL = chrome.SIZES.full;
 const COMPACT = chrome.SIZES.compact;
+const WELCOME = chrome.SIZES.welcome;
 // The theme the page last reported ('light' | 'dark' | 'system'): the window is filled with that page colour before the page paints.
 const themeChoice = () => chrome.cleanTheme(settings.load().ui[chrome.THEME_KEY]);
-const syncWindowColours = () => { for (const w of BrowserWindow.getAllWindows()) chrome.syncBackground(w, themeChoice(), nativeTheme.shouldUseDarkColors); };
+const syncWindowColours = () => { try { if (nativeTheme.themeSource !== themeChoice()) nativeTheme.themeSource = themeChoice(); } catch { /* keep going */ }
+   for (const w of BrowserWindow.getAllWindows()) chrome.syncBackground(w, themeChoice(), nativeTheme.shouldUseDarkColors); };
 function resizeFor(d) {   // switching between the full dashboard and the compact view (or the tour): leave maximised first, then size and centre
   if (win.isMaximized()) win.unmaximize();
   win.setMinimumSize(d.minWidth, d.minHeight); win.setSize(d.width, d.height); win.center();
@@ -222,13 +227,9 @@ function startServices() {
   shareSvc = sh; sh.sync(); settings.onChange(() => sh.sync());
 }
 
-async function about() {
-  const r = await dialog.showMessageBox(win, {
-    type: 'info', title: 'About PC Manager', message: `PC Manager ${app.getVersion()}`,
-    detail: 'Built by Hari\nMIT License\nhttps://github.com/builtby-hariAI/PC-Manager', buttons: ['OK', 'Licenses...'], defaultId: 0, cancelId: 0,
-  });
-  if (r.response === 1) licenses.open({ BrowserWindow, parent: win && !win.isDestroyed() ? win : null, origin: ORIGIN, chrome: chrome.windowOptions({ theme: themeChoice(), systemDark: nativeTheme.shouldUseDarkColors, title: 'Licenses' }) });
-}
+// About is an in-app card (electron/chrome/about.js); this only tells it the version. Licenses still opens its own small window.
+function about() { return { version: app.getVersion(), license: 'MIT', url: 'https://github.com/builtby-hariAI/PC-Manager' }; }
+function openLicenses() { licenses.open({ BrowserWindow, parent: win && !win.isDestroyed() ? win : null, origin: ORIGIN, chrome: chrome.windowOptions({ theme: themeChoice(), systemDark: nativeTheme.shouldUseDarkColors, title: 'Licenses' }) }); return true; }
 
 // First launch: an old Hari's Gift install is found, confirmed on screen, imported and retired (one admin prompt). Later launches: one file read.
 async function runFirstRun() {
@@ -258,7 +259,16 @@ function startUpdates() {
 app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
   settings.init(app.getPath('userData'));
+  try { settings.migrateTheme(); } catch { /* only a convenience */ }
+  nativeTheme.themeSource = themeChoice();   // light / dark / system from the saved choice, so every page's prefers-color-scheme matches before it paints
   platform.init({ userData: app.getPath('userData'), appRoot: path.join(__dirname, '..'), resources: process.resourcesPath });
+  if (SETUP_SENSORS) {
+    const ss = require('./setup-sensors');
+    const code = await ss.run({ svc: require('./api/sensor-setup').defaults(), print: (l) => { try { process.stdout.write(String(l) + '
+'); } catch { /* no console */ } } });
+    app.exit(code);
+    return;
+  }
   welcome.markFresh(settings);   // a brand-new install sees the one-screen welcome once; an existing install never does
   registerProtocol();
   // window buttons (each page acts on its own window only) and the page's theme choice (the window colour follows it)
@@ -268,12 +278,13 @@ app.whenReady().then(async () => {
   } });
   nativeTheme.on('updated', syncWindowColours);   // Windows switched light / dark
   ipcMain.handle('pcm:about', about);
+  ipcMain.handle('pcm:licenses', openLicenses);
   ipcMain.handle('pcm:open-full', (_e, href) => { const m = /^\/(#[a-z0-9-]{1,30})?$/.exec(String(href || '/')); return m ? switchView(true, m[1]) : false; });
   ipcMain.handle('pcm:open-compact', () => switchView(false));
   ipcMain.handle('pcm:show-tour', () => {   // Settings > "Show the tour again"
     if (!win || win.isDestroyed()) return false;
     settings.patch({ ui: { 'ui.firstRunDone': false } });
-    resizeFor(COMPACT);
+    resizeFor(WELCOME);
     win.loadURL(ORIGIN + '/welcome');
     return true;
   });

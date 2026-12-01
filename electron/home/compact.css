@@ -56,3 +56,11 @@
   .v1 .gm.on .gm-dot{animation:pulse 2.4s ease-out infinite}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* detailed sensors card (sensor-card.js): tokens and component classes only */
+.sensor-card{gap:var(--s-2)}
+.sc-t{font-weight:var(--fw-s)}
+.sc-more summary{cursor:pointer;color:var(--a);font-size:var(--fs-sm)}
+.sc-list{margin:var(--s-2) 0 0;padding-left:var(--s-5);display:flex;flex-direction:column;gap:var(--s-1);font-size:var(--fs-xs);color:var(--mu)}
+.sc-row{display:flex;gap:var(--s-2);flex-wrap:wrap}
+.sensor-card[hidden],.sensor-card [hidden]{display:none}

@@ -44,7 +44,7 @@ function evaluate(reading, p, state, nowMs) {
       if (pct < p.diskFreePct && due('d-' + d.letter)) fire('d-' + d.letter, 'problems', `Drive ${d.letter} is almost full`, `Only ${Math.round(pct)}% (${Math.round(d.freeGB)} GB) is free. Open Cleanup to make room.`);
     }
     if (Number.isFinite(reading.crashCount)) {
-      if (state.crashes != null && reading.crashCount > state.crashes) fire('crash', 'problems', 'Your PC had a problem', 'A crash or unexpected shutdown was recorded. Open the Health check to see what happened.');
+      if (state.crashes != null && reading.crashCount > state.crashes) fire('crash', 'problems', 'Your PC had a problem', 'A crash or unexpected shutdown was recorded. Open Diagnostics to see what happened.');
       state.crashes = reading.crashCount;
     }
   }

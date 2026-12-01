@@ -286,8 +286,8 @@ test('the welcome page: mark, two lines, one button, Built by Hari; greets by a 
   assert.equal(en['welcome.gift.foot'], 'Built by Hari');
   const boot = read('electron', 'welcome', 'boot.js');
   assert.match(boot, /first\.welcomed === false && !first\.firstRunDone\) showGift\(first\); else tour\(\)/);
-  assert.match(boot, /api\.settings\.set\(\{ welcomed: true \}\)/);
-  assert.match(boot, /e\.key === 'Escape' \|\| \(e\.key === 'Enter'/);
+  assert.match(boot, /api\.settings\.set\(\{ welcomed: true, greetName: typed/);
+  assert.match(boot, /e\.key === 'Escape' \|\| \(e\.key === 'Enter'/);   // Enter also works from the name box
   assert.match(boot, /body\.ui\['ui\.welcomed'\] = p\.welcomed === true/);
   assert.ok(!/\bHari\b/.test((boot + JSON.stringify(en)).replace(/HariAI|Built by Hari|A note from Hari|Hari's note|Set up by Hari|Hari note|MIT License|builtby-hariAI/g, '')), 'no person is hard-coded');
   const wcss = css(read('electron', 'welcome', 'welcome.css'));
