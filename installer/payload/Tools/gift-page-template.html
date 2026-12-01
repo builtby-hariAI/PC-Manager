@@ -769,7 +769,7 @@ window.HGFanName = function (raw) {
     <a class="brand" href="#home">
       <span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 40 40" fill="none" stroke="currentColor"><circle cx="20" cy="20" r="18" stroke-width="1" opacity=".45"/><circle cx="20" cy="20" r="13" stroke-width="1.5" stroke-dasharray="58 24" stroke-linecap="round"/><path d="M15 14v12M25 14v12M15 20h10" stroke-width="2" stroke-linecap="round"/></svg></span>
       <span><b>{{APP_NAME}}</b><small>{{OWNER_POSS}} PC</small></span></a>
-    <button class="theme-btn mobile" type="button" data-theme-toggle aria-label="Switch light or dark theme"><svg class="i"><use href="#i-theme"/></svg></button>
+    <button class="theme-btn mobile" type="button" data-theme-toggle data-testid="theme-toggle-mobile" aria-label="Switch light or dark theme"><svg class="i"><use href="#i-theme"/></svg></button>
   </div>
   <nav class="nav" aria-label="Sections">
     <a href="#home"><svg class="i" aria-hidden="true"><use href="#i-home"/></svg>Home</a>
@@ -785,7 +785,7 @@ window.HGFanName = function (raw) {
     <a href="#next"><svg class="i" aria-hidden="true"><use href="#i-checks"/></svg>Habits &amp; to-do</a>
   </nav>
   <div class="side-foot">
-    <button class="theme-btn" type="button" data-theme-toggle><svg class="i" aria-hidden="true"><use href="#i-theme"/></svg>Theme: <span data-theme-label>dark</span></button>
+    <button class="theme-btn" type="button" data-theme-toggle data-testid="theme-toggle"><svg class="i" aria-hidden="true"><use href="#i-theme"/></svg>Theme: <span data-theme-label>dark</span></button>
     <small>Runs offline. The app's background part only listens on this PC.</small>
   </div>
 </aside>
@@ -2512,6 +2512,8 @@ window.addEventListener("unhandledrejection", function (e) { if (window.console)
   var PAGE_EDIT = {};
   function applyPage(view) {
     if (!view || !view.id) return;
+    /* Settings is a paged screen (topic tabs on top, one page below): nothing in it is moved or hidden by "Edit page" */
+    if (view.id === "settings") { var barS = view.querySelector(":scope > .pgedit-bar"); if (barS) barS.remove(); return; }
     var id = view.id, lk = "page." + id + ".layout", lay = getLay(lk), S = collectSections(view);
     if (S.list.length < 2) { var bar0 = view.querySelector(":scope > .pgedit-bar"); if (bar0) bar0.remove(); return; }
     /* order */
@@ -2609,11 +2611,15 @@ window.addEventListener("unhandledrejection", function (e) { if (window.console)
   };
   /* Settings page gets a shell-owned "Layouts" card (the Settings module renders the rest) */
   function addLayoutsCard() {
-    var s = document.getElementById("settings"); if (!s || s.querySelector(".hg-layouts")) return;
+    var s = document.getElementById("settings"); if (!s) return;
+    var adopt = window.HGViews && window.HGViews.settings && window.HGViews.settings.adoptCard; /* the paged Settings view shows this card as part of its Sidebar menu topic */
+    if (adopt && window.HG_layoutsCard) { adopt(window.HG_layoutsCard); return; }
+    if (s.querySelector(".hg-layouts")) return;
     var c = document.createElement("section"); c.className = "hg-settings-card hg-layouts"; c.setAttribute("data-section", "layouts"); c.style.marginTop = "16px";
     c.innerHTML = '<h2 class="hg-settings-h2">Layouts</h2><p class="hg-settings-sub">Choose what the menu and every page show. Home and Settings always stay in the menu.</p>' +
       '<div class="launchrow"><button type="button" class="act" data-layouts="menu">' + IC("edit") + 'Edit the menu</button> <i data-info="app.editmenu" data-text="Hide pages you never use or move the ones you use most to the top. Home and Settings can\'t be hidden, so you can always get back."></i>' +
       '<button type="button" class="act" data-layouts="reset">' + IC("arrow") + 'Reset all layouts</button> <i data-info="app.resetlayouts" data-text="Puts the menu, every page and the dashboard back the way Hari set them up. Nothing else changes."></i></div>';
+    if (adopt) { window.HG_layoutsCard = c; enhanceInfo(c); adopt(c); return; }
     (sectionRoot(s) || s).appendChild(c); enhanceInfo(c);
   }
   document.addEventListener("click", function (e) {
