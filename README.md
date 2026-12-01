@@ -1,5 +1,7 @@
 # PC Manager
 
+> **Built by Hari.** Released under the [MIT License](LICENSE).
+
 **An offline Windows dashboard (live sensors, Game Mode, guides, health checks) plus a one-click installer, for people
 who get a PC set up by Hari and for anyone who wants a no-cloud "welcome to your PC" app.**
 
