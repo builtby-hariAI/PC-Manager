@@ -96,7 +96,7 @@ function create(deps) {
   const { store, platform } = deps;
   const sleep = deps.sleep || ((ms) => new Promise((r) => setTimeout(r, ms)));
   const limiter = deps.limiter || createLimiter();
-  const tries = deps.verifyTries == null ? 10 : deps.verifyTries, every = deps.verifyEveryMs == null ? 2500 : deps.verifyEveryMs;
+  const tries = deps.verifyTries == null ? 36 : deps.verifyTries, every = deps.verifyEveryMs == null ? 2500 : deps.verifyEveryMs;
   const supported = deps.supported !== false;
   let state = 'idle', message = '', lastExit = null, running = null;
   const set = (s, m) => { state = s; message = m || MESSAGES[s] || ''; };
