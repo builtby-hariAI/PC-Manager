@@ -24,10 +24,11 @@ const BROWSERS = [
 const STAYS = ['steam', 'epicgameslauncher', 'battle.net', 'riotclientservices', 'ubisoftconnect', 'eadesktop', 'discord', 'spotify', 'slack', 'teams', 'whatsapp', 'telegram'];
 
 // ---------- default (real) dependencies, only used when the app runs; tests pass fakes ----------
-function httpJson(method, port, urlPath, body, ms = 3000) {
+function httpJson(method, ep, urlPath, body, ms = 3000) {
+  if (!ep) return Promise.reject(new Error('refused: Ollama host is not this PC'));
   return new Promise((resolve, reject) => {
     const data = body === undefined ? null : JSON.stringify(body);
-    const req = http.request({ host: '127.0.0.1', port, path: urlPath, method, timeout: ms, headers: data ? { 'content-type': 'application/json', 'content-length': Buffer.byteLength(data) } : {} }, (res) => {
+    const req = http.request({ host: ep.host, port: ep.port, path: urlPath, method, timeout: ms, headers: data ? { 'content-type': 'application/json', 'content-length': Buffer.byteLength(data) } : {} }, (res) => {
       const ch = []; res.on('data', (c) => ch.push(c));
       res.on('end', () => { try { resolve(JSON.parse(Buffer.concat(ch).toString('utf8') || 'null')); } catch { resolve(null); } });
     });
@@ -37,7 +38,7 @@ function httpJson(method, port, urlPath, body, ms = 3000) {
     req.end();
   });
 }
-const ollamaPort = () => { const m = /:(\d+)\s*$/.exec(process.env.OLLAMA_HOST || ''); return m ? +m[1] : 11434; };
+const ollamaPort = () => require('./ollama-host').resolve();   // { host, port } on this PC, or null (a remote host is refused); shared with ready.js
 const realOllama = {
   async ps() { try { const r = await httpJson('GET', ollamaPort(), '/api/ps'); return ((r && r.models) || []).map((m) => String(m.name || m.model)).filter(Boolean); } catch { return null; } },   // null = Ollama is not running
   async unload(model) { try { await httpJson('POST', ollamaPort(), '/api/generate', { model, keep_alive: 0 }, 8000); return true; } catch { return false; } },

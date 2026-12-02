@@ -10,9 +10,12 @@ const path = require('path');
 const { spawn } = require('child_process');
 const platform = require('../platform');
 const { cached } = require('./common');
+const ollamaHost = require('./ollama-host');
 
-const portOpen = (port, ms = 300) => new Promise((resolve) => {
-  const s = net.connect({ port, host: '127.0.0.1' });
+// ep = { host, port } from ollama-host.js (the same place the Game Mode unload talks to); null = a remote host, refused: never connected to
+const portOpen = (ep, ms = 300) => new Promise((resolve) => {
+  if (!ep) return resolve(false);
+  const s = net.connect({ port: ep.port, host: ep.host });
   const done = (v) => { s.destroy(); resolve(v); };
   s.setTimeout(ms, () => done(false)); s.once('connect', () => done(true)); s.once('error', () => done(false));
 });
@@ -33,7 +36,7 @@ function assemble({ sensorsAgeSec = null, ollamaUp = false, ollamaInstalled = fa
   const oinfo = 'Ollama runs the local AI model. It starts when you chat and is left off otherwise so games get the whole graphics card.';
   if (ollamaUp) add('ollama', 'Local AI engine', 'ready', 'Ollama is running.', oinfo);
   else if (ollamaInstalled) add('ollama', 'Local AI engine', 'off', 'Ollama is installed and asleep.', oinfo, { label: 'Start Ollama', action: 'fix:start-ollama' });
-  else add('ollama', 'Local AI engine', 'missing', 'Ollama is not installed.', oinfo + ' HariAI sets it up for you.');
+  else add('ollama', 'Local AI engine', 'missing', 'Ollama is not installed.', oinfo + ' To get it, download Ollama for free from ollama.com. Once it is installed, HariAI starts it for you whenever you chat.');
   const hinfo = 'HariAI is the separate assistant app (chat, voice, notes). It works together with PC Manager, for example it unloads the AI when a game starts.';
   if (hariaiFound) add('hariai', 'HariAI', 'ready', hariaiDetail || 'HariAI is running.', hinfo);
   else add('hariai', 'HariAI', 'off', 'HariAI is not running.', hinfo + ' Open HariAI, or install it from the Help page.');
@@ -51,7 +54,7 @@ let inputs = async () => {
   const app = kit && kit.findApp('hariai');
   return {
     sensorsAgeSec: sensors && sensors.available !== false && sensors.ageSec != null ? sensors.ageSec : null,
-    ollamaUp: await portOpen(11434), ollamaInstalled: !!ollamaExe(),
+    ollamaUp: await portOpen(ollamaHost.resolve()), ollamaInstalled: !!ollamaExe(),
     hariaiFound: !!app, hariaiDetail: app ? `HariAI ${app.appVersion || ''} is running.`.replace('  ', ' ') : '',
     gameMode: { installed: fs.existsSync(path.join(platform.payload(), 'GameMode', 'GameModeExtras.ps1')), active: !!(gm && gm.isActive()) },
   };
