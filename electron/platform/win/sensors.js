@@ -175,6 +175,8 @@ function startCollector() {
   } catch { return { ok: false, message: 'PowerShell 7 (pwsh) is needed for the sensor collector.' }; }
 }
 // sync:true is used on quit: the async form returns before schtasks runs, the app exits, and the elevated task (no time limit) would keep polling the hardware.
+// /end ends only the task's top process (wscript.exe running run-collector.vbs). The elevated collector under it cannot be ended by this (not elevated) app;
+// it was started with -StopWithLauncher, holds a handle to that wscript.exe and exits within one tick once it is gone, and its cmd.exe parent then ends too.
 function stopCollector({ sync = false } = {}) {
   if (byTask) {
     byTask = false;

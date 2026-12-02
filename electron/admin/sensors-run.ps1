@@ -3,7 +3,8 @@
 # the ONLY thing the app elevates for detailed sensors:
 #   powershell -File <trusted>\sensors-run.ps1 -Action Install|Remove
 # It re-verifies the trusted folder (owner, no links, nobody else can write), checks every telemetry file against the pin written at setup, then
-#   Install: copies the collector into C:\Program Files\PCManager\telemetry (admin-only), writes a launcher that clears the inherited environment, and registers
+#   Install: copies the collector into C:\Program Files\PCManager\telemetry (admin-only), writes a launcher that clears the inherited environment (run-collector.cmd)
+#            and the hidden starter for it (run-collector.vbs, run by System32\wscript.exe), and registers (replacing any old one)
 #            the scheduled task PCManager-Sensors (ON DEMAND ONLY: no logon trigger, nothing starts at sign-in; the app runs it while its window is open).
 #   Remove:  stops and unregisters the task and deletes C:\Program Files\PCManager\telemetry. The collected history (ProgramData\PCManager\telemetry) is kept.
 # The action is a two-value enum: nothing else from the app or the user's profile reaches this process.
@@ -106,6 +107,19 @@ function New-CollectorLauncher([string]$Pwsh, [string]$CodeDir, [string]$WinDir,
     $L += @("`"%PWSH%`" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$CodeDir\collector.ps1`" %*", 'exit /b %ERRORLEVEL%')
     return ($L -join "`r`n") + "`r`n"
 }
+# ---- hidden task launcher (identical in sensors-run.ps1 and ElevatedInstall.ps1; a test keeps them in step) ----
+# The task's action: System32\wscript.exe //B //Nologo //E:VBScript <code>\run-collector.vbs. It starts the .cmd launcher with NO window (style 0) and waits for it
+# (True), so the task stays Running while the collector runs. (conhost.exe --headless exits at once and runs nothing on Windows 10 19045.) Every path is
+# baked in here (no arguments): DataDir included. The collector gets -StopWithLauncher and exits by itself as soon as this wscript.exe is gone, which is
+# what `schtasks /end` ends (only the task's top process).
+function New-CollectorVbs([string]$WinDir, [string]$Launcher, [string]$DataDir) {
+    $cmd = '"' + "$WinDir\System32\cmd.exe" + '" /d /c ""' + $Launcher + '" -DataDir "' + $DataDir + '" -StopWithLauncher"'
+    $L = @("' Built by Hari - MIT License. Written into the admin-only code folder by the elevated setup; do not edit.", 'Option Explicit',
+        ('WScript.Quit CreateObject("WScript.Shell").Run("' + $cmd.Replace('"', '""') + '", 0, True)'))
+    return ($L -join "`r`n") + "`r`n"
+}
+function Get-CollectorTaskArgument([string]$Vbs) { return "//B //Nologo //E:VBScript `"$Vbs`"" }
+# ---- end hidden task launcher ----
 # is this account (SID) an administrator on this PC? The person who approved the prompt with their OWN account is (their elevated token is an administrator's).
 # Otherwise (a standard user, someone else's admin password typed into the prompt) it must be a member of the local Administrators group, directly or through a group.
 function Test-LocalAdmin([string]$Sid) {
@@ -199,8 +213,10 @@ try {
         New-Item -ItemType Directory -Force -Path $tmpDir | Out-Null
         $launcher = Join-Path $code 'run-collector.cmd'
         [IO.File]::WriteAllText($launcher, (New-CollectorLauncher $pwsh $code $winDir $pf $pd $tmpDir $storeArch), [Text.Encoding]::ASCII)
+        $vbs = Join-Path $code 'run-collector.vbs'
+        [IO.File]::WriteAllText($vbs, (New-CollectorVbs $winDir $launcher $dataDir), [Text.Encoding]::ASCII)
         Get-ChildItem -LiteralPath $code -Recurse -File | Unblock-File
-        foreach ($p in @($parent, $code)) { $b = Test-TrustedItem $p; if ($b) { throw "not trusted after copy: $b" } }
+        foreach ($p in @($parent, $code, $launcher, $vbs)) { $b = Test-TrustedItem $p; if ($b) { throw "not trusted after copy: $b" } }
         # the data folder is written by the elevated collector: admin-owned, Users read only. Anything else there is moved aside, never followed.
         if (Test-Path -LiteralPath $dataDir) {
             $it = Get-Item -LiteralPath $dataDir -Force
@@ -218,8 +234,9 @@ try {
             $user = (New-Object Security.Principal.SecurityIdentifier($UserSid)).Translate([Security.Principal.NTAccount]).Value
         } else { $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name }
         if ($user -notmatch '^[A-Za-z0-9._ \\@-]{1,100}$') { throw 'user name' }
-        $arg = "--headless $winDir\System32\cmd.exe /d /c `"`"$launcher`" -DataDir `"$dataDir`"`""
-        $taskAction = New-ScheduledTaskAction -Execute "$winDir\System32\conhost.exe" -Argument $arg -WorkingDirectory $code
+        # hidden through wscript + run-collector.vbs (see New-CollectorVbs). Register -Force after the Unregister above: an old task (the conhost --headless
+        # action that never ran on Windows 10) is always replaced by this one.
+        $taskAction = New-ScheduledTaskAction -Execute "$winDir\System32\wscript.exe" -Argument (Get-CollectorTaskArgument $vbs) -WorkingDirectory $code
         $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Highest
         $settings  = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -Hidden -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -Priority 7
         Register-ScheduledTask -TaskName $TaskName -Description 'PC Manager hardware telemetry collector (read-only sensors), on demand: started by the app while it is open.' -Action $taskAction -Principal $principal -Settings $settings -Force | Out-Null

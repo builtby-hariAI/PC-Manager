@@ -125,7 +125,7 @@ function sandbox({ userSid = '', notAdmin = false } = {}) {
   const r = spawnSync(PS, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', tsFile, '-Spec', specOf(files), '-After', 'SensorsInstall', ...(userSid ? ['-UserSid', userSid] : [])],
     { encoding: 'utf8', windowsHide: true, timeout: 180000, env: { ...process.env, PCM_TEST_PD: pd, PCM_TEST_PF: pf } });
   const read = (...p) => { try { return fs.readFileSync(path.join(...p), 'utf8'); } catch { return null; } };
-  return { r, pd, pf, log: read(pd, 'PCManager', 'logs', 'sensor-setup.log') || '', task: read(pd, 'registered.txt'), launcher: read(pf, 'PCManager', 'telemetry', 'run-collector.cmd') };
+  return { r, pd, pf, log: read(pd, 'PCManager', 'logs', 'sensor-setup.log') || '', task: read(pd, 'registered.txt'), launcher: read(pf, 'PCManager', 'telemetry', 'run-collector.cmd'), vbs: read(pf, 'PCManager', 'telemetry', 'run-collector.vbs') };
 }
 const mySid = () => (/S-1-5-21-[0-9-]+/.exec(spawnSync(path.join(process.env.SystemRoot || 'C:\Windows', 'System32', 'whoami.exe'), ['/user', '/fo', 'csv', '/nh'], { encoding: 'utf8' }).stdout) || [''])[0];
 test('sandbox: trust-setup copies + pins everything, then sensors-run installs the collector and registers the task (one elevated chain, exit 0)', { skip: !WIN }, () => {
@@ -134,7 +134,18 @@ test('sandbox: trust-setup copies + pins everything, then sensors-run installs t
   const pins = JSON.parse(fs.readFileSync(path.join(s.pd, 'PCManager', 'trusted', 'pins.json'), 'utf8').replace(/^\uFEFF/, ''));
   assert.ok(pins['telemetry/collector.ps1'] && pins['sensors-run.ps1'] && pins['gm/GameModeUpdates.ps1']);
   assert.ok(fs.existsSync(path.join(s.pf, 'PCManager', 'telemetry', 'collector.ps1')));
-  assert.match(s.task, /^PCManager-Sensors\|.*conhost\.exe\|--headless .*run-collector\.cmd/);
+  // the action: System32\wscript.exe by absolute path, hidden (//B), the admin-only vbs; never conhost --headless (it runs nothing on Windows 10 19045)
+  const code = path.join(s.pf, 'PCManager', 'telemetry');
+  const [name, exe, args] = s.task.split('|');
+  assert.equal(name, 'PCManager-Sensors');
+  assert.match(exe, /^[A-Za-z]:\\Windows\\System32\\wscript\.exe$/i);
+  assert.equal(args, `//B //Nologo //E:VBScript "${path.join(code, 'run-collector.vbs')}"`);
+  assert.ok(!/--headless|conhost/i.test(s.task), s.task);
+  // the vbs: no window (0), waits (True), every path baked in (no arguments), the collector told to stop with its launcher
+  const winDir = path.dirname(path.dirname(exe));
+  const cmdLine = `"${winDir}\\System32\\cmd.exe" /d /c ""${path.join(code, 'run-collector.cmd')}" -DataDir "${path.join(s.pd, 'PCManager', 'telemetry')}" -StopWithLauncher"`;
+  assert.ok(s.vbs.includes(`WScript.Quit CreateObject("WScript.Shell").Run("${cmdLine.replace(/"/g, '""')}", 0, True)`), s.vbs);
+  assert.ok(!/WScript\.Arguments/.test(s.vbs), 'the vbs takes no arguments');
   assert.match(s.launcher, /set "PWSH=.*\\PowerShell\\7\\pwsh\.exe"/);
   assert.match(s.log, /INFO trust-setup\.ps1: trusted folder ready/);
   assert.match(s.log, /INFO sensors-run\.ps1: exit 0/);
@@ -154,6 +165,17 @@ test('sandbox: a user who is not an administrator gets exit 8 (needsAdmin), no t
 test('the setup-log block is identical in trust-setup.ps1 and sensors-run.ps1 (apart from the -CheckSpec guard)', () => {
   const b = (f) => /# ---- setup log[\s\S]*?# ---- end setup log ----/.exec(fs.readFileSync(path.join(ADMIN, f), 'utf8').replace(/\r\n/g, '\n'))[0].replace('    if ($CheckSpec) { return }\n', '');
   assert.equal(b('trust-setup.ps1'), b('sensors-run.ps1'));
+});
+test('the hidden task launcher block is identical in sensors-run.ps1 and the installer\'s ElevatedInstall.ps1, and neither registers conhost --headless', () => {
+  const read = (f) => fs.readFileSync(f, 'utf8').replace(/\r\n/g, '\n');
+  const b = (t) => /# ---- hidden task launcher[\s\S]*?# ---- end hidden task launcher ----/.exec(t)[0];
+  const sr = read(path.join(ADMIN, 'sensors-run.ps1')), ei = read(path.join(ROOT, 'installer', 'ElevatedInstall.ps1'));
+  assert.equal(b(sr), b(ei));
+  for (const t of [sr, ei]) {
+    const code = t.replace(/^\s*#.*$/gm, '');
+    assert.ok(!/--headless|conhost\.exe/.test(code), 'no conhost --headless action');
+    assert.match(code, /New-ScheduledTaskAction -Execute "\$winDir\\System32\\wscript\.exe" -Argument \(Get-CollectorTaskArgument \$vbs\)/);
+  }
 });
 
 // ---------- the collector under PowerShell 7 ----------
@@ -189,6 +211,67 @@ test('the collector\'s first lines (module header + constants) RUN under PowerSh
   const r = spawnSync(findPwsh(), ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', f], { encoding: 'utf8', windowsHide: true, timeout: 60000, env: { ...process.env, PSModulePath: evil } });
   assert.equal(r.status, 0, r.stdout + r.stderr);
   assert.match(r.stdout, /HEADER-OK Microsoft\.PowerShell\.Security None/);
+});
+
+// ---------- stopping: schtasks /end ends only wscript.exe; the collector must end itself (the app is not elevated and cannot end it) ----------
+// The collector's own "stop with the task" block, around a stand-in main loop. Run NOT elevated, in a temp folder, through the same vbs -> cmd -> pwsh chain.
+function stopStub(d) {
+  const t = fs.readFileSync(path.join(TELEM, 'collector.ps1'), 'utf8').replace(/\r\n/g, '\n');
+  const start = t.indexOf('# ------------------------------------------------------------------ stop with the task'), end = t.indexOf('# ---- end stop with the task ----');
+  assert.ok(start > 0 && end > start);
+  const f = path.join(d, 'stub.ps1');
+  fs.writeFileSync(f, 'param([string]$DataDir, [switch]$StopWithLauncher)\n$ErrorActionPreference = "Stop"\n'
+    + 'function Write-Log([string]$l, [string]$m) { Add-Content -LiteralPath (Join-Path $DataDir "log.txt") -Value "$l $m" }\nfunction Close-Computer { Add-Content -LiteralPath (Join-Path $DataDir "log.txt") -Value "closed" }\n'
+    + t.slice(start, end)
+    + '\n[IO.File]::WriteAllText((Join-Path $DataDir "ready.tmp"), ("{0} {1}" -f $PID, (Get-Process -Id $PID).Parent.Id)); Move-Item -LiteralPath (Join-Path $DataDir "ready.tmp") -Destination (Join-Path $DataDir "ready.txt")\n'
+    + 'while ($true) { if (Test-LauncherGone 2000) { Stop-WithLauncher } }\n');
+  return f;
+}
+const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+const waitFor = async (fn, ms) => { const until = Date.now() + ms; while (Date.now() < until) { if (fn()) return true; await new Promise((r) => setTimeout(r, 200)); } return fn(); };
+test('stop path: ending the task\'s wscript.exe (what schtasks /end does) ends the collector and its cmd.exe', { skip: !WIN || !findPwsh(), timeout: 90000 }, async () => {
+  const d = mkTmp('pcm stop-');
+  const stub = stopStub(d);
+  fs.writeFileSync(path.join(d, 'run-collector.cmd'), `@echo off\r\n"${findPwsh()}" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "${stub}" %*\r\n`);
+  const sys = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32');
+  // the real New-CollectorVbs from sensors-run.ps1
+  const vbs = path.join(d, 'run-collector.vbs');
+  const body = `$ast=[System.Management.Automation.Language.Parser]::ParseFile('${path.join(ADMIN, 'sensors-run.ps1')}',[ref]$null,[ref]$null); foreach ($n in 'New-CollectorVbs','Get-CollectorTaskArgument') { . ([scriptblock]::Create(($ast.Find({param($a) $a -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $a.Name -eq $n},$true)).Extent.Text)) }; `
+    + `[IO.File]::WriteAllText('${vbs}', (New-CollectorVbs '${path.dirname(sys)}' '${path.join(d, 'run-collector.cmd')}' '${d}'), [Text.Encoding]::ASCII); [Console]::Out.Write((Get-CollectorTaskArgument '${vbs}'))`;
+  const g = spawnSync(PS, ['-NoProfile', '-Command', body], { encoding: 'utf8', windowsHide: true });
+  assert.equal(g.status, 0, g.stderr);
+  // the task's exact action line
+  const ws = require('node:child_process').spawn(path.join(sys, 'wscript.exe'), [g.stdout], { windowsHide: true, windowsVerbatimArguments: true, stdio: 'ignore' });
+  let pids = [];
+  try {
+    assert.ok(await waitFor(() => fs.existsSync(path.join(d, 'ready.txt')), 45000), 'the collector stand-in started through wscript -> cmd -> pwsh');
+    pids = fs.readFileSync(path.join(d, 'ready.txt'), 'utf8').trim().split(' ').map(Number);
+    assert.ok(alive(pids[0]) && alive(pids[1]) && ws.exitCode === null, 'wscript waits while the collector runs');
+    ws.kill();   // TerminateProcess on wscript only, like schtasks /end
+    assert.ok(await waitFor(() => !alive(pids[0]), 15000), 'the collector exits once its launcher is gone');
+    assert.ok(await waitFor(() => !alive(pids[1]), 10000), 'and so does its cmd.exe');
+    const log = fs.readFileSync(path.join(d, 'log.txt'), 'utf8');
+    assert.match(log, /INFO the task was ended \(launcher gone\) - collector exiting/);
+    assert.match(log, /closed/);
+  } finally {
+    try { ws.kill(); } catch { /* gone */ }
+    for (const p of pids) if (alive(p)) spawnSync(path.join(sys, 'taskkill.exe'), ['/pid', String(p), '/f'], { windowsHide: true });
+  }
+});
+test('stop path: -StopWithLauncher without the task\'s wscript -> cmd chain exits at once (exit 5), never an unstoppable poller', { skip: !WIN || !findPwsh() }, () => {
+  const d = mkTmp('pcm stop-');
+  const r = spawnSync(findPwsh(), ['-NoLogo', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', stopStub(d), '-DataDir', d, '-StopWithLauncher'], { encoding: 'utf8', windowsHide: true, timeout: 60000 });
+  assert.equal(r.status, 5, r.stdout + r.stderr);
+  assert.match(fs.readFileSync(path.join(d, 'log.txt'), 'utf8'), /launcher \(wscript\.exe\) was not found/);
+  assert.ok(!fs.existsSync(path.join(d, 'ready.txt')));
+});
+test('collector: every sleep of the main and init loops goes through Test-LauncherGone, and a second task run waits for the first to end', () => {
+  const t = fs.readFileSync(path.join(TELEM, 'collector.ps1'), 'utf8').replace(/\r\n/g, '\n');
+  const main = t.slice(t.indexOf('# ------------------------------------------------------------------ main loop'));
+  assert.ok(!/Start-Sleep/.test(main), 'no plain Start-Sleep left in the loops');
+  assert.equal((main.match(/if \(Test-LauncherGone [^)]+\)+ \{ Stop-WithLauncher \}/g) || []).length, 2);
+  assert.match(t, /for \(\$i = 0; \$script:Launcher -and -not \$got -and \$i -lt 40; \$i\+\+\)/);
+  assert.ok(t.indexOf('stop with the task') < t.indexOf('single instance'), 'the launcher is found before the single-instance check');
 });
 
 // ---------- the prompt launcher: a failed start is never "ok" ----------

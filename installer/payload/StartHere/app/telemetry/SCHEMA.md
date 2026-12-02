@@ -1,6 +1,6 @@
 # PC Manager telemetry: data schema (v1)
 
-The DATA lives in `%USERPROFILE%\Developer\Start Here\app\telemetry\` (second SSD). The CODE that runs elevated is installed in `C:\Program Files\PCManager\telemetry\`, where only Administrators and SYSTEM can write and Users can read and execute. The `.ps1` copies in the data folder are only the source for `setup-elevated.ps1`. The scheduled task **PCManager-Sensors** writes all of them. It runs at logon with highest privileges, hidden, through `conhost --headless pwsh collector.ps1`.
+The DATA lives in `%USERPROFILE%\Developer\Start Here\app\telemetry\` (second SSD). The CODE that runs elevated is installed in `C:\Program Files\PCManager\telemetry\`, where only Administrators and SYSTEM can write and Users can read and execute. The `.ps1` copies in the data folder are only the source for `setup-elevated.ps1`. The scheduled task **PCManager-Sensors** writes all of them. It runs at logon with highest privileges, hidden, through `wscript.exe //B run-collector.vbs` (no window) -> `run-collector.cmd` -> `pwsh collector.ps1 -StopWithLauncher`; the collector exits by itself when the task is ended.
 
 General rules:
 - Every temperature is in **°C** (the UI converts to °F).

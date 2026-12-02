@@ -133,6 +133,19 @@ function New-CollectorLauncher([string]$Pwsh, [string]$CodeDir, [string]$WinDir,
         "`"$Pwsh`" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$CodeDir\collector.ps1`" %*", 'exit /b %ERRORLEVEL%')
     return ($L -join "`r`n") + "`r`n"
 }
+# ---- hidden task launcher (identical in sensors-run.ps1 and ElevatedInstall.ps1; a test keeps them in step) ----
+# The task's action: System32\wscript.exe //B //Nologo //E:VBScript <code>\run-collector.vbs. It starts the .cmd launcher with NO window (style 0) and waits for it
+# (True), so the task stays Running while the collector runs. (conhost.exe --headless exits at once and runs nothing on Windows 10 19045.) Every path is
+# baked in here (no arguments): DataDir included. The collector gets -StopWithLauncher and exits by itself as soon as this wscript.exe is gone, which is
+# what `schtasks /end` ends (only the task's top process).
+function New-CollectorVbs([string]$WinDir, [string]$Launcher, [string]$DataDir) {
+    $cmd = '"' + "$WinDir\System32\cmd.exe" + '" /d /c ""' + $Launcher + '" -DataDir "' + $DataDir + '" -StopWithLauncher"'
+    $L = @("' Built by Hari - MIT License. Written into the admin-only code folder by the elevated setup; do not edit.", 'Option Explicit',
+        ('WScript.Quit CreateObject("WScript.Shell").Run("' + $cmd.Replace('"', '""') + '", 0, True)'))
+    return ($L -join "`r`n") + "`r`n"
+}
+function Get-CollectorTaskArgument([string]$Vbs) { return "//B //Nologo //E:VBScript `"$Vbs`"" }
+# ---- end hidden task launcher ----
 $p = [pscustomobject]@{ User = $User; AppName = $AppName; DataDir = $DataDir; BackupDir = $BackupDir; LogPath = $LogPath; Pwsh = $Pwsh; TelemetrySrc = (Join-Path $Stage 'telemetry') }
 $log = $p.LogPath
 function L([string]$m) { $l = '{0} {1}' -f (Get-Date -Format 'yyyy-MM-dd HH:mm:ss'), $m; Add-Content -LiteralPath $log -Value $l -Encoding UTF8; Write-Host $l }
@@ -185,8 +198,10 @@ try {
     Unregister-ScheduledTask -TaskName 'PCManager-Sensors' -Confirm:$false -ErrorAction SilentlyContinue
     if ($p.Pwsh) {
         # the task never starts pwsh directly: it starts the admin-only launcher, which first replaces the inherited (user) environment with a fixed one
-        $arg = "--headless $winDir\System32\cmd.exe /d /c `"`"$launcher`" -DataDir `"$($p.DataDir)`"`""
-        $action    = New-ScheduledTaskAction -Execute "$winDir\System32\conhost.exe" -Argument $arg -WorkingDirectory $code
+        # hidden through wscript + run-collector.vbs (see New-CollectorVbs); written here, after the icacls reset above, so it inherits the admin-only ACL
+        $vbs = Join-Path $code 'run-collector.vbs'
+        [IO.File]::WriteAllText($vbs, (New-CollectorVbs $winDir $launcher $p.DataDir), [Text.Encoding]::ASCII)
+        $action    = New-ScheduledTaskAction -Execute "$winDir\System32\wscript.exe" -Argument (Get-CollectorTaskArgument $vbs) -WorkingDirectory $code
         $principal = New-ScheduledTaskPrincipal -UserId $p.User -LogonType Interactive -RunLevel Highest
         $settings  = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -Hidden -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -Priority 7
         Register-ScheduledTask -TaskName 'PCManager-Sensors' -Description "$($p.AppName) hardware telemetry collector (read-only sensors), on demand: started by the app while it is open. Code: $code. Data: $($p.DataDir)" -Action $action -Principal $principal -Settings $settings -Force | Out-Null

@@ -59,6 +59,19 @@ function fakes(o = {}) {
 const live = (t) => ({ available: true, cpu: { packageTemp: t } });
 const NONE = { available: false, cpu: { packageTemp: 0 } };
 
+test('repair: a task from an older build (pins stale, e.g. the conhost --headless one that never ran on Windows 10) gets the install offer again, which re-runs the setup', async () => {
+  const m = setup.cardMode;
+  assert.equal(m({ sensorsAvailable: false, taskInstalled: true, installStale: true }), 'offer');
+  assert.equal(m({ sensorsAvailable: true, cpuTempC: 50, taskInstalled: true, installStale: true }), null, 'an old task that works: no card');
+  const { flow, calls } = fakes({ sensors: [NONE, NONE, live(55)], anchor: 'stale', hasTask: true });
+  assert.equal((await flow.status()).mode, 'offer');
+  await flow.act('install'); await flow.whenIdle();
+  assert.deepEqual(calls.filter((c) => c[0] === 'setup'), [['setup', 'SensorsInstall']], 'the trusted setup runs again (re-pins, then sensors-run Install replaces the task)');
+  assert.equal((await flow.status()).state, 'done');
+  const cur = fakes({ sensors: [NONE], anchor: 'ok', hasTask: true });
+  assert.equal((await cur.flow.status()).mode, 'installed', 'same build: Undo, not a second install');
+});
+
 test('install, anchor current: one elevation of sensors-run.ps1, then verifies cpu temp -> done', async () => {
   const { flow, calls } = fakes({ sensors: [NONE, NONE, live(0), live(61)], anchor: 'ok' });
   assert.equal((await flow.status()).mode, 'offer');

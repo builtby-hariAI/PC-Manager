@@ -35,7 +35,8 @@ test('PowerShell 7 for the highest-privilege task: absolute Program Files path o
   assert.match(elevated, /GetFullPath\(\$Pwsh\)/);
   assert.match(elevated, /StartsWith\(\$pf \+ '\\'/);
   assert.match(elevated, /-ne 'pwsh\.exe'/);
-  assert.match(elevated, /New-ScheduledTaskAction -Execute "\$winDir\\System32\\conhost\.exe"/, 'the Windows folder comes from the shell API, not the environment');
+  assert.match(elevated, /New-ScheduledTaskAction -Execute "\$winDir\\System32\\wscript\.exe" -Argument \(Get-CollectorTaskArgument \$vbs\)/, 'the Windows folder comes from the shell API, not the environment');
+  assert.ok(!/--headless|conhost\.exe"/.test(elevated.replace(/^#.*$/gm, '')), 'no conhost --headless task action (it runs nothing on Windows 10 19045)');
   assert.match(elevated, /-ExecutionPolicy Bypass -File `"\$CodeDir\\collector\.ps1`"/, 'the launcher runs the validated absolute path inside the admin-only code folder');
 });
 

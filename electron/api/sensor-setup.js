@@ -54,16 +54,18 @@ const BUSY = new Set(['running', 'verifying']);
 const RESULT = new Set(['done', 'partial', 'failed', 'declined', 'needsPwsh', 'needsAdmin', 'removed']);
 
 // pure: which card does the home page show?  -> 'offer' | 'progress' | 'result' | 'installed' | null
-//   offer      sensors are unavailable (no collector reading, or no CPU temperature) and the task is not installed
+//   offer      sensors are unavailable (no collector reading, or no CPU temperature) and the task is not installed, or it was installed by an older
+//              build (installStale: the trusted folder's pins no longer match this build's runner/collector). Turning on again re-registers the task.
 //   progress   the flow is running (waiting for the prompt, or verifying)
 //   result     the flow just finished (done / partial / failed / declined / removed); stays until dismissed
 //   installed  the task exists but sensors are still unavailable: a small line with the Undo button (never shown while sensors work)
-function cardMode({ state = 'idle', sensorsAvailable = false, cpuTempC = null, taskInstalled = false, supported = true } = {}) {
+function cardMode({ state = 'idle', sensorsAvailable = false, cpuTempC = null, taskInstalled = false, installStale = false, supported = true } = {}) {
   if (!supported) return null;
   if (BUSY.has(state)) return 'progress';
   if (RESULT.has(state)) return 'result';
   if (sensorsAvailable && cpuTempC != null) return null;   // sensors already work: no card (Undo is shown only in the result of a flow run in this session)
-  if (taskInstalled) return 'installed';   // the task exists but the collector is not answering right now: Undo, not a second install
+  if (taskInstalled && !installStale) return 'installed';   // the task exists but the collector is not answering right now: Undo, not a second install
+  // (an older build's task, e.g. the conhost --headless one that never ran on Windows 10: offer the install again, which replaces it)
   return 'offer';
 }
 
@@ -119,7 +121,12 @@ function create(deps) {
     try { taskInstalled = !!platform.hasCollectorTask(); } catch { /* unknown = not installed */ }
     const sensorsAvailable = !!(sensors && sensors.available);
     const cpuTempC = cpuTemp(sensors);
-    const mode = cardMode({ state, sensorsAvailable, cpuTempC, taskInstalled, supported });
+    // only asked when it matters (task there, sensors not answering): hashing the shipped files is not free
+    let installStale = false;
+    if (taskInstalled && !(sensorsAvailable && cpuTempC != null) && !BUSY.has(state) && !RESULT.has(state)) {
+      try { installStale = store.status().state === 'stale'; } catch { /* unknown = not stale */ }
+    }
+    const mode = cardMode({ state, sensorsAvailable, cpuTempC, taskInstalled, installStale, supported });
     return { ok: true, supported, mode, state, message, taskInstalled, sensorsAvailable, cpuTempC, busy: BUSY.has(state), exit: lastExit };
   }
 

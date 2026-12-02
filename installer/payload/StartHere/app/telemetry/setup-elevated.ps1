@@ -107,8 +107,14 @@ Set-Content -LiteralPath $launch -Encoding ascii -Value @(
     'set DOTNET_GCgen0size=0x400000',
     "`"$Pwsh`" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$Code\collector.ps1`" -DataDir `"$T`"")
 & "$([Environment]::GetFolderPath('System'))\icacls.exe" $launch /reset /C /Q | Out-Null
-$arg = "--headless `"$launch`""
-$action    = New-ScheduledTaskAction -Execute "$env:WINDIR\System32\conhost.exe" -Argument $arg -WorkingDirectory $Code
+# hidden start through wscript (conhost.exe --headless exits at once and runs nothing on Windows 10 19045): window style 0, wait for it
+$sys = [Environment]::GetFolderPath('System')
+$vbs = Join-Path $Code 'launch.vbs'
+$run = '"' + "$sys\cmd.exe" + '" /d /c ""' + $launch + '""'
+Set-Content -LiteralPath $vbs -Encoding ascii -Value @('Option Explicit', ('WScript.Quit CreateObject("WScript.Shell").Run("' + $run.Replace('"', '""') + '", 0, True)'))
+& "$sys\icacls.exe" $vbs /reset /C /Q | Out-Null
+$arg = "//B //Nologo //E:VBScript `"$vbs`""
+$action    = New-ScheduledTaskAction -Execute "$sys\wscript.exe" -Argument $arg -WorkingDirectory $Code
 $trigger   = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
 $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Highest
 $settings  = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -Hidden `

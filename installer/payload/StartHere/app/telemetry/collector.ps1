@@ -25,6 +25,7 @@
     -Console        also print log lines to the console
     -SimulateCrash  write a fake crash report from the current black box and exit (testing)
     -TestAlert      send one test alert (toast + alerts.json) and exit (testing)
+    -StopWithLauncher  started by the task (run-collector.vbs -> run-collector.cmd): exit as soon as that wscript.exe is gone
   Schema: see SCHEMA.md
 #>
 param(
@@ -34,7 +35,8 @@ param(
     [switch]$TestAlert,         # test only: sends one test toast/alert and exits
     # DATA folder (user-writable). CODE lives in C:\Program Files\PCManager\telemetry (admin-only) - see setup-elevated.ps1
     # Default: this script's own folder (the source copy in Start Here\app\telemetry). The Program Files copy always gets -DataDir from launch.cmd.
-    [string]$DataDir = $PSScriptRoot
+    [string]$DataDir = $PSScriptRoot,
+    [switch]$StopWithLauncher   # set only by run-collector.vbs (the task PCManager-Sensors); see "stop with the task" below
 )
 
 # PSModulePath hardening: only PowerShell 7's own modules (the task runs elevated; a user-writable module must never be loaded). Autoloading off, imports by absolute $PSHOME path.
@@ -357,6 +359,36 @@ function Trim-Memory {
     } catch { }
 }
 
+# ------------------------------------------------------------------ stop with the task
+# The task PCManager-Sensors runs wscript.exe (run-collector.vbs) -> cmd.exe (run-collector.cmd) -> this pwsh. The app ends the task with schtasks /end, which
+# ends only the top process (wscript); cmd and this elevated process would keep running, and the app (not elevated) cannot end them. So with -StopWithLauncher
+# the collector holds a handle to that wscript.exe and exits as soon as it is gone. No launcher found = exit at once: never an elevated poller nobody can stop.
+$script:Launcher = $null
+if ($StopWithLauncher) {
+    try {
+        $self = Get-Process -Id $PID
+        $c = $self.Parent; $w = $null
+        if ($c -and $c.ProcessName -eq 'cmd') { $w = $c.Parent }
+        if ($w -and $w.ProcessName -eq 'wscript' -and $w.Path -eq (Join-Path ([Environment]::GetFolderPath('System')) 'wscript.exe') -and $w.StartTime -le $c.StartTime -and $c.StartTime -le $self.StartTime) {
+            $null = $w.Handle   # opened now and kept: a later process that reuses the pid is never taken for it
+            if (-not $w.HasExited) { $script:Launcher = $w }
+        }
+    } catch { $script:Launcher = $null }
+    if (-not $script:Launcher) { Write-Log 'ERROR' 'started for the task, but its launcher (wscript.exe) was not found - exiting'; exit 5 }
+}
+function Test-LauncherGone([int]$WaitMs = 0) {
+    # waits up to WaitMs; $true = the task's launcher is gone (stop now). Without -StopWithLauncher this is a plain sleep and always $false.
+    if (-not $script:Launcher) { if ($WaitMs -gt 0) { Start-Sleep -Milliseconds $WaitMs }; return $false }
+    try { return $script:Launcher.WaitForExit($WaitMs) } catch { return $true }
+}
+function Stop-WithLauncher {
+    Write-Log 'INFO' 'the task was ended (launcher gone) - collector exiting'
+    try { if ($script:RecordsDirty) { Save-Records } } catch { }
+    try { Close-Computer } catch { }
+    exit 0
+}
+# ---- end stop with the task ----
+
 # ------------------------------------------------------------------ single instance
 $script:Mutex = $null
 if (-not ($Probe -or $SimulateCrash -or $TestAlert)) {
@@ -372,6 +404,11 @@ if (-not ($Probe -or $SimulateCrash -or $TestAlert)) {
     }
     if ($script:Mutex -and -not $created) {
         try { $got = $script:Mutex.WaitOne(0) } catch [Threading.AbandonedMutexException] { $got = $true }
+        # a task run right after /end (window hidden and shown again): the previous collector notices its launcher is gone within a moment; wait for it
+        for ($i = 0; $script:Launcher -and -not $got -and $i -lt 40; $i++) {
+            if (Test-LauncherGone 0) { exit 0 }
+            try { $got = $script:Mutex.WaitOne(500) } catch [Threading.AbandonedMutexException] { $got = $true }
+        }
         if (-not $got) { Write-Log 'INFO' 'another collector instance is already running - exiting'; exit 0 }
     }
 }
@@ -1258,7 +1295,7 @@ while (-not $initOk) {
     } catch {
         Write-Log 'ERROR' "init failed: $($_.Exception.Message) - retrying in 30 s"
         Close-Computer
-        Start-Sleep -Seconds 30
+        if (Test-LauncherGone 30000) { Stop-WithLauncher }
     }
 }
 
@@ -1331,5 +1368,5 @@ while ($true) {
     $nextTickMs += $TickSec * 1000
     $wait = $nextTickMs - $sw.ElapsedMilliseconds
     if ($wait -lt 200) { $nextTickMs = $sw.ElapsedMilliseconds + $TickSec * 1000; $wait = $TickSec * 1000 }
-    Start-Sleep -Milliseconds ([int]$wait)
+    if (Test-LauncherGone ([int]$wait)) { Stop-WithLauncher }
 }

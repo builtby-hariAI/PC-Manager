@@ -89,7 +89,7 @@ $t = 'no throw'; try { Assert-Safe ${q(path.join(link, 'telemetry', 'history', '
 
 test('MED 3: the on-demand task starts an admin-only launcher that DELETES the inherited environment first (poisoned-environment test, real cmd)', { skip: !win }, () => {
   const e = read(ELEV);
-  assert.match(e, /-DataDir `"\$\(\$p\.DataDir\)`"/); assert.match(e, /New-CollectorLauncher \$p\.Pwsh/);
+  assert.match(e, /New-CollectorVbs \$winDir \$launcher \$p\.DataDir/, 'the data folder is baked into the admin-only run-collector.vbs'); assert.match(e, /New-CollectorLauncher \$p\.Pwsh/);
   assert.ok(!/DOTNET_GCgen0size=0x400000&& /.test(e), 'the task no longer runs pwsh straight from the user environment');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'launch-'));
   const fake = path.join(dir, 'fakepwsh.cmd'); fs.writeFileSync(fake, '@echo off\r\nset > "%~dp0seen.txt"\r\necho ARGS=%*>> "%~dp0seen.txt"\r\n');
