@@ -590,6 +590,54 @@
         h('div', { class: 'hg-settings-colend' }, tg, why)));
   }
 
+  // "Detailed sensors" row (Sensors and fans). Same trusted flow as the Home card: GET/POST /api/sensors/setup, one Windows prompt, started only by this click.
+  // Pure: the answer of GET /api/sensors/setup -> what the row shows.
+  function detailedState(d) {
+    if (!isObj(d) || d.ok === false || d.supported === false) return { known: false, on: false, busy: false, button: null, status: d && d.supported === false ? 'Windows only' : 'Unknown' };
+    const busy = !!d.busy;
+    const on = !!d.taskInstalled;                  // our collector task is installed: that is the part Undo removes
+    const works = !!d.sensorsAvailable;
+    if (busy) return { known: true, on, busy, button: null, status: 'Working...', note: safeText(d.message, '') };
+    if (on) return { known: true, on, busy, button: 'undo', status: 'On', note: 'Undo removes the sensor reader and its Windows task.' };
+    if (works) return { known: true, on: true, busy, button: null, status: 'On', note: 'Your sensors already work without it, so there is nothing to undo.' };
+    return { known: true, on: false, busy, button: 'on', status: 'Off', note: d.state === 'declined' ? 'Nothing was changed.' : '' };
+  }
+  function secDetailedSensors() {
+    const status = h('span', { class: 'hg-settings-stat-val', role: 'status', 'aria-live': 'polite' }, 'Checking...');
+    const note = h('div', { class: 'hg-settings-out', role: 'status', hidden: true });
+    const btn = actionButton('Turn on', () => run('install'), true);
+    btn.hidden = true;
+    const why = needsHelper(btn);
+    let timer = 0, alive = true;
+    function paint(d) {
+      if (!alive || !st || st.destroyed) return;
+      const v = detailedState(d);
+      status.textContent = v.status;
+      btn.hidden = !v.button;
+      if (v.button) { btn.textContent = v.button === 'undo' ? 'Undo' : 'Turn on'; btn._label = null; btn._mode = v.button === 'undo' ? 'remove' : 'install'; }
+      const msg = (d && d.state && d.message && d.state !== 'idle') ? d.message : (v.note || '');
+      note.textContent = msg; note.hidden = !msg;
+      btn._busy = v.busy; btn.disabled = v.busy || !helperOK();
+      if (v.busy) { clearTimeout(timer); timer = setTimeout(refresh, 1500); }
+    }
+    async function refresh() {
+      try { paint(await call('get', '/api/sensors/setup', null, 6000)); } catch { if (alive) { status.textContent = 'Unknown'; btn.hidden = true; } }
+    }
+    async function run(kind) {
+      const action = btn._mode || kind;
+      btn._busy = true; btn.disabled = true;
+      try { paint(await call('post', '/api/sensors/setup', { action }, 15000)); }
+      catch (e) { note.textContent = 'Could not start that: ' + errText(e); note.hidden = false; btn._busy = false; btn.disabled = !helperOK(); }
+    }
+    st.ui.detailedStop = () => { alive = false; clearTimeout(timer); };
+    refresh();
+    return card('Detailed sensors', null,
+      row('detailedSensors', 'Detailed sensors',
+        'CPU temperature, fan speeds and power. Needs a one-time Windows permission prompt. Turn it off any time with Undo.',
+        h('div', { class: 'hg-settings-colend' }, h('div', { class: 'hg-settings-stat' }, status), btn, why)),
+      note);
+  }
+
   function secDashboard() {
     const btn = actionButton('Reset layout', () => {
       try { st.ctx.settings.set('dashboardLayout', null); } catch { /* ignore */ }
@@ -939,7 +987,7 @@
       ['home', 'Home page', [cz.home, own.dashboard]],
       ['nav', 'Sidebar menu', [cz.nav, own.layouts]],
       ['charts', 'Charts and units', [cz.charts]],
-      ['fans', 'Fan names', [cz.fans]],
+      ['fans', 'Fan names', [cz.fans, own.detailed]],
       ['fun', 'Fun extras', [cz.fun]],
       ['alerts', 'Alerts', [cz.alerts, own.alerts]],
       ['data', 'Stats and data', [own.stats, own.share]],
@@ -1287,7 +1335,7 @@
     st.helperBtns = [];
     const own = secPersonalize();
     own.alerts = secAlerts(); own.stats = secStats(); own.widget = secWidget(); own.dashboard = secDashboard();
-    own.wallpaper = secWallpaper(); own.phone = secPhone(); own.repair = secRepair(); own.about = secAbout();
+    own.detailed = secDetailedSensors(); own.wallpaper = secWallpaper(); own.phone = secPhone(); own.repair = secRepair(); own.about = secAbout();
     own.layouts = extra.layouts; own.appearance = extra.appearance; own.share = extra.share; // handed over by adoptCard
     st.own = own;
     st.cz = {};
@@ -1411,6 +1459,7 @@
   function destroy() {
     if (!st) return;
     st.destroyed = true;
+    if (st.ui && st.ui.detailedStop) st.ui.detailedStop();
     clearInterval(st.timer);
     clearTimeout(st.noteTimer);
     clearTimeout(relayoutTimer);
@@ -1433,6 +1482,7 @@
     icon: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
     render,
     destroy,
+    _detailedState: detailedState,
     // The shell hands over its own "Layouts" card so it shows inside the Sidebar menu topic.
     adoptCard(el, slot) {
       slot = slot || 'layouts';

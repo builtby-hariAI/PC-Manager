@@ -33,9 +33,9 @@ test('--setup-sensors: recognised only as an exact argument', () => {
   assert.equal(ss.hasSwitch(undefined), false);
 });
 
-test('--setup-sensors: 0 on success (done or partial), 2 when the person declines, 1 on any error; the same install action as the card', async () => {
+test('--setup-sensors: 0 on success (done or partial), 1223 when the person declines, 1 on any error; the same install action as the card', async () => {
   const out = [];
-  for (const [end, code] of [['done', 0], ['partial', 0], ['declined', 2], ['failed', 1], ['needsPwsh', 1]]) {
+  for (const [end, code] of [['done', 0], ['partial', 0], ['declined', 1223], ['failed', 1], ['needsPwsh', 1]]) {
     const svc = fakeSvc({ end });
     assert.equal(await ss.run({ svc, print: (l) => out.push(l) }), code, end);
     assert.deepEqual(svc.calls, ['install'], 'one install action, nothing else (one prompt)');
@@ -239,4 +239,34 @@ test('no "Health Check" wording left in the glossary or the page, and the Ready 
   assert.doesNotMatch(read('installer', 'payload', 'Tools', 'gift-modules', 'glossary.json'), /Health [Cc]heck/);
   assert.doesNotMatch(PAGE, /Health Check|Health checks/); assert.doesNotMatch(PAGE, /<span class="label">Health check<\/span>/);
   for (const t of [PAGE, read('installer', 'payload', 'Tools', 'gift-modules', 'ready.js')]) { assert.doesNotMatch(t, /Check again/); assert.doesNotMatch(t, /querySelector\('\.hg-rd-again'\)/); }
+});
+
+// ---------- Settings > Sensors and fans: the "Detailed sensors" row (the Undo the Home card points to) ----------
+test('Settings: a Detailed sensors row sits in Sensors and fans and uses the same trusted flow as the card', () => {
+  const path2 = require('node:path'), fs2 = require('node:fs');
+  const js = fs2.readFileSync(path2.join(__dirname, '..', '..', 'installer', 'payload', 'Tools', 'gift-modules', 'settings.js'), 'utf8');
+  assert.match(js, /\['fans', 'Fan names', \[cz\.fans, own\.detailed\]\]/, 'inside the existing topic, so the 22 topics / 6 sections stay');
+  assert.match(js, /own\.detailed = secDetailedSensors\(\)/);
+  assert.match(js, /call\('get', '\/api\/sensors\/setup'/);
+  assert.match(js, /call\('post', '\/api\/sensors\/setup', \{ action \}/, 'the same endpoint as the card: one Windows prompt, only from this click');
+  assert.match(js, /_mode = v\.button === 'undo' \? 'remove' : 'install'/);
+});
+
+test('Settings: the Detailed sensors row shows On / Off and Turn on / Undo from the same status the card uses', () => {
+  const vm = require('node:vm'), fs2 = require('node:fs'), path2 = require('node:path');
+  const win = { addEventListener() {}, removeEventListener() {} };
+  vm.runInNewContext(fs2.readFileSync(path2.join(__dirname, '..', '..', 'installer', 'payload', 'Tools', 'gift-modules', 'settings.js'), 'utf8'), { window: win, document: {}, console });
+  const f = win.HGViews.settings._detailedState;
+  assert.equal(typeof f, 'function');
+  const off = f({ ok: true, taskInstalled: false, sensorsAvailable: false, busy: false, state: 'idle' });
+  assert.deepEqual([off.status, off.button], ['Off', 'on']);
+  const on = f({ ok: true, taskInstalled: true, sensorsAvailable: true, busy: false, state: 'idle' });
+  assert.deepEqual([on.status, on.button], ['On', 'undo']);
+  const works = f({ ok: true, taskInstalled: false, sensorsAvailable: true, busy: false });
+  assert.deepEqual([works.status, works.button], ['On', null], 'sensors already work by themselves: nothing to undo');
+  const busy = f({ ok: true, taskInstalled: false, busy: true, state: 'running', message: 'Waiting' });
+  assert.deepEqual([busy.status, busy.button, busy.busy], ['Working...', null, true]);
+  assert.equal(f({ ok: false }).button, null);
+  assert.equal(f({ ok: true, supported: false }).status, 'Windows only');
+  assert.equal(f(undefined).known, false);
 });

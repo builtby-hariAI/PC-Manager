@@ -58,7 +58,7 @@ if (process.env.PCM_GPU !== 'on') app.disableHardwareAcceleration();
 // Test/dev hook: a separate data folder (RAM gate, fake-release test) so a run never touches the real settings or first-run state.
 if (process.env.PCM_USER_DATA) app.setPath('userData', path.resolve(process.env.PCM_USER_DATA));
 
-// `--setup-sensors`: run the trusted sensor set-up (one Windows prompt) with no window, print the result, exit 0 / 2 (declined) / 1 (error). The USB launcher uses it.
+// `--setup-sensors`: run the trusted sensor set-up (one Windows prompt) with no window, print the result, exit 0 / 1223 (declined) / 1 (error). The USB launcher uses it.
 // It does not take the single-instance lock, so it also works while the app is open.
 const SETUP_SENSORS = require('./setup-sensors').hasSwitch(process.argv);
 if (!SETUP_SENSORS && !app.requestSingleInstanceLock()) { app.quit(); }
@@ -264,8 +264,7 @@ app.whenReady().then(async () => {
   platform.init({ userData: app.getPath('userData'), appRoot: path.join(__dirname, '..'), resources: process.resourcesPath });
   if (SETUP_SENSORS) {
     const ss = require('./setup-sensors');
-    const code = await ss.run({ svc: require('./api/sensor-setup').defaults(), print: (l) => { try { process.stdout.write(String(l) + '
-'); } catch { /* no console */ } } });
+    const code = await ss.run({ svc: require('./api/sensor-setup').defaults(), print: (l) => { try { process.stdout.write(String(l) + '\n'); } catch { /* no console */ } } });
     app.exit(code);
     return;
   }

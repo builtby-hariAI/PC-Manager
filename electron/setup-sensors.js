@@ -1,10 +1,10 @@
 // Built by Hari - MIT License
 'use strict';
 // `PC Manager.exe --setup-sensors`: the same trusted elevation flow as the "Turn on detailed sensors" card (one Windows prompt), with no window.
-// The USB launcher runs it after installing. Exit code: 0 sensors are on (or already were), 2 the person declined the prompt, 1 anything else.
+// The USB launcher runs it after installing. Exit code: 0 sensors are on (or already were), 1223 the person declined the prompt (Windows ERROR_CANCELLED, which the USB launcher reads as "declined"), 1 anything else.
 // Everything is injected (the sensor-setup service, a printer) so tests never raise a prompt. No Electron import here.
 const SWITCH = '--setup-sensors';
-const EXIT = Object.freeze({ ok: 0, error: 1, declined: 2 });
+const EXIT = Object.freeze({ ok: 0, error: 1, declined: 1223 });
 
 const hasSwitch = (argv) => Array.isArray(argv) && argv.includes(SWITCH);
 
