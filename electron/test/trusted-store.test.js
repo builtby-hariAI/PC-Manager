@@ -91,7 +91,7 @@ test('the three admin scripts carry the SAME trust check, and every one of them 
   assert.match(block(g), /S-1-5-32-544/); assert.match(block(g), /ReparsePoint/); assert.match(block(g), /GetAccessRules/); assert.match(block(g), /writable by/); assert.match(block(g), /not owned by an administrator/);
   assert.match(g, /GetFolderPath\('CommonApplicationData'\)/, 'the system folder comes from the shell API, not the (user-controlled) environment');
   assert.match(f, /GetFolderPath\('CommonApplicationData'\)/);
-  for (const t of [g, f]) { assert.ok(!/\$env:/.test(t.replace(/^#.*$/gm, '')), 'no environment variable decides what runs'); assert.match(t, /Test-TrustedDir \$root/); }
+  for (const t of [g, f]) { assert.ok(!/\$env:(?!PSModulePath)/.test(t.replace(/^#.*$/gm, '')), 'no environment variable decides what runs'); assert.match(t, /Test-TrustedDir \$root/); }
   assert.ok(g.indexOf('Test-TrustedDir $root') < g.indexOf('& $ps'), 'verified before it runs the script');
   assert.match(g, /ValidateSet\('Pause', 'Resume'\)/);
   assert.match(f, /ValidateSet\('run', 'undo'\)/); assert.match(f, /not an admin fix/); assert.match(f, /hash mismatch/);

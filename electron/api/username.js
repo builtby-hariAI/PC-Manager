@@ -29,7 +29,9 @@ function welcomeName(env = process.env, info) {
   try {
     const base = env.LOCALAPPDATA;
     if (base) {
-      const j = JSON.parse(require('fs').readFileSync(require('path').join(base, 'HariApps', 'welcome.json'), 'utf8'));
+      const file = require('path').join(base, 'HariApps', 'welcome.json');
+      if (require('fs').statSync(file).size > 4096) throw new Error('too big');   // a name file is tiny; anything bigger is not ours
+      const j = JSON.parse(require('fs').readFileSync(file, 'utf8'));
       const n = cleanName(j && j.name);
       if (n) return n;
     }

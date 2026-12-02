@@ -8,7 +8,10 @@
 #   Remove:  stops and unregisters the task and deletes C:\Program Files\PCManager\telemetry. The collected history (ProgramData\PCManager\telemetry) is kept.
 # The action is a two-value enum: nothing else from the app or the user's profile reaches this process.
 # Exit codes: 0 done, 4 failed, 6 the anchor is not trusted / a pin does not match (nothing was changed), 7 PowerShell 7 is not installed (Install only).
-param([Parameter(Mandatory)][ValidateSet('Install', 'Remove')][string]$Action)
+param([Parameter(Mandatory)][ValidateSet('Install', 'Remove')][string]$Action, [string]$UserSid = '')
+# PSModulePath hardening: an elevated process inherits the USER's PSModulePath, so a user-writable module could shadow Get-Acl and run as administrator. Pin the system modules, switch autoloading off, import by absolute path.
+$env:PSModulePath = "$([Environment]::GetFolderPath('System'))\WindowsPowerShell\v1.0\Modules"; $PSModuleAutoLoadingPreference = 'None'
+foreach ($m in 'Microsoft.PowerShell.Management', 'Microsoft.PowerShell.Utility', 'Microsoft.PowerShell.Security', 'ScheduledTasks', 'CimCmdlets') { Import-Module -Name "$([Environment]::GetFolderPath('System'))\WindowsPowerShell\v1.0\Modules\$m\$m.psd1" -ErrorAction Stop }
 # ---- shared trust check (identical in gm-run.ps1, fix-run.ps1 and trust-setup.ps1; a test keeps them in step) ----
 $TrustedSids = @('S-1-5-32-544', 'S-1-5-18', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464')   # Administrators, SYSTEM, TrustedInstaller
 $WriteMask = [int64]1342177280 + 852310   # GenericAll/GenericWrite + WriteData, AppendData, WriteEA, DeleteChild, WriteAttributes, Delete, ChangePermissions, TakeOwnership
@@ -140,7 +143,12 @@ try {
         if (-not (Test-Path -LiteralPath $dataDir)) { New-Item -ItemType Directory -Path $dataDir | Out-Null }
         Set-AdminOnlyAcl $dataDir
         # the task: runs the admin-only launcher with the user's own highest rights; no trigger of any kind
-        $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+        # the task belongs to the person who uses the app: the app (not elevated) passes their SID. A standard user who approved with ANOTHER admin account would otherwise get the task under that admin.
+        # Absent = this process's own identity (the old behaviour). Present but not a local / domain account SID that resolves = refuse.
+        if ($UserSid) {
+            if ($UserSid -notmatch '^S-1-5-21-[0-9]+-[0-9]+-[0-9]+-[0-9]+$') { throw 'bad user id' }
+            $user = (New-Object Security.Principal.SecurityIdentifier($UserSid)).Translate([Security.Principal.NTAccount]).Value
+        } else { $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name }
         if ($user -notmatch '^[A-Za-z0-9._ \\@-]{1,100}$') { throw 'user name' }
         $arg = "--headless $winDir\System32\cmd.exe /d /c `"`"$launcher`" -DataDir `"$dataDir`"`""
         $action    = New-ScheduledTaskAction -Execute "$winDir\System32\conhost.exe" -Argument $arg -WorkingDirectory $code

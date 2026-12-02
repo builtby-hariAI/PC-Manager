@@ -53,7 +53,7 @@ function fakes(o = {}) {
     startCollector: () => calls.push(['start']),
     stopCollector: () => calls.push(['stop']),
   };
-  const flow = setup.create({ store, platform, sleep: async () => {}, verifyTries: 3, limiter: o.limiter, supported: o.supported });
+  const flow = setup.create({ store, platform, sleep: async () => {}, verifyTries: 3, limiter: o.limiter, supported: o.supported, sid: () => "" });
   return { flow, calls };
 }
 const live = (t) => ({ available: true, cpu: { packageTemp: t } });
@@ -235,7 +235,7 @@ test('sensors-run.ps1: same trust check as the other admin scripts, no logon tri
   assert.ok(s.indexOf('Test-TrustedDir $root') < s.indexOf('Register-ScheduledTask'), 'the anchor is verified before anything is changed');
   assert.ok(!/New-ScheduledTaskTrigger|-AtLogOn|-AtStartup/i.test(s), 'no trigger: nothing starts at sign-in');
   assert.match(s, /hash mismatch/); assert.match(s, /RunLevel Highest/);
-  assert.ok(!/\$env:/i.test(s.replace(/#.*$/gm, '')), 'system folders come from the shell API, not the inherited environment');
+  assert.ok(!/\$env:(?!PSModulePath)/i.test(s.replace(/#.*$/gm, '')), 'system folders come from the shell API, not the inherited environment');
   const t = read('trust-setup.ps1');
   assert.match(t, /sensors-run\\\.ps1/); assert.match(t, /telemetry\/\(lib\/\)\?/); assert.match(t, /ValidateSet\('', 'SensorsInstall', 'SensorsRemove'\)/);
 });

@@ -15,14 +15,47 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { execFile } = require('child_process');
+const { execFile, spawnSync } = require('child_process');
 
 // canonical hash: ONLY CR+LF pairs become LF (same rule as scripts/fix-hashes.js and the PowerShell Get-CanonHash)
 const canon = (buf) => crypto.createHash('sha256').update(Buffer.from(Buffer.from(buf).toString('latin1').replace(/\r\n/g, '\n'), 'latin1')).digest('hex').toUpperCase();
 const hashFile = (f) => canon(fs.readFileSync(f));
 const unpacked = (p) => p.replace('app.asar' + path.sep, 'app.asar.unpacked' + path.sep);   // PowerShell needs real files
 
-function trustedRoot(env = process.env) { return path.join(env.ProgramData || 'C:\\ProgramData', 'PCManager', 'trusted'); }
+// System folders for what runs ELEVATED: never from the environment (the app, and so its env, belongs to the user). They come from the machine registry
+// (HKLM, admin-only): SystemRoot from Windows NT\CurrentVersion, ProgramData from Windows NT\CurrentVersion\ProfileList. reg.exe is looked for under fixed
+// Windows folders only. Anything unreadable falls back to C:\Windows and C:\ProgramData, never to an environment value.
+const NT_KEY = 'HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion';
+function parseRegValue(out, name) {
+  const m = new RegExp('^\\s*' + name + '\\s+REG_(?:EXPAND_)?SZ\\s+(.+?)\\s*$', 'mi').exec(String(out || ''));
+  return m ? m[1] : null;
+}
+function realReg(key, name, regExe) {
+  try { const r = spawnSync(regExe, ['query', key, '/v', name], { encoding: 'utf8', timeout: 5000, windowsHide: true }); return r.status === 0 ? parseRegValue(r.stdout, name) : null; } catch { return null; }
+}
+let knownCache = null;
+// o.reg(key, name) and o.exists(path) are injectable for tests. Returns { systemRoot, programData, system32 }.
+function knownFolders(o = {}) {
+  if (!o.reg && knownCache) return knownCache;
+  const exists = o.exists || fs.existsSync;
+  let reg = o.reg;
+  if (!reg) {
+    const exe = ['C:\\Windows', 'D:\\Windows', 'E:\\Windows'].map((w) => path.win32.join(w, 'System32', 'reg.exe')).find((p) => exists(p));
+    reg = exe ? (k, n) => realReg(k, n, exe) : () => null;
+  }
+  let systemRoot = reg(NT_KEY, 'SystemRoot');
+  if (!systemRoot || !/^[A-Za-z]:\\[^%]+$/.test(systemRoot)) systemRoot = 'C:\\Windows';
+  systemRoot = path.win32.normalize(systemRoot).replace(/\\+$/, '');
+  const drive = systemRoot.slice(0, 2);
+  let pd = reg(NT_KEY + '\\ProfileList', 'ProgramData');
+  if (pd) pd = pd.replace(/%SystemDrive%/gi, drive);
+  if (!pd || !/^[A-Za-z]:\\[^%]+$/.test(pd)) pd = drive + '\\ProgramData';
+  const out = { systemRoot, programData: path.win32.normalize(pd).replace(/\\+$/, ''), system32: path.win32.join(systemRoot, 'System32') };
+  if (!o.reg) knownCache = out;
+  return out;
+}
+
+function trustedRoot(env) { return path.join((env && env.ProgramData) || knownFolders().programData, 'PCManager', 'trusted'); }
 
 // the files that make up the anchor: [{ rel, src, sha }]. gm + fix scripts use the hashes baked into the app; the catalog and the two runners are hashed here.
 function expectedFiles({ adminDir, fixesDir, catalogFile, gmFile, gmHashes, fixHashes, telemetryDir, read = hashFile, list = (d) => fs.readdirSync(d), exists = fs.existsSync }) {
@@ -42,12 +75,12 @@ function expectedFiles({ adminDir, fixesDir, catalogFile, gmFile, gmHashes, fixH
   }
   return out;
 }
+const SID_RE = /^S-1-5-21-[0-9]+-[0-9]+-[0-9]+-[0-9]+$/;   // a local or domain account
 const SENSOR_FILES = ['collector.ps1', 'alerts.ps1', 'blackbox.ps1', 'lib/BlackSharp.Core.dll', 'lib/DiskInfoToolkit.dll', 'lib/HidSharp.dll', 'lib/LibreHardwareMonitorLib.dll', 'lib/RAMSPDToolkit-NDD.dll'];
 
 function create(o = {}) {
-  const env = o.env || process.env;
-  const psPath = o.psPath || path.join(env.WINDIR || 'C:/Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
-  const root = o.root || trustedRoot(env);
+  const psPath = o.psPath || path.join(knownFolders().system32, 'WindowsPowerShell', 'v1.0', 'powershell.exe');
+  const root = o.root || trustedRoot(o.env);
   const exec = o.exec || ((file, args, ms) => new Promise((resolve) => execFile(file, args, { timeout: ms || 180000, windowsHide: true }, (err) => resolve({ exit: err ? (typeof err.code === 'number' ? err.code : 1) : 0 }))));
   const rd = o.fs || fs;
   const wanted = () => (o.expectedList ? o.expectedList() : expectedFiles(o.sources));
@@ -72,13 +105,14 @@ function create(o = {}) {
 
   // ONE UAC prompt: install / refresh the anchor. Explicit user action only.
   // after: '' | 'SensorsInstall' | 'SensorsRemove' = also run sensors-run.ps1 from the fresh trusted copy in the SAME elevated process (still one prompt).
-  async function setup(after = '') {
+  async function setup(after = '', userSid = '') {
+    if (userSid && !SID_RE.test(userSid)) throw new Error('bad user id');
     if (!['', 'SensorsInstall', 'SensorsRemove'].includes(after)) throw new Error('bad after');
     const want = wanted();
     if (want.some((f) => !f.sha)) return { ok: false, error: 'No baked hash for a script: run node scripts/fix-hashes.js' };
     const spec = Buffer.from(JSON.stringify({ files: want.map((f) => ({ rel: f.rel, src: f.src, sha: f.sha })) }), 'utf8').toString('base64');
     if (spec.length > 24000) return { ok: false, error: 'The admin setup is too large.' };
-    const r = await launch(o.setupScript || path.join(o.sources.adminDir, 'trust-setup.ps1'), ['-Spec', spec, ...(after ? ['-After', after] : [])], 300000);
+    const r = await launch(o.setupScript || path.join(o.sources.adminDir, 'trust-setup.ps1'), ['-Spec', spec, ...(after ? ['-After', after] : []), ...(after && userSid ? ['-UserSid', userSid] : [])], 300000);
     if (after) return { ok: r.exit === 0 && status().state === 'ok', exit: r.exit, declined: r.exit === 1, needsPwsh: r.exit === 7 };   // 1 = UAC refused / PowerShell failed to start, 7 = no PowerShell 7
     return r.exit === 0 && status().state === 'ok' ? { ok: true } : { ok: false, declined: r.exit !== 0 };
   }
@@ -97,10 +131,16 @@ function create(o = {}) {
 const stores = new Map();
 // the real store for the running app (asar-unpacked scripts; Game Mode's script from payload\GameMode, passed in because extraResources is outside the asar)
 let gmDirSet = null;
-function defaultStore(gmDir) {
+// the payload folder: a packaged app has it in <resources>\payload (extraResources, outside the asar); from source it is installer\payload.
+// resources is injectable (tests); the app passes process.resourcesPath. Only a folder that really has GameMode in it counts.
+function payloadDir(base, resources, exists = fs.existsSync) {
+  const c = [resources ? path.join(resources, 'payload') : null, path.join(base, 'installer', 'payload')].filter(Boolean);
+  return c.find((p) => exists(path.join(p, 'GameMode'))) || c[c.length - 1];
+}
+function defaultStore(gmDir, resources) {
   if (gmDir) gmDirSet = gmDir;   // set once by Game Mode's init; the fix runner and the setup endpoint then share the same store
   const base = path.join(__dirname, '..', '..');
-  const dir = gmDirSet || path.join(base, 'installer', 'payload', 'GameMode');
+  const dir = gmDirSet || path.join(payloadDir(base, resources === undefined ? process.resourcesPath : resources), 'GameMode');
   if (stores.has(dir)) return stores.get(dir);
   const s = create({ sources: {
     adminDir: unpacked(path.join(base, 'electron', 'admin')), fixesDir: unpacked(path.join(base, 'fixes', 'ps')),
@@ -112,4 +152,4 @@ function defaultStore(gmDir) {
   return s;
 }
 
-module.exports = { create, defaultStore, expectedFiles, trustedRoot, canon, hashFile, unpacked };
+module.exports = { SID_RE, create, defaultStore, payloadDir, knownFolders, parseRegValue, expectedFiles, trustedRoot, canon, hashFile, unpacked };

@@ -4,7 +4,10 @@
 # malware that edits the per-user app folder can no longer change what runs as administrator.
 # Limit: this step itself trusts the app files as they are at this moment (the same trust as installing the app). It is only ever started by an explicit
 # user action in PC Manager, never silently, and it refuses when a copy does not match the hash the app shipped.
-param([Parameter(Mandatory)][string]$Spec, [ValidateSet('', 'SensorsInstall', 'SensorsRemove')][string]$After = '')
+param([Parameter(Mandatory)][string]$Spec, [ValidateSet('', 'SensorsInstall', 'SensorsRemove')][string]$After = '', [string]$UserSid = '')
+# PSModulePath hardening: an elevated process inherits the USER's PSModulePath, so a user-writable module could shadow Get-Acl and run as administrator. Pin the system modules, switch autoloading off, import by absolute path.
+$env:PSModulePath = "$([Environment]::GetFolderPath('System'))\WindowsPowerShell\v1.0\Modules"; $PSModuleAutoLoadingPreference = 'None'
+foreach ($m in 'Microsoft.PowerShell.Management', 'Microsoft.PowerShell.Utility', 'Microsoft.PowerShell.Security') { Import-Module -Name "$([Environment]::GetFolderPath('System'))\WindowsPowerShell\v1.0\Modules\$m\$m.psd1" -ErrorAction Stop }
 # ---- shared trust check (identical in gm-run.ps1, fix-run.ps1 and trust-setup.ps1; a test keeps them in step) ----
 $TrustedSids = @('S-1-5-32-544', 'S-1-5-18', 'S-1-5-80-956008885-3418522649-1831038044-1853292631-2271478464')   # Administrators, SYSTEM, TrustedInstaller
 $WriteMask = [int64]1342177280 + 852310   # GenericAll/GenericWrite + WriteData, AppendData, WriteEA, DeleteChild, WriteAttributes, Delete, ChangePermissions, TakeOwnership
@@ -89,7 +92,7 @@ try {
     # optional second step in the SAME elevated process (one UAC prompt): the sensors install/remove, run from the freshly verified trusted copy
     if ($After) {
         $ps = Join-Path ([Environment]::GetFolderPath('Windows')) 'System32\WindowsPowerShell\v1.0\powershell.exe'
-        & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'sensors-run.ps1') -Action ($After -replace '^Sensors', '')
+        & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'sensors-run.ps1') -Action ($After -replace '^Sensors', '') -UserSid $UserSid
         $rc = $LASTEXITCODE
     }
 } catch { $rc = 4 }

@@ -11,6 +11,16 @@
 //    to ProgramData\PCManager\telemetry. It does not send anything anywhere.
 //  - Undo (POST sensors/setup {action:'remove'}) removes the task and the Program Files copy through the same trusted runner. The collected history stays.
 const { createLimiter } = require('./prompt-limit');
+const { SID_RE } = require('./trusted-store');
+
+// the SID of the person running the app (not elevated), so the task is registered for them even when another admin account approves the prompt
+function currentSid(deps) {
+  try {
+    const raw = deps && deps.sid ? deps.sid() : require('child_process').execFileSync(require('path').join(require('./trusted-store').knownFolders().system32, 'whoami.exe'), ['/user', '/fo', 'csv', '/nh'], { encoding: 'utf8', timeout: 5000, windowsHide: true });
+    const m = /S-1-5-21-[0-9]+-[0-9]+-[0-9]+-[0-9]+/.exec(String(raw));
+    return m && SID_RE.test(m[0]) ? m[0] : '';
+  } catch { return ''; }
+}
 
 const BUSY = new Set(['running', 'verifying']);
 const RESULT = new Set(['done', 'partial', 'failed', 'declined', 'needsPwsh', 'removed']);
@@ -74,11 +84,12 @@ function create(deps) {
   // elevated step for 'install' | 'remove': ONE prompt. Anchor current -> run sensors-run.ps1 from it; otherwise the one-time setup runs it as its second step.
   async function elevated(action) {
     const s = store.status();
+    const sid = currentSid(deps);
     if (s.state === 'ok') {
-      const r = await store.elevate('sensors-run.ps1', ['-Action', action === 'install' ? 'Install' : 'Remove'], 300000);
+      const r = await store.elevate('sensors-run.ps1', ['-Action', action === 'install' ? 'Install' : 'Remove', ...(sid ? ['-UserSid', sid] : [])], 300000);
       return { exit: r.ok ? 0 : (r.exit == null ? 1 : r.exit) };
     }
-    const r = await store.setup(action === 'install' ? 'SensorsInstall' : 'SensorsRemove');
+    const r = await store.setup(action === 'install' ? 'SensorsInstall' : 'SensorsRemove', sid);
     return { exit: r.ok ? 0 : (r.exit == null ? (r.declined ? 1 : 4) : r.exit) };
   }
 

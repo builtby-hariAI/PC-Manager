@@ -258,16 +258,19 @@ function startUpdates() {
 
 app.whenReady().then(async () => {
   Menu.setApplicationMenu(null);
-  settings.init(app.getPath('userData'));
-  try { settings.migrateTheme(); } catch { /* only a convenience */ }
-  nativeTheme.themeSource = themeChoice();   // light / dark / system from the saved choice, so every page's prefers-color-scheme matches before it paints
   platform.init({ userData: app.getPath('userData'), appRoot: path.join(__dirname, '..'), resources: process.resourcesPath });
   if (SETUP_SENSORS) {
+    // setup mode touches nothing of the app's own: no settings.json (a fresh profile must still get the welcome), no window. The trusted store finds the packaged payload itself.
     const ss = require('./setup-sensors');
+    require('./api/trusted-store').defaultStore(path.join(platform.payload(), 'GameMode'));
     const code = await ss.run({ svc: require('./api/sensor-setup').defaults(), print: (l) => { try { process.stdout.write(String(l) + '\n'); } catch { /* no console */ } } });
+    try { platform.stopCollector({ sync: true }); platform.reapCollectorOrphan(); } catch { /* nothing left running */ }   // never leave the elevated collector running
     app.exit(code);
     return;
   }
+  settings.init(app.getPath('userData'));
+  try { settings.migrateTheme(); } catch { /* only a convenience */ }
+  nativeTheme.themeSource = themeChoice();   // light / dark / system from the saved choice, so every page's prefers-color-scheme matches before it paints
   welcome.markFresh(settings);   // a brand-new install sees the one-screen welcome once; an existing install never does
   registerProtocol();
   // window buttons (each page acts on its own window only) and the page's theme choice (the window colour follows it)

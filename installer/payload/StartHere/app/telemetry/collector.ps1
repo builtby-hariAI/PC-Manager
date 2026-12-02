@@ -37,6 +37,10 @@ param(
     [string]$DataDir = $PSScriptRoot
 )
 
+# PSModulePath hardening: only PowerShell 7's own modules (the task runs elevated; a user-writable module must never be loaded). Autoloading off, imports by absolute $PSHOME path.
+$env:PSModulePath = "$PSHOME\Modules;$([Environment]::GetFolderPath('System'))\WindowsPowerShell\v1.0\Modules"; $PSModuleAutoLoadingPreference = 'None'
+foreach ($m in 'Microsoft.PowerShell.Management', 'Microsoft.PowerShell.Utility', 'Microsoft.PowerShell.Security') { Import-Module -Name (Join-Path $PSHOME "Modules\$m\$m.psd1") -ErrorAction Stop }
+
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Off
 
