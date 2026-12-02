@@ -2,12 +2,6 @@
 
 All notable changes to PC Manager. Versions follow [Semantic Versioning](https://semver.org/).
 
-## [1.0.1] - 2026-12-01
-
-### Fixed
-- Game detection no longer reports a game running all the time on PCs whose game list has a launcher entry. For example, the Minecraft Launcher starts through `explorer.exe`, and explorer.exe is always running. HariAI asks PC Manager this every few seconds and unloaded its AI and voice whenever the answer was yes, so on such PCs HariAI was effectively always in "a game is running" mode. Launchers and system programs (Explorer, cmd, PowerShell, Steam, Epic, EA, Battle.net, Ubisoft, Xbox, Java hosts and so on) never count as a game now. Install folders that are a drive root or a Windows/Program Files folder are ignored.
-- Lighter in the background: game detection lists running processes (a short PowerShell child, about a quarter of a second of CPU) at most once every 15 seconds instead of every 4. It skips the list entirely when the game list has nothing to match. Full-screen detection is event-driven and stays instant.
-
 ## [Unreleased]
 
 ### Fixed (1.0 sensors and review findings)
@@ -43,6 +37,9 @@ All notable changes to PC Manager. Versions follow [Semantic Versioning](https:/
 
 First stable release. Includes everything from the betas, plus:
 
+### Fixed
+- Game detection no longer reports a game running all the time on PCs whose game list has a launcher entry. For example, the Minecraft Launcher starts through `explorer.exe`, and explorer.exe is always running. HariAI asks PC Manager this every few seconds and unloaded its AI and voice whenever the answer was yes, so on such PCs HariAI was effectively always in "a game is running" mode. Launchers and system programs (Explorer, cmd, PowerShell, Steam, Epic, EA, Battle.net, Ubisoft, Xbox, Java hosts and so on) never count as a game now. Install folders that are a drive root or a Windows/Program Files folder are ignored.
+- Lighter in the background: game detection lists running processes (a short PowerShell child, about a quarter of a second of CPU) at most once every 15 seconds instead of every 4. It skips the list entirely when the game list has nothing to match. Full-screen detection is event-driven and stays instant.
 ### Changed
 - Settings is a paged view with topics, keyboard navigation (arrows flip pages and topics, Escape closes) and focus that follows the page.
 - The app and its installer are versioned 1.0.0.
