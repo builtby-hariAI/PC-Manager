@@ -161,6 +161,8 @@ $SysXPathCore = @(
 ) -join ' or '
 $AppXPathCore = "((Provider[@Name='Application Error'] and EventID=1000) or (Provider[@Name='Application Hang'] and EventID=1002) or (Provider[@Name='Windows Error Reporting'] and EventID=1001))"
 
+$script:FirstEventScan = $false   # true while Check-Crashes runs its first look-back (history: recorded, never alerted)
+
 function Read-Events([string]$log, [string]$core, [DateTime]$sinceUtc) {
     $list = [Collections.Generic.List[object]]::new()
     $ts = $sinceUtc.ToString('yyyy-MM-ddTHH:mm:ss.fffZ')
@@ -391,11 +393,17 @@ function Write-CrashRecord($events, [bool]$boot, [switch]$Simulated) {
         }
     }
 
+    # disk / NTFS / storage-driver events alone are NOT a crash (a USB stick pulled, a card reader with no card, a retried read): no shutdown
+    # (Kernel-Power 41 / EventLog 6008) and no bugcheck (1001) means the PC kept running. Logged only; the app shows nothing for them.
+    if (-not $Simulated -and $groups['disk'].Count -and -not ($groups['unexpected'].Count -or $groups['bugcheck'].Count -or $groups['whea'].Count -or $groups['tdr'].Count -or $groups['app'].Count)) {
+        Write-Log 'INFO' ("disk warning (not a crash): {0} storage event(s), no unexpected shutdown" -f $groups['disk'].Count)
+        return
+    }
+
     $type = if ($bug) { 'BSOD' }
             elseif ($groups['unexpected'].Count) { 'hard reset/power loss' }
             elseif ($groups['whea'].Count) { 'WHEA hardware error' }
             elseif ($groups['tdr'].Count) { 'GPU driver crash' }
-            elseif ($groups['disk'].Count) { 'disk error' }
             else { 'app crash' }
 
     # --- app details
@@ -524,7 +532,8 @@ function Write-CrashRecord($events, [bool]$boot, [switch]$Simulated) {
     $newIndex = @(@($summary) + @($index) | Select-Object -First 300)
     Write-Atomic $CrashIndex (ConvertTo-Json -InputObject $newIndex -Depth 4)
     Write-Log 'WARN' "crash recorded: $id $type - $($likely.cause)"
-    if ($boot -and -not $Simulated -and $type -ne 'app crash' -and (Get-Command Raise-Alert -ErrorAction SilentlyContinue)) {
+    # recorded as an alert only for a real crash found AFTER the first scan (the first scan's look-back is history, not news). Record only: no toast.
+    if ($boot -and -not $Simulated -and -not $script:FirstEventScan -and $type -in 'BSOD', 'hard reset/power loss' -and (Get-Command Raise-Alert -ErrorAction SilentlyContinue)) {
         Raise-Alert "crash-$id" 'critical' "Your PC had a crash ($type)" ("{0}. Likely cause: {1}. Open PC Manager > Crash history." -f $rec.time, $likely.cause)
     }
     return $id
@@ -535,7 +544,8 @@ function Check-Crashes([bool]$boot) {
     try {
         $nowUtc = [DateTime]::UtcNow
         $first = -not $script:State['lastEventScanUtc']
-        $since = if ($first) { $nowUtc.AddDays(-$FirstRunLookbackDays) } else { To-Utc $script:State['lastEventScanUtc'] }
+        $script:FirstEventScan = $first
+        $since =if ($first) { $nowUtc.AddDays(-$FirstRunLookbackDays) } else { To-Utc $script:State['lastEventScanUtc'] }
         $events = [Collections.Generic.List[object]]::new()
         foreach ($e in (Read-Events 'System' $SysXPathCore $since)) { $events.Add($e) }
         if (-not $first) { foreach ($e in (Read-Events 'Application' $AppXPathCore $since)) { $events.Add($e) } }   # first run: skip old app noise

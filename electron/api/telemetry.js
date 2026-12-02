@@ -4,6 +4,7 @@
 const fs = require('fs');
 const path = require('path');
 const platform = require('../platform');
+const crashclass = require('./crashclass');
 
 function readJson(rel) {
   for (const dir of platform.telemetryDirs()) {
@@ -37,18 +38,22 @@ function records() {
   return r;
 }
 
-// /api/crashes (index) and /api/crashes?id=<id> (one report). The Windows event-log summary is not ported yet: events is [].
+// /api/crashes (index) and /api/crashes?id=<id> (one report). The Windows event-log summary is added by the router (crashlog.js).
+// Disk-only "crashes" written by older collectors (USB / NTFS I/O errors with no shutdown behind them) are re-labelled on read and moved to
+// diskWarnings, so every page that counts `crashes` ignores them. The files themselves are left alone.
 function crashes(query) {
   const id = query.get('id');
   if (id) {
     if (!/^[A-Za-z0-9_.-]{1,80}$/.test(id) || id.includes('..')) return { ok: false, message: 'bad id', code: 400 };
-    return readJson(path.join('crashes', id + '.json')) || { ok: false, message: 'crash not found', code: 404 };
+    const rec = readJson(path.join('crashes', id + '.json'));
+    return rec ? crashclass.relabel(rec) : { ok: false, message: 'crash not found', code: 404 };
   }
   const ix = readJson(path.join('crashes', 'index.json'));
   let items = [];
   if (ix) items = Array.isArray(ix.crashes) ? ix.crashes : Array.isArray(ix.items) ? ix.items : Array.isArray(ix) ? ix : [];
   items = items.slice().sort((a, b) => String(b.time || '').localeCompare(String(a.time || '')));
-  return { ok: true, generated: new Date().toISOString(), crashes: items, counts: {}, events: [], days: 7, collector: !!readJson('live.json') };
+  const { crashes: list, diskWarnings } = crashclass.split(items);
+  return { ok: true, generated: new Date().toISOString(), crashes: list, diskWarnings, counts: {}, events: [], days: 7, collector: !!readJson('live.json') };
 }
 
 module.exports = { sessions, records, crashes };

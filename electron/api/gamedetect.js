@@ -94,4 +94,9 @@ const resetCache = () => { last = { t: 0, v: null, p: null, name: null }; };
 
 const stopWatcher = () => { if (watcher) watcher.stop(); };
 
-module.exports = { detect, detectNamed, nameFor, decide, knownGames, resetCache, setCacheDir, stopWatcher, NOT_GAMES };
+// SHQueryUserNotificationState from the same helper (0 = unknown). The notifier asks only when a toast is due, so this does not keep the helper running.
+async function notificationState() {
+  try { const fg = watcher ? await watcher.current() : null; return fg && Number.isFinite(fg.quns) ? fg.quns : 0; } catch { return 0; }
+}
+
+module.exports = { detect, detectNamed, nameFor, decide, knownGames, resetCache, setCacheDir, stopWatcher, notificationState, NOT_GAMES };

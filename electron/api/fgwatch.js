@@ -49,7 +49,7 @@ function createWatcher({ cacheDir, spawnFn = spawn, ensure = ensureHelper, idleM
     if (!child && !starting) starting = start();
     await starting;
     if (child && !fg) await new Promise((r) => setTimeout(r, 400));   // first report is printed right at start
-    return fg ? { name: fg.name, fullscreen: fg.fullscreen } : null;
+    return fg ? { name: fg.name, fullscreen: fg.fullscreen, quns: fg.quns } : null;
   }
   return { current, stop, running: () => !!child };
 }

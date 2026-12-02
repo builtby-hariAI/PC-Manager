@@ -312,7 +312,8 @@ test('Set up by Hari: hidden until unlocked; content is cleaned; can be hidden a
 // ---------- notifications ----------
 test('notifications: sustained high temp fires once, cooldown + re-arm, thresholds configurable, mute silences, update waits for the game, no file kinds', async () => {
   assert.deepStrictEqual(notify.KINDS, ['update', 'temps', 'problems']);   // no file-arrival kind exists
-  let t = 0; const sent = []; let s = { alerts: { enabled: true, gpuTempC: 80, cpuTempC: 90, diskFreePct: 10 }, ui: {} }; let reading = { cpuTempC: 50, gpuTempC: 85, drives: [{ letter: 'C', freeGB: 50, totalGB: 500 }], crashCount: 2 }; let gaming = false;
+  const old = [{ id: 'old1', time: '1969-12-31T00:00:00Z', type: 'hard reset/power loss' }, { id: 'old2', time: '1969-12-31T01:00:00Z', type: 'BSOD' }];   // history: before the baseline
+  let t = 0; const sent = []; let s = { alerts: { enabled: true, gpuTempC: 80, cpuTempC: 90, diskFreePct: 10 }, ui: {} }; let reading = { cpuTempC: 50, gpuTempC: 85, drives: [{ letter: 'C', freeGB: 50, totalGB: 500 }], crashes: old }; let gaming = false;
   const n = notify.create({ settings: () => s, notify: (x) => sent.push(x), getReading: async () => reading, isGaming: () => gaming, now: () => t, setTimer: () => 0 });
   t = 1; await n.poll(); assert.strictEqual(sent.length, 0);                          // one reading is a blip
   t = 2; await n.poll(); assert.strictEqual(sent.length, 1); assert.ok(sent[0].body.includes('85'));
@@ -323,12 +324,13 @@ test('notifications: sustained high temp fires once, cooldown + re-arm, threshol
   // threshold is a setting: raising it silences
   s = { ...s, alerts: { ...s.alerts, gpuTempC: 95 } }; reading = { ...reading, gpuTempC: 90 }; const c = sent.length; t += 2 * notify.COOLDOWN_MS; await n.poll(); await n.poll(); assert.strictEqual(sent.length, c);
   // problems: low disk, new crash
-  reading = { cpuTempC: 50, gpuTempC: 50, drives: [{ letter: 'C', freeGB: 20, totalGB: 500 }], crashCount: 3 }; t += 2 * notify.COOLDOWN_MS; await n.poll();
-  assert.ok(sent.some((x) => /almost full/.test(x.title))); assert.ok(sent.some((x) => /had a problem/.test(x.title)));
+  reading = { cpuTempC: 50, gpuTempC: 50, drives: [{ letter: 'C', freeGB: 20, totalGB: 500 }], crashes: [{ id: 'new1', time: new Date(t).toISOString(), type: 'hard reset/power loss' }, ...old] }; t += 2 * notify.COOLDOWN_MS; await n.poll();
+  assert.ok(sent.some((x) => /almost full/.test(x.title))); assert.ok(sent.some((x) => /shut down unexpectedly/.test(x.title)));
+  assert.equal(sent.filter((x) => x.channel === 'crash').length, 1, 'only the new crash; the two before the baseline are history');
   // mute = silent toasts; switches turn kinds off
   s = { ...s, ui: { 'ui.muted': true } }; assert.strictEqual(n.updateReady('2.0.0'), true); assert.strictEqual(sent[sent.length - 1].silent, true);
   s = { ...s, ui: { 'ui.notify.update': false } }; const k = sent.length; assert.strictEqual(n.updateReady('2.0.1'), false); assert.strictEqual(sent.length, k);
-  s = { ...s, ui: {} }; gaming = true; assert.strictEqual(n.updateReady('3.0.0'), false); assert.strictEqual(sent.length, k);   // never in a game
+  s = { ...s, ui: {} }; gaming = true; t += notify.COOLDOWN_MS; assert.strictEqual(n.updateReady('3.0.0'), false); assert.strictEqual(sent.length, k);   // never in a game
   gaming = false; assert.strictEqual(n.flushUpdate(), true); assert.ok(/3\.0\.0/.test(sent[sent.length - 1].body));
   assert.strictEqual(sent[sent.length - 1].silent, false);                            // sound cues on by default
 });

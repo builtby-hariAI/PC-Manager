@@ -115,7 +115,7 @@ Events closer together than 10 minutes form one incident, and each incident beco
 **crashes/index.json** is an array, newest first:
 ```jsonc
 [ { "id": "2026-11-30_021500", "file": "crashes/2026-11-30_021500.json", "time": "...",
-    "type": "BSOD" | "hard reset/power loss" | "WHEA hardware error" | "GPU driver crash" | "disk error" | "app crash",
+    "type": "BSOD" | "hard reset/power loss" | "WHEA hardware error" | "GPU driver crash" | "app crash",   // older builds also wrote "disk error": the app shows those as disk warnings, not crashes
     "simulated": false, "likelyCause": "...", "confidence": "high|medium|low",
     "bugcheck": "0x124 WHEA_UNCORRECTABLE_ERROR" | null, "app": "game.exe" | null,
     "hasBlackbox": true, "hasMinidump": false } ]
@@ -156,16 +156,16 @@ Likely-cause heuristics, from highest to lowest score:
 ## alerts.json (newest first, max 200)
 ```jsonc
 [ { "id": "20261130021500-cpu-hot", "time": "...", "key": "cpu-hot", "severity": "critical|warning|info",
-    "title": "CPU is overheating", "message": "...", "toastShown": true } ]
+    "title": "CPU is overheating", "message": "...", "toastShown": false } ]
 ```
-Alerts are rate-limited to one per key per hour. They are also shown as a Windows toast, using Windows PowerShell 5.1's built-in WinRT API. These conditions raise an alert:
+Alerts are rate-limited to one per key per hour. The collector only RECORDS them (toastShown is always false): the PC Manager app is the one place that shows Windows notifications. These conditions record an alert:
 
 | Condition | Rule |
 |---|---|
 | CPU hot | CPU > 80 °C for 30 s or more = warning; > 86 °C = critical (typical CPU Tjmax is 89 to 100 °C) |
 | GPU hot | GPU core > 78 °C for 30 s or more = warning; > 84 °C = critical; hotspot > 100 °C = critical, on cards that expose a hotspot sensor |
 | Drive nearly full | A drive with less than 10 % free space |
-| Crash at boot | A crash detected at boot (anything except app crashes) |
+| Crash at boot | A blue screen or hard reset (Kernel-Power 41 / EventLog 6008 / BugCheck 1001) found after the first scan. Disk / NTFS / USB storage events alone are never a crash and are not recorded as one |
 | Fan stopped | A motherboard fan that was spinning reads 0 RPM while the CPU is ≥ 80 °C, or the GPU fan reads 0 while the GPU is ≥ 80 °C |
 
 ## settings.json (the app may edit it; re-read every 60 s)

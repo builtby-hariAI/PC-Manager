@@ -8,6 +8,7 @@ const os = require('os');
 const path = require('path');
 const platform = require('../platform');
 const games = require('./games');
+const crashclass = require('./crashclass');   // disk-only "crashes" from older collectors are not crashes: left out of the timeline
 const { readJson, readText, cached, isoLocal, parseLocal, psJson } = require('./common');
 const { dataDir } = require('./history');
 
@@ -32,7 +33,7 @@ function assemble({ events = [], crashes = null, records = null, bench = null, g
   const items = [];
   const add = (t, kind, title, detail, source) => { const d = t instanceof Date ? t : parseLocal(t); if (d) items.push({ time: isoLocal(d), kind, title, detail: detail || '', source }); };
   for (const e of events) add(e.time, e.kind, e.title, e.detail, e.source);
-  if (crashes) for (const c of crashes) if (c.time) add(c.time, 'crash', 'Crash: ' + (c.likelyCause || c.type || 'unknown'), c.bugcheck != null ? String(c.bugcheck) : '', 'Black box');
+  if (crashes) for (const c of crashes) if (c.time && crashclass.category(c) !== 'disk-warning') add(c.time, 'crash', 'Crash: ' + (c.likelyCause || c.type || 'unknown'), c.bugcheck != null ? String(c.bugcheck) : '', 'Black box');
   if (records) for (const [k, name] of Object.entries(RECORD_NAMES)) { const v = records[k]; if (v && v.date && v.value != null) add(v.date, 'record', `New record: ${name} = ${recordValue(k, v.value)}`, '', 'Telemetry'); }
   if (bench) for (const b of Array.isArray(bench.results) ? bench.results : Array.isArray(bench) ? bench : []) { const t = b.time || b.date; if (t) add(t, 'benchmark', 'Benchmark: ' + (b.name || 'run') + (b.score ? ` - score ${b.score}` : ''), '', 'Benchmark'); }
   for (const l of String(gameLog).split(/\r?\n/).slice(-300)) {

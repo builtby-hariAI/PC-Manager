@@ -57,6 +57,9 @@ if (process.env.PCM_GPU !== 'on') app.disableHardwareAcceleration();
 
 // Test/dev hook: a separate data folder (RAM gate, fake-release test) so a run never touches the real settings or first-run state.
 if (process.env.PCM_USER_DATA) app.setPath('userData', path.resolve(process.env.PCM_USER_DATA));
+// Toasts: the installed shortcuts carry this AppUserModelID (scripts/nsis/pcm-shortcuts.nsh, appId in electron-builder.yml). Without it the
+// toasts were posted under Electron's generic id. The portable build has no shortcut, so it keeps the default.
+if (app.isPackaged && !process.env.PORTABLE_EXECUTABLE_DIR) app.setAppUserModelId('com.builtbyhari.pcmanager');
 
 // `--setup-sensors`: run the trusted sensor set-up (one Windows prompt) with no window, print the result, exit 0 / 1223 (declined) / 1 (error). The USB launcher uses it.
 // It does not take the single-instance lock, so it also works while the app is open.
@@ -212,16 +215,20 @@ function startServices() {
     },
   });
   if (settings.load().ui['ui.localApi'] !== false) setTimeout(() => localapi.start({ userData: app.getPath('userData'), version: app.getVersion() }).catch(() => {}), 8000);   // after first paint; no API, no problem: the app still works
+  // The app is the ONLY toast owner (the collector just records). notify.js decides what may show; toast.js replaces instead of stacking.
+  const toaster = require('./notify/toast').createToaster({ Notification, icon: nativeImage.createFromPath(chrome.pngPath(256)) });
   const n = notify.create({
     settings: () => settings.load(),
-    notify: ({ title, body, silent }) => { try { if (Notification.isSupported()) new Notification({ title, body, silent, icon: nativeImage.createFromPath(chrome.pngPath(256)) }).show(); } catch { /* no toast */ } },
+    store: notify.fileStore(path.join(app.getPath('userData'), 'notify-state.json')),
+    notify: (x) => { try { toaster.show(x); } catch { /* no toast */ } },
     isGaming: () => !!(gamemode.engine() && gamemode.engine().isActive()),
+    isQuiet: () => require('./api/gamedetect').notificationState(),   // Focus Assist quiet time, presentation, full screen, locked
     getReading: async () => {
       const visible = win && !win.isDestroyed() && win.isVisible();
       const s = await stats.stats();
       if (!visible && s.source === 'basic') return null;   // hidden in the tray and no collector: do not spend anything on guessing
-      let crashCount = null; try { crashCount = telemetry.crashes(new URLSearchParams()).crashes.length; } catch { /* none */ }
-      return { cpuTempC: s.cpu.tempC, gpuTempC: s.gpu && s.gpu.tempC, drives: s.drives, crashCount };
+      let crashes = []; try { crashes = telemetry.crashes(new URLSearchParams()).crashes; } catch { /* none */ }
+      return { cpuTempC: s.cpu.tempC, gpuTempC: s.gpu && s.gpu.tempC, drives: s.drives, crashes };
     },
   });
   notify.set(n); n.start();

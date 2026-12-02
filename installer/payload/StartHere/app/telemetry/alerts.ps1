@@ -1,14 +1,13 @@
 ﻿# PC Manager - settings + alerts (dot-sourced by collector.ps1; shares its script scope)
 #  settings.json  : { "historyDays": 90, "alerts": { "enabled": true } }   re-read every 60 s
 #  alerts.json    : newest-first list of alerts (max 200); the app can show them
-#  Windows toasts : shown through Windows PowerShell 5.1's built-in WinRT toast API (no installs),
-#                   started only when an alert fires; rate-limited to one per issue per hour.
+#  NO Windows toasts: the PC Manager app is the only thing that notifies (electron/notify: baseline, grouping, rate limits, quiet hours).
+#                   The collector only RECORDS, so the same thing is never toasted twice. toastShown stays in each entry (always false).
 
 $SettingsPath = Join-Path $Root 'settings.json'
 $AlertsPath   = Join-Path $Root 'alerts.json'
 $AlertRepeatMin = 60
 $AlertHotSec    = 30
-$ToastAppId = '{1AC14E77-02E7-4E5D-B744-2EB1AE5198B7}\WindowsPowerShell\v1.0\powershell.exe'
 
 $script:Settings = @{ historyDays = 90; alerts = @{ enabled = $true } }
 $script:SettingsStamp = $null
@@ -35,40 +34,14 @@ function Load-Settings {
     } catch { Write-Log 'WARN' "settings read failed: $($_.Exception.Message)" }
 }
 
-function Esc-Xml([string]$s) { [Security.SecurityElement]::Escape($s) }
-
-function Show-Toast([string]$title, [string]$msg) {
-    try {
-        $ps = "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe"
-        $xml = "<toast><visual><binding template='ToastGeneric'><text>$(Esc-Xml $title)</text><text>$(Esc-Xml $msg)</text><text placement='attribution'>PC Manager</text></binding></visual></toast>"
-        $code = @"
-`$ErrorActionPreference='Stop'
-[Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime] > `$null
-[Windows.Data.Xml.Dom.XmlDocument, Windows.Data.Xml.Dom.XmlDocument, ContentType = WindowsRuntime] > `$null
-`$x = New-Object Windows.Data.Xml.Dom.XmlDocument
-`$x.LoadXml('$($xml -replace "'", "''")')
-[Windows.UI.Notifications.ToastNotificationManager]::CreateToastNotifier('$ToastAppId').Show([Windows.UI.Notifications.ToastNotification]::new(`$x))
-"@
-        $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($code))
-        $psi = [Diagnostics.ProcessStartInfo]::new($ps, "-NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand $enc")
-        $psi.UseShellExecute = $false; $psi.CreateNoWindow = $true; $psi.RedirectStandardError = $true
-        $p = [Diagnostics.Process]::Start($psi)
-        $err = $p.StandardError.ReadToEndAsync()
-        if (-not $p.WaitForExit(3000)) { try { $p.Kill() } catch { } }; $err = if ($err.IsCompleted) { $err.Result } else { 'timeout' }
-        $ok = ($p.ExitCode -eq 0 -and -not $err.Trim())
-        $p.Dispose()
-        if (-not $ok) { Write-Log 'WARN' "toast failed: $($err.Trim())" }
-        return $ok
-    } catch { Write-Log 'WARN' "toast failed: $($_.Exception.Message)"; return $false }
-}
-
 $script:AlertLast = @{}
+# records one alert in alerts.json (and the log). It never shows a toast: the app owns notifications.
 function Raise-Alert([string]$key, [string]$severity, [string]$title, [string]$msg, [switch]$Force) {
     if (-not $Force -and -not $script:Settings.alerts.enabled) { return }
     $now = [DateTime]::Now
     if (-not $Force -and $script:AlertLast.ContainsKey($key) -and ($now - $script:AlertLast[$key]).TotalMinutes -lt $AlertRepeatMin) { return }
     $script:AlertLast[$key] = $now
-    $shown = Show-Toast $title $msg
+    $shown = $false
     $a = [ordered]@{ id = $now.ToString('yyyyMMddHHmmss') + '-' + $key; time = $now.ToString('yyyy-MM-ddTHH:mm:sszzz'); key = $key
                      severity = $severity; title = $title; message = $msg; toastShown = $shown }
     try {
@@ -77,7 +50,7 @@ function Raise-Alert([string]$key, [string]$severity, [string]$title, [string]$m
         if ($old) { foreach ($o in @($old)) { if ($list.Count -lt 200) { $list.Add($o) } } }
         Write-Atomic $AlertsPath (ConvertTo-Json -InputObject @($list) -Depth 4)
     } catch { }
-    Write-Log 'WARN' "ALERT [$key] $title - $msg (toast=$shown)"
+    Write-Log 'WARN' "ALERT [$key] $title - $msg (recorded; the app decides whether to notify)"
 }
 
 # --- per-tick checks (cheap: just numbers already read)
