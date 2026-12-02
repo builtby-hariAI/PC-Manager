@@ -166,6 +166,35 @@ test('game detect: cached for a few seconds', async () => {
   assert.strictEqual(n, 2);
   gamedetect.resetCache();
 });
+test('game detect: a launcher entry (explorer.exe shell:AppsFolder, Steam, cmd) never makes an always-running program a game', () => {
+  const list = { games: [
+    { name: 'Minecraft', launcher: 'minecraft', installPath: 'C:\\Users\\x\\AppData\\Roaming\\.minecraft', launch: { kind: 'exe', exe: 'C:\\Windows\\explorer.exe', args: 'shell:AppsFolder\\X!Minecraft' } },
+    { name: 'S', launcher: 'steam', exe: 'C:\\Program Files (x86)\\Steam\\steam.exe' },
+    { name: 'C', launcher: 'game', launch: { kind: 'exe', exe: 'C:\\Windows\\System32\\cmd.exe' } },
+    { name: 'W', launcher: 'game', installDir: 'C:\\Windows' }, { name: 'R', launcher: 'game', installDir: 'D:\\' }, { name: 'P', launcher: 'game', installDir: 'C:\\Program Files\\' },
+  ] };
+  const k = gamedetect.knownGames(list);
+  assert.deepStrictEqual([...k.exes.keys()], []);
+  assert.deepStrictEqual(k.dirs.map((d) => d.dir), ['c:\\users\\x\\appdata\\roaming\\.minecraft\\']);
+  const desktop = [{ name: 'explorer.exe', path: 'C:\\Windows\\explorer.exe' }, { name: 'steam.exe', path: 'C:\\Program Files (x86)\\Steam\\steam.exe' }, { name: 'cmd.exe', path: 'C:\\Windows\\System32\\cmd.exe' }];
+  assert.strictEqual(gamedetect.decide({ procs: desktop, list }).detected, false);
+  assert.strictEqual(gamedetect.decide({ procs: [{ name: 'javaw.exe', path: 'C:\\Users\\x\\AppData\\Roaming\\.minecraft\\runtime\\bin\\javaw.exe' }], list }).detected, true);
+  assert.strictEqual(gamedetect.decide({ procs: [{ name: 'game.exe', path: 'C:\\Games\\G\\game.exe' }], list: { games: [{ name: 'G', exe: 'C:\\Games\\G\\game.exe' }] } }).detected, true);
+});
+test('game detect: the PowerShell process list runs at most once per PROC_TTL_MS, and never when games.json has nothing to match', async () => {
+  gamedetect.resetCache();
+  let n = 0; const lister = async () => { n++; return [{ name: 'a.exe' }]; };
+  await gamedetect.cachedProcs(1000, lister); await gamedetect.cachedProcs(1000 + gamedetect.PROC_TTL_MS - 1, lister);
+  assert.strictEqual(n, 1);
+  await gamedetect.cachedProcs(1000 + gamedetect.PROC_TTL_MS, lister);
+  assert.strictEqual(n, 2);
+  assert.ok(gamedetect.PROC_TTL_MS >= 15000);
+  gamedetect.resetCache();
+  // empty list (or only launch URIs): realInputs does not ask for processes at all
+  const r = await gamedetect.realInputs({ list: { games: [{ name: 'U', launch: { kind: 'uri', uri: 'steam://rungameid/1' } }] }, now: 5 });
+  assert.deepStrictEqual(r.procs, []);
+  gamedetect.resetCache();
+});
 
 // ---------- stats ----------
 test('stats: one stable shape from live sensors, and from the basic fallback', () => {

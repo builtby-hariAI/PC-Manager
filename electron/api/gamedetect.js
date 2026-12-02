@@ -11,16 +11,35 @@ const games = require('./games');
 const NOT_GAMES = new Set(['explorer.exe', 'shellexperiencehost.exe', 'searchhost.exe', 'applicationframehost.exe', 'lockapp.exe', 'brave.exe', 'chrome.exe', 'msedge.exe', 'firefox.exe',
   'vlc.exe', 'mpc-hc64.exe', 'mpv.exe', 'powerpnt.exe', 'teams.exe', 'zoom.exe', 'code.exe', 'electron.exe', 'pc manager.exe', 'hariai.exe', 'wmplayer.exe', 'movies & tv.exe', 'video.ui.exe']);
 
+// Programs that START games but are not games: a launch entry such as "explorer.exe shell:AppsFolder\...!Minecraft" must never
+// make explorer.exe (always running) count as a game, or every PC with that entry would look like it is gaming all the time.
+const HOST_EXES = new Set(['explorer.exe', 'cmd.exe', 'powershell.exe', 'pwsh.exe', 'rundll32.exe', 'svchost.exe', 'conhost.exe', 'wscript.exe',
+  'cscript.exe', 'mshta.exe', 'dllhost.exe', 'runtimebroker.exe', 'steam.exe', 'steamwebhelper.exe', 'epicgameslauncher.exe', 'eadesktop.exe',
+  'origin.exe', 'battle.net.exe', 'galaxyclient.exe', 'ubisoftconnect.exe', 'upc.exe', 'xboxapp.exe', 'xboxpcapp.exe', 'gamingservices.exe',
+  'minecraftlauncher.exe', 'riotclientservices.exe', 'java.exe', 'javaw.exe']);
+const SYSTEM_DIR = /^[a-z]:\\(windows|program files( \(x86\))?|programdata)\\$/;
+
 // exe names / install folders that games.json lists (fields are optional: the scanner mostly records launch URIs)
 function knownGames(list) {
   const exes = new Map(), dirs = [], exeNames = new Map();
   for (const g of (list && list.games) || []) {
     const launcher = typeof g.launcher === 'string' ? g.launcher.toLowerCase() : 'game';
     const title = [g.name, g.title, g.displayName].find((x) => typeof x === 'string' && x.trim()) || null;
-    const add = (x) => { if (typeof x === 'string' && /\.exe$/i.test(path.basename(x))) { exes.set(path.basename(x).toLowerCase(), launcher); exeNames.set(path.basename(x).toLowerCase(), title); } };
+    const add = (x) => {
+      if (typeof x !== 'string' || !/\.exe$/i.test(path.basename(x))) return;
+      const n = path.basename(x).toLowerCase();
+      if (HOST_EXES.has(n) || NOT_GAMES.has(n)) return;
+      exes.set(n, launcher); exeNames.set(n, title);
+    };
     add(g.exe); add(g.exeName); add(g.process); (Array.isArray(g.processes) ? g.processes : []).forEach(add);
     if (g.launch && g.launch.kind === 'exe') add(g.launch.exe);
-    for (const k of ['installDir', 'installPath', 'path', 'dir']) if (typeof g[k] === 'string' && g[k].length > 5) dirs.push({ dir: g[k].replace(/[\\/]+$/, '').toLowerCase() + '\\', launcher, title });
+    for (const k of ['installDir', 'installPath', 'path', 'dir']) {
+      if (typeof g[k] !== 'string' || g[k].length <= 5) continue;
+      const dir = g[k].replace(/[\\/]+$/, '').replace(/\//g, '\\').toLowerCase() + '\\';
+      // never a drive root or a system folder itself (or the Windows folder at any depth): everything would "be" that game
+      if (/^[a-z]:\\$/.test(dir) || SYSTEM_DIR.test(dir) || /^[a-z]:\\windows\\/.test(dir)) continue;
+      dirs.push({ dir, launcher, title });
+    }
   }
   return { exes, dirs, exeNames };
 }
@@ -70,17 +89,29 @@ function listProcs() {
       });
   });
 }
-async function realInputs() {
-  const [procs, fg] = await Promise.all([listProcs(), watcher ? watcher.current() : Promise.resolve(null)]);
+// The process list costs a PowerShell child (about a quarter of a second of CPU), so it is kept for PROC_TTL_MS and skipped
+// entirely when games.json lists no exe or folder to match. The fullscreen part comes from the event-driven helper and stays fresh.
+const PROC_TTL_MS = 15000;
+let procCache = { t: 0, v: null, p: null };
+function cachedProcs(now, list = listProcs) {
+  if (procCache.v && now - procCache.t < PROC_TTL_MS) return Promise.resolve(procCache.v);
+  if (procCache.p) return procCache.p;
+  procCache.p = Promise.resolve(list()).then((v) => { procCache = { t: now, v, p: null }; return v; }, () => { procCache.p = null; return []; });
+  return procCache.p;
+}
+async function realInputs({ list = null, now = Date.now() } = {}) {
+  const k = knownGames(list);
+  const needProcs = k.exes.size > 0 || k.dirs.length > 0;
+  const [procs, fg] = await Promise.all([needProcs ? cachedProcs(now) : Promise.resolve([]), watcher ? watcher.current() : Promise.resolve(null)]);
   return { procs, fg };
 }
 
-// cached 4 s so a poller (HariAI every few seconds) costs at most one short child per 4 s
+// whole answer cached 4 s; the process list inside it at most once per PROC_TTL_MS (see cachedProcs)
 let last = { t: 0, v: null, p: null, name: null };
 function run({ inputs = realInputs, now = Date.now, list = games.readList(), ttlMs = 4000 } = {}) {
   if (last.v && now() - last.t < ttlMs) return Promise.resolve(last);
   if (last.p) return last.p;
-  last.p = Promise.resolve(inputs()).then((i) => {
+  last.p = Promise.resolve(inputs({ list, now: now() })).then((i) => {
     const r = { ok: true, ...decide({ procs: i.procs, fg: i.fg, list }), checkedAt: new Date(now()).toISOString() };
     last = { t: now(), v: r, p: null, name: nameFor({ procs: i.procs, fg: i.fg, list }) };
     return last;
@@ -90,7 +121,7 @@ function run({ inputs = realInputs, now = Date.now, list = games.readList(), ttl
 async function detect(o) { return (await run(o)).v; }
 // same detection, plus the game title; only the opt-in Tailscale share uses this
 async function detectNamed(o) { const r = await run(o); return { ...r.v, name: r.name }; }
-const resetCache = () => { last = { t: 0, v: null, p: null, name: null }; };
+const resetCache = () => { last = { t: 0, v: null, p: null, name: null }; procCache = { t: 0, v: null, p: null }; };
 
 const stopWatcher = () => { if (watcher) watcher.stop(); };
 
@@ -99,4 +130,4 @@ async function notificationState() {
   try { const fg = watcher ? await watcher.current() : null; return fg && Number.isFinite(fg.quns) ? fg.quns : 0; } catch { return 0; }
 }
 
-module.exports = { detect, detectNamed, nameFor, decide, knownGames, resetCache, setCacheDir, stopWatcher, notificationState, NOT_GAMES };
+module.exports = { detect, detectNamed, nameFor, decide, knownGames, resetCache, setCacheDir, stopWatcher, notificationState, NOT_GAMES, HOST_EXES, PROC_TTL_MS, cachedProcs, realInputs };
