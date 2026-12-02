@@ -52,3 +52,7 @@ out/
 # Node / Electron
 node_modules/
 npm-debug.log*
+
+# macOS and local worktrees
+.DS_Store
+.worktrees/

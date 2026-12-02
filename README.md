@@ -1,90 +1,111 @@
 # PC Manager
 
-An offline "welcome to your PC" dashboard for Windows, plus the one-click installer that puts it on a PC.
+> **Built by Hari.** Released under the [MIT License](LICENSE).
+
+**An offline "welcome to your PC" app: live sensors, Game Mode, guides and quick fixes. A desktop app for Windows and a
+native menu bar app for macOS, for people who get a PC set up by Hari and for anyone who wants a no-cloud dashboard.**
+
+![License: MIT](https://img.shields.io/badge/license-MIT-blue)
+![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6)
+![macOS 13+](https://img.shields.io/badge/macOS-13%2B-lightgrey)
+![Version: 1.0.0](https://img.shields.io/badge/version-1.0.0-informational)
+
 Built by Hari, who leaves it on the PCs he sets up. His PC setup scripts live in [Hari-Toolkit](https://github.com/builtby-hariAI/Hari-Toolkit).
+Everything runs on the computer itself. No accounts, no cloud, no analytics.
 
-Everything runs on the PC itself: a single HTML page served by a small PowerShell helper bound to `127.0.0.1`.
-No accounts, no cloud, no analytics.
+## Quick links
 
-## Features
+| Read | Link |
+|---|---|
+| Guide (plain English) | [docs/guide](docs/guide/README.md) |
+| Install on Windows | [friend guide](docs/guide/install-windows.md) |
+| Install on Mac | [friend guide](docs/guide/install-mac.md) · [build](mac/BUILD.md) |
+| Changelog | [CHANGELOG.md](CHANGELOG.md) |
+| Architecture and roadmap | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/ROADMAP.md](docs/ROADMAP.md) |
+| Contributing and security | [CONTRIBUTING.md](CONTRIBUTING.md) · [SECURITY.md](SECURITY.md) |
+| Issues | [builtby-hariAI/PC-Manager/issues](https://github.com/builtby-hariAI/PC-Manager/issues) |
+| Releases | [builtby-hariAI/PC-Manager/releases](https://github.com/builtby-hariAI/PC-Manager/releases) |
 
-- **Dashboard**: live CPU, GPU, RAM, VRAM, temperatures, fans and drives, with history charts
-- **Hardware sensors / telemetry**: a collector built on LibreHardwareMonitorLib writes sensor readings to files in the
-  owner's folder (never sent anywhere), plus a crash "black box" and heat alerts
-- **Game Mode**: one click before playing closes background apps and frees graphics memory (asks once what to keep)
-- **Guides**: "your first hour", play your first game, record a clip, monitor at full speed, and more, in plain English
-- **Launch pad**: one-click buttons for the apps and games that are really installed
-- **Diagnostics**: health check, crash history, quick fixes, a troubleshooter, a support report the owner can choose to send
-- **Integrity + selftest**: a read-only selftest of the helper, endpoints, security, telemetry and shortcuts; an optional
-  integrity checker that verifies the app code and backs up user data
-- **Widget**: an optional mini desktop widget; also a GPU benchmark and an optional phone companion
-- **Before / After and change log** for the PC (optional, filled in by whoever set it up)
-- **Glossary** that explains every term
-- **Optional HariAI add-on**: when [HariAI](../HariAI) (AI chat, voice orb, notes vault; separate repo and installer)
-  is installed, PC Manager detects it and shows its AI pages. Without it, PC Manager works on its own.
+## The two apps
+
+| | Windows | macOS |
+|---|---|---|
+| What it is | Desktop app (Electron), version 1.0.0 | Native SwiftUI + AppKit menu bar app |
+| Code | `electron/`, `fixes/`, `migrate/`, `installer/` | `mac/` |
+| Install | Setup file from Releases ([guide](docs/guide/install-windows.md)) | `.dmg` from Releases ([guide](docs/guide/install-mac.md)) |
+| Updates | Signed update feed, checked by the app | Sparkle 2 |
+| Build | `scripts/build.ps1` | `mac/build.sh` ([BUILD.md](mac/BUILD.md)) |
+| Tests | `npm test`, `scripts/test.ps1` | `mac/test.sh` |
+
+## Features (Windows)
+
+- **Home**: a greeting, live processor, graphics, memory and storage tiles, a temperatures chart and a sensor table;
+  a compact view is one click away
+- **Detailed sensors**: one Windows prompt turns on temperatures, fans and power (a collector built on
+  LibreHardwareMonitorLib); Undo is in Settings. Readings stay on the PC
+- **Game Mode**: one click before playing closes background apps and frees graphics memory
+- **Guides**: "your first hour", play your first game, record a clip, and more, in plain English
+- **Care and diagnostics**: a read-only check-up, crash history, quick fixes with Undo, a support report the owner chooses to send
+- **First run**: a short welcome and tour, and moving over from the old "Hari's Gift" install
+- **Optional HariAI add-on**: when [HariAI](https://github.com/builtby-hariAI/HariAI) is installed, PC Manager shows its
+  AI pages. Without it, PC Manager works on its own
+
+## Features (macOS)
+
+- Menu bar readout and a dashboard window: CPU, GPU, memory, power, temperatures and fans (sensor library ported from Stats, MIT)
+- Light sampling while hidden; the full collector runs only while the window or popover is open
+- **Nearby share**: send files to nearby devices (LocalSend v2) and to your own Tailscale devices
+- Updates through Sparkle 2, with an opt-in beta channel
 
 ## Requirements
 
-- Windows 10 or 11 (64-bit), Windows PowerShell 5.1 (built in)
-- Optional: PowerShell 7 (live sensors), Python 3.8+ (builds the page; a prebuilt page is used otherwise),
-  NVIDIA GPU (NVIDIA-only guide steps), the PawnIO driver (full sensor coverage), git (only for the optional Mole cleaner)
-- Admin rights once (one UAC prompt) for the Program Files code and the elevated sensor task
+- **Windows**: Windows 10 or 11 (64-bit). Admin rights once, only for detailed sensors
+- **macOS**: macOS 13 or newer, Apple Silicon or Intel. The app is ad-hoc signed: open it once with
+  System Settings > Privacy & Security > Open Anyway
 
-## Install
+## Build and test (local only)
 
-1. Copy the `installer` folder to the PC.
-2. Fill in `installer\config.json` (owner name, app name, theme, games drive...). Empty fields are asked for.
-3. Optional dry run, changes nothing: `installer\Install-PCManager.cmd -WhatIf`
-4. Double-click `installer\Install-PCManager.cmd` and approve the one UAC prompt. The selftest runs at the end.
-
-Details, switches and the full `config.json` reference: [installer/README.md](installer/README.md).
-
-## Uninstall
-
-Double-click `installer\Uninstall-PCManager.cmd` (one UAC prompt). It removes the scheduled tasks, shortcuts and the
-Program Files code and **keeps** the owner's data. `Uninstall-PCManager.cmd -RemoveData` also moves the `Start Here`
-and `Game Mode` folders to the Recycle Bin. Installs made under the old name "Hari's Gift" are upgraded or removed too.
-
-## How the page is built
-
-The app UI is one large offline HTML file, `Start Here\index.html`. It is generated, not edited by hand:
-
-- `installer\payload\Tools\gift-page-template.html`: the page template with `{{TOKENS}}` and `<!--IF:X-->` sections
-- `installer\payload\Tools\gift-modules\`: one `.js` / `.css` pair per view (stats, care, fans, storage, settings...) and
-  the matching `*-server-snippet.ps1` helper endpoints
-- `installer\payload\Tools\build-gift-page.py`: inlines the modules into the template and fills in the owner's values
-  (standard library only, run with `python -I`)
-
-At install time the installer runs `build-gift-page.py` with the resolved config and the detected hardware. When the PC
-has no Python it uses `installer\payload\StartHere\index.html`, a prebuilt page with `@@TOKENS@@` that PowerShell fills in.
-After changing the template or a module, regenerate the prebuilt page:
+Everything builds on Hari's own machines. There is no CI, and the scripts upload nothing.
 
 ```
-cd installer
-python -I payload\Tools\build-gift-page.py --config config.json --prebuilt --no-backup --out payload\StartHere\index.html
+npm ci
+npm test                      # Windows app unit tests
+scripts/test.ps1              # local test gate: npm test, PowerShell parse check, Pester
+scripts/scan.ps1              # secrets and personal-data scan
+scripts/build.ps1 -Kind dev   # Windows build (electron-builder) into dist/
+mac/test.sh                   # on a Mac: build, unit tests, helper snapshot check
+mac/build.sh                  # on a Mac: universal .app, .zip, .dmg
 ```
+
+The older one-click installer folder (`installer\Install-PCManager.cmd`, supports `-WhatIf`) is documented in
+[installer/README.md](installer/README.md).
 
 ## Folder map
 
 ```
-installer\                     one-click installer package
-  Install-PCManager.cmd/.ps1   install (supports -WhatIf)
-  Uninstall-PCManager.cmd/.ps1 uninstall (keeps data unless -RemoveData)
-  config.json                  per-PC settings; *.example.json for Before/After and the change log
-  payload\StartHere\           prebuilt index.html + app\ (helper server, telemetry, selftest, widget, bench, phone, integrity, icons)
-  payload\GameMode\            Game Mode
-  payload\Tools\               page template, build script, gift-modules, wallpaper and desktop-icon helpers
-  payload\licenses\            third-party licences for telemetry\lib
-tests\Smoke-WhatIf.ps1         dry-run smoke test: installer -WhatIf exits 0 and changes nothing on the PC
-docs\ROADMAP.md                what comes next
+electron\              Windows app: main process, pages, settings, first run, updater, sensors setup
+fixes\  migrate\       quick fixes with Undo; moving over from "Hari's Gift"
+installer\             one-click installer package and payload (sensor collector, Game Mode, page tools)
+mac\                   macOS app (SwiftPM), Packages\PCMSensors, Packages\Nearby
+vendor\hari-app-kit\   shared kit (updater, local API base, first-run UI)
+scripts\               build, test, scan, release and signing helpers
+site\                  static download site
+docs\                  guides, architecture, roadmap, update signing, Mac notes
+tests\                 installer dry-run smoke test
 ```
 
 ## Third-party components
 
-`installer\payload\StartHere\app\telemetry\lib` ships unmodified NuGet builds of LibreHardwareMonitorLib, BlackSharp.Core,
-DiskInfoToolkit, RAMSPDToolkit-NDD (MPL-2.0) and HidSharp (Apache-2.0). Their licences and source links are in
-`installer\payload\licenses\`. The MIT licence of this repo does not cover those files.
+The Windows sensor collector ships unmodified NuGet builds of LibreHardwareMonitorLib, BlackSharp.Core, DiskInfoToolkit,
+RAMSPDToolkit-NDD (MPL-2.0) and HidSharp (Apache-2.0); their licences are in `installer\payload\licenses\`. Mac notices
+are in [docs/THIRD-PARTY-MAC.md](docs/THIRD-PARTY-MAC.md) (Stats) and
+[mac/Packages/Nearby/VENDORED.md](mac/Packages/Nearby/VENDORED.md); Sparkle's licence ships inside the Mac app. The MIT
+licence of this repo does not cover those files.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Security problems: see [SECURITY.md](SECURITY.md), do not open a public issue.
 
 ## Licence
 
-[MIT](LICENSE), copyright Hari.
+[MIT](LICENSE), copyright Hari. Built by Hari.
