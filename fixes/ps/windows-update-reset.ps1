@@ -9,7 +9,7 @@ param([string]$BackupDir = (Join-Path $env:TEMP 'pcm-fix-backup'))
 Assert-Admin
 $svc = 'wuauserv','bits','cryptSvc'
 $stamp = Get-Date -Format 'yyyyMMdd_HHmm'
-$folders = "$env:WINDIR\SoftwareDistribution", "$env:WINDIR\System32\catroot2"
+$folders = "$([Environment]::GetFolderPath('Windows'))\SoftwareDistribution", "$([Environment]::GetFolderPath('System'))\catroot2"
 $plan = @($folders | ForEach-Object { "$_ -> $(Split-Path $_ -Leaf).old-$stamp" })
 if ($PSCmdlet.ShouldProcess($BackupDir, 'Write the rename list')) {
     New-Item -ItemType Directory -Force -Path $BackupDir | Out-Null

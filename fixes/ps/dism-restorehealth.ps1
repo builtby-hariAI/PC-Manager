@@ -8,5 +8,5 @@ param([string]$BackupDir)
 . (Join-Path $PSScriptRoot '_common.ps1')
 Assert-Admin
 if ($PSCmdlet.ShouldProcess('Windows component store', 'DISM /Online /Cleanup-Image /RestoreHealth')) {
-    & "$env:WINDIR\System32\Dism.exe" /Online /Cleanup-Image /RestoreHealth
+    & "$([Environment]::GetFolderPath('System'))\Dism.exe" /Online /Cleanup-Image /RestoreHealth
 }

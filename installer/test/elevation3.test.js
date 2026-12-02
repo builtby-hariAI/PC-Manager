@@ -121,7 +121,7 @@ test('LOW 7: Copy-Backup re-checks its target for links right before the copy (j
 test('LOW 8: a copied kernel minidump is created empty, locked to Administrators/SYSTEM, and only then filled', () => {
   const b = read(path.join(TEL, 'blackbox.ps1'));
   const i = b.indexOf('New-Item -ItemType File -Path $dest'); assert.ok(i > 0, 'created empty first');
-  const j = b.indexOf("icacls.exe $dest /inheritance:r /grant:r '*S-1-5-32-544:F' '*S-1-5-18:F'"); assert.ok(j > i, 'ACL before the content');
+  const j = b.indexOf("\\icacls.exe\" $dest /inheritance:r /grant:r '*S-1-5-32-544:F' '*S-1-5-18:F'"); assert.ok(j > i, 'ACL before the content');
   const k = b.indexOf('Copy-Item -LiteralPath $f.FullName -Destination $dest -Force'); assert.ok(k > j, 'copy last');
   assert.ok(!/S-1-5-32-545/.test(b.slice(i, k)), 'Users get nothing on the dump');
 });

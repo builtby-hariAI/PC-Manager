@@ -175,7 +175,7 @@ test('first run: the welcome and tour are 1040x760 and centred; after the tour t
   assert.equal(SIZES.welcome.width, 1040); assert.equal(SIZES.welcome.height, 760);
   const m = read('electron', 'main.js');
   assert.match(m, /welcomePending \? WELCOME : startFull\(\) \? FULL : COMPACT\), center: true/);
-  assert.match(m, /resizeFor\(WELCOME\);\n\s+win\.loadURL\(ORIGIN \+ '\/welcome'\)/);
+  assert.match(m, /views\.switchTo\(ORIGIN \+ '\/welcome', WELCOME\)/);
   const boot = read('electron', 'welcome', 'boot.js');
   assert.match(boot, /window\.pcm\.openFull\('\/'\)/); assert.doesNotMatch(boot, /location\.href = '\/home'/);
 });

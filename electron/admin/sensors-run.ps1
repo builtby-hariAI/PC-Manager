@@ -7,7 +7,10 @@
 #            the scheduled task PCManager-Sensors (ON DEMAND ONLY: no logon trigger, nothing starts at sign-in; the app runs it while its window is open).
 #   Remove:  stops and unregisters the task and deletes C:\Program Files\PCManager\telemetry. The collected history (ProgramData\PCManager\telemetry) is kept.
 # The action is a two-value enum: nothing else from the app or the user's profile reaches this process.
-# Exit codes: 0 done, 4 failed, 6 the anchor is not trusted / a pin does not match (nothing was changed), 7 PowerShell 7 is not installed (Install only).
+# Exit codes: 0 done, 4 failed, 6 the anchor is not trusted / a pin does not match (nothing was changed), 7 PowerShell 7 is not installed (Install only),
+#   8 the person who uses the app is not an administrator on this PC (Install only; the collector needs an administrator's rights to read the sensors).
+# Every step and error is written to ProgramData\PCManager\logs\sensor-setup.log (admin-only folder, Users may read).
+# NOTE: variable names are case-insensitive: never assign to a parameter name ($action IS $Action, which only accepts Install/Remove).
 param([Parameter(Mandatory)][ValidateSet('Install', 'Remove')][string]$Action, [string]$UserSid = '')
 # PSModulePath hardening: an elevated process inherits the USER's PSModulePath, so a user-writable module could shadow Get-Acl and run as administrator. Pin the system modules, switch autoloading off, import by absolute path.
 $env:PSModulePath = "$([Environment]::GetFolderPath('System'))\WindowsPowerShell\v1.0\Modules"; $PSModuleAutoLoadingPreference = 'None'
@@ -44,8 +47,9 @@ function Get-CanonHash([string]$Path) {
     return [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($b)).Replace('-', '')
 }
 # ---- end shared trust check ----
+$Icacls = Join-Path ([Environment]::GetFolderPath('System')) 'icacls.exe'   # absolute: never a PATH lookup in an elevated process
 function Set-AdminOnlyAcl([string]$Path) {
-    icacls.exe $Path /setowner '*S-1-5-32-544' /C /Q | Out-Null
+    & $Icacls $Path /setowner '*S-1-5-32-544' /C /Q | Out-Null
     $sec = New-Object System.Security.AccessControl.DirectorySecurity
     $sec.SetAccessRuleProtection($true, $false)
     foreach ($r in @(@('S-1-5-32-544', 'FullControl'), @('S-1-5-18', 'FullControl'), @('S-1-5-32-545', 'ReadAndExecute'))) {
@@ -53,10 +57,34 @@ function Set-AdminOnlyAcl([string]$Path) {
     }
     Set-Acl -LiteralPath $Path -AclObject $sec
 }
+# ---- setup log (identical in trust-setup.ps1 and sensors-run.ps1; a test keeps them in step) ----
+# ProgramData\PCManager\logs\sensor-setup.log: an admin-only folder (Users may read), so the app can show the last error line after a failed setup.
+# Only steps, exit codes and error messages; nothing from the user's profile. Lines are buffered and written only into a verified admin-owned folder.
+$SetupLog = New-Object System.Collections.ArrayList
+function Write-SetupLog([string]$Level, [string]$Text) { [void]$SetupLog.Add(('{0} {1} {2}: {3}' -f [DateTime]::Now.ToString('s'), $Level, (Split-Path -Leaf $PSCommandPath), ($Text -replace '[\r\n]+', ' '))) }
+function Save-SetupLog {
+    try {
+        if (-not $SetupLog.Count) { return }
+        $p = Join-Path ([Environment]::GetFolderPath('CommonApplicationData')) 'PCManager'
+        if (-not (Test-Path -LiteralPath $p) -or (Test-TrustedItem $p)) { return }
+        $d = Join-Path $p 'logs'
+        if ((Test-Path -LiteralPath $d) -and (Test-TrustedItem $d)) { Move-Item -LiteralPath $d -Destination ("$d.untrusted-" + [guid]::NewGuid().ToString('N').Substring(0, 8)) -ErrorAction Stop }
+        if (-not (Test-Path -LiteralPath $d)) { New-Item -ItemType Directory -Path $d | Out-Null; Set-AdminOnlyAcl $d }
+        $f = Join-Path $d 'sensor-setup.log'
+        if (Test-Path -LiteralPath $f) {
+            $i = Get-Item -LiteralPath $f -Force
+            if ($i.PSIsContainer -or ($i.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return }
+            if ($i.Length -gt 65536) { Remove-Item -LiteralPath $f -Force }
+        }
+        [IO.File]::AppendAllText($f, (($SetupLog -join "`r`n") + "`r`n"), (New-Object Text.UTF8Encoding($false)))
+        $SetupLog.Clear()
+    } catch { }
+}
+# ---- end setup log ----
 function Test-IsLink([string]$Path) { (Test-Path -LiteralPath $Path) -and ((Get-Item -LiteralPath $Path -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) }
 # the collector's launcher: the on-demand task runs with the USER's environment (HKCU\Environment can inject DOTNET_STARTUP_HOOKS, CORECLR_PROFILER ...), so the launcher
 # first deletes EVERY inherited variable and sets a small fixed one, then starts the pinned pwsh.exe with the pinned collector.ps1
-function New-CollectorLauncher([string]$Pwsh, [string]$CodeDir, [string]$WinDir, [string]$PfDir, [string]$PdDir, [string]$TmpDir) {
+function New-CollectorLauncher([string]$Pwsh, [string]$CodeDir, [string]$WinDir, [string]$PfDir, [string]$PdDir, [string]$TmpDir, [string]$StoreArch = '') {
     $blocked = 'DOTNET_STARTUP_HOOKS', 'DOTNET_ADDITIONAL_DEPS', 'DOTNET_SHARED_STORE', 'DOTNET_ROOT', 'COR_ENABLE_PROFILING', 'COR_PROFILER', 'COR_PROFILER_PATH', 'CORECLR_ENABLE_PROFILING', 'CORECLR_PROFILER', 'CORECLR_PROFILER_PATH', 'CORECLR_PROFILER_PATH_32', 'CORECLR_PROFILER_PATH_64', 'COMPlus_ReadyToRun', 'COMPlus_EnableDiagnostics', 'PSModulePath', 'PATHEXT', 'PSExecutionPolicyPreference'
     $L = @('@echo off', 'rem Built by Hari - MIT License. Written by sensors-run.ps1 into the admin-only code folder; do not edit.',
         'setlocal DisableDelayedExpansion',
@@ -68,12 +96,34 @@ function New-CollectorLauncher([string]$Pwsh, [string]$CodeDir, [string]$WinDir,
         "set `"PSModulePath=$PfDir\PowerShell\Modules;$([IO.Path]::GetDirectoryName($Pwsh))\Modules;$WinDir\System32\WindowsPowerShell\v1.0\Modules`"",
         "set `"ProgramFiles=$PfDir`"", "set `"ProgramData=$PdDir`"", "set `"ALLUSERSPROFILE=$PdDir`"", "set `"TEMP=$TmpDir`"", "set `"TMP=$TmpDir`"",
         'set "DOTNET_GCgen0size=0x400000"', 'set "DOTNET_CLI_TELEMETRY_OPTOUT=1"', 'set "POWERSHELL_TELEMETRY_OPTOUT=1"',
-        "`"$Pwsh`" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$CodeDir\collector.ps1`" %*", 'exit /b %ERRORLEVEL%')
+        "set `"PWSH=$Pwsh`"")
+    # PowerShell 7 from the Microsoft Store lives in a versioned WindowsApps folder (TrustedInstaller-owned) that changes on every update: when the pinned one
+    # is gone, take the current package name from the machine's package repository (HKLM, admin-only; the folder itself cannot be listed) - same rule as at install
+    if ($StoreArch) {
+        $q = "'^`"`"$WinDir\System32\reg.exe`" query `"HKLM\SOFTWARE\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\PackageRepository\Packages`" /k /f `"Microsoft.PowerShell_`" ^| `"$WinDir\System32\findstr.exe`" /r /e /c:`"Microsoft\.PowerShell_[0-9.]*_$($StoreArch)__8wekyb3d8bbwe`"^`"'"
+        $L += "if not exist `"%PWSH%`" for /f `"delims=`" %%K in ($q) do if exist `"$PfDir\WindowsApps\%%~nxK\pwsh.exe`" set `"PWSH=$PfDir\WindowsApps\%%~nxK\pwsh.exe`""
+    }
+    $L += @("`"%PWSH%`" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$CodeDir\collector.ps1`" %*", 'exit /b %ERRORLEVEL%')
     return ($L -join "`r`n") + "`r`n"
+}
+# is this account (SID) an administrator on this PC? The person who approved the prompt with their OWN account is (their elevated token is an administrator's).
+# Otherwise (a standard user, someone else's admin password typed into the prompt) it must be a member of the local Administrators group, directly or through a group.
+function Test-LocalAdmin([string]$Sid) {
+    if ([Security.Principal.WindowsIdentity]::GetCurrent().User.Value -eq $Sid) { return $true }
+    try {
+        Add-Type -AssemblyName System.DirectoryServices.AccountManagement
+        $ctx = New-Object DirectoryServices.AccountManagement.PrincipalContext([DirectoryServices.AccountManagement.ContextType]::Machine)
+        $g = [DirectoryServices.AccountManagement.GroupPrincipal]::FindByIdentity($ctx, [DirectoryServices.AccountManagement.IdentityType]::Sid, 'S-1-5-32-544')
+        foreach ($m in $g.GetMembers($true)) { if ($m.Sid -and $m.Sid.Value -eq $Sid) { return $true } }
+    } catch { }
+    return $false
 }
 $ErrorActionPreference = 'Stop'
 $rc = 4
 try {
+    $me = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
+    if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'not running as administrator; nothing was changed' }
+    Write-SetupLog 'INFO' "start: $Action"
     # NOT $env:*: an elevated process started through UAC inherits the USER's environment, so every system folder comes from the shell API
     $pf = [IO.Path]::GetFullPath([Environment]::GetFolderPath('ProgramFiles')).TrimEnd('\')
     $winDir = [IO.Path]::GetFullPath([Environment]::GetFolderPath('Windows')).TrimEnd('\')
@@ -101,8 +151,26 @@ try {
     } else {
         # PowerShell 7: an ABSOLUTE binary in an admin-only folder, never a PATH lookup
         $pwsh = $null
+        # the task must run as an administrator: the collector loads the sensor driver and writes the admin-only data folder. A standard user would get a task
+        # that never reads anything, so refuse clearly instead (before anything is changed).
+        if ($UserSid -and -not (Test-LocalAdmin $UserSid)) { $rc = 8; throw 'the account that uses PC Manager is not an administrator on this PC' }
+        $pwsh = $null; $storeArch = ''
         foreach ($c in @((Join-Path $pf 'PowerShell\7\pwsh.exe'), (Join-Path $pf 'PCManager\pwsh\pwsh.exe'))) { if (Test-Path -LiteralPath $c -PathType Leaf) { $pwsh = $c; break } }
+        if (-not $pwsh) {
+            # PowerShell 7 from the Microsoft Store (winget installs it there too): Program Files\WindowsApps\<package>, owned by TrustedInstaller/SYSTEM.
+            # The WindowsApps folder itself cannot be listed (not even by an administrator), so the installed packages come from the machine's package
+            # repository (HKLM, admin-only). Only the key NAME is used, and only when it is exactly a PowerShell 7+ package; the folder and pwsh.exe must
+            # then pass the same owner/ACL check as everything else. Newest version first.
+            $apps = Join-Path $pf 'WindowsApps'
+            $repo = 'HKLM:\SOFTWARE\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\PackageRepository\Packages'
+            $cands = @(Get-ChildItem -LiteralPath $repo -ErrorAction SilentlyContinue | ForEach-Object { $_.PSChildName } | Where-Object { $_ -match '^Microsoft\.PowerShell_([0-9]+\.[0-9]+\.[0-9]+\.[0-9]+)_(x64|arm64)__8wekyb3d8bbwe$' -and [int]($_.Split('_')[1].Split('.')[0]) -ge 7 } | Sort-Object { [version]$_.Split('_')[1] } -Descending)
+            foreach ($n in $cands) {
+                $d = Join-Path $apps $n; $c = Join-Path $d 'pwsh.exe'
+                if ((Test-Path -LiteralPath $c -PathType Leaf) -and -not (Test-TrustedItem $d) -and -not (Test-TrustedItem $c)) { $pwsh = $c; $storeArch = $n.Split('_')[2]; break }
+            }
+        }
         if (-not $pwsh -or $pwsh -notmatch $SafePath) { $rc = 7; throw 'PowerShell 7 is not installed' }
+        Write-SetupLog 'INFO' "PowerShell 7: $pwsh"
         # every telemetry file in the trusted folder must match the pin written at setup
         $pins = Get-Content -LiteralPath (Join-Path $root 'pins.json') -Raw | ConvertFrom-Json
         $names = @($pins.PSObject.Properties.Name | Where-Object { $_ -like 'telemetry/*' })
@@ -130,7 +198,7 @@ try {
         $tmpDir = Join-Path $parent 'tmp'
         New-Item -ItemType Directory -Force -Path $tmpDir | Out-Null
         $launcher = Join-Path $code 'run-collector.cmd'
-        [IO.File]::WriteAllText($launcher, (New-CollectorLauncher $pwsh $code $winDir $pf $pd $tmpDir), [Text.Encoding]::ASCII)
+        [IO.File]::WriteAllText($launcher, (New-CollectorLauncher $pwsh $code $winDir $pf $pd $tmpDir $storeArch), [Text.Encoding]::ASCII)
         Get-ChildItem -LiteralPath $code -Recurse -File | Unblock-File
         foreach ($p in @($parent, $code)) { $b = Test-TrustedItem $p; if ($b) { throw "not trusted after copy: $b" } }
         # the data folder is written by the elevated collector: admin-owned, Users read only. Anything else there is moved aside, never followed.
@@ -151,11 +219,12 @@ try {
         } else { $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name }
         if ($user -notmatch '^[A-Za-z0-9._ \\@-]{1,100}$') { throw 'user name' }
         $arg = "--headless $winDir\System32\cmd.exe /d /c `"`"$launcher`" -DataDir `"$dataDir`"`""
-        $action    = New-ScheduledTaskAction -Execute "$winDir\System32\conhost.exe" -Argument $arg -WorkingDirectory $code
+        $taskAction = New-ScheduledTaskAction -Execute "$winDir\System32\conhost.exe" -Argument $arg -WorkingDirectory $code
         $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Highest
         $settings  = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -Hidden -ExecutionTimeLimit ([TimeSpan]::Zero) -MultipleInstances IgnoreNew -Priority 7
-        Register-ScheduledTask -TaskName $TaskName -Description 'PC Manager hardware telemetry collector (read-only sensors), on demand: started by the app while it is open.' -Action $action -Principal $principal -Settings $settings -Force | Out-Null
+        Register-ScheduledTask -TaskName $TaskName -Description 'PC Manager hardware telemetry collector (read-only sensors), on demand: started by the app while it is open.' -Action $taskAction -Principal $principal -Settings $settings -Force | Out-Null
         $rc = 0
     }
-} catch { if ($rc -eq 0) { $rc = 4 } }
+} catch { if ($rc -eq 0) { $rc = 4 }; Write-SetupLog 'ERROR' $_.Exception.Message }
+finally { Write-SetupLog 'INFO' "exit $rc"; Save-SetupLog }
 exit $rc

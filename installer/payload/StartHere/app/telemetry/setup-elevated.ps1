@@ -46,9 +46,9 @@ L "interpreter: $Pwsh (exists=$(Test-Path -LiteralPath $Pwsh))"
 New-Item -ItemType Directory -Force -Path "$Code\lib" | Out-Null
 Copy-Item -LiteralPath "$T\collector.ps1", "$T\alerts.ps1", "$T\blackbox.ps1", "$T\SCHEMA.md", "$T\uninstall-elevated.ps1" -Destination $Code -Force
 Copy-Item -Path "$T\lib\*.dll" -Destination "$Code\lib" -Force
-icacls.exe 'C:\Program Files\PCManager' /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' /C /Q | Out-Null
-icacls.exe 'C:\Program Files\PCManager\*' /reset /T /C /Q | Out-Null
-icacls.exe 'C:\Program Files\PCManager' /setowner '*S-1-5-32-544' /T /C /Q | Out-Null
+& "$([Environment]::GetFolderPath('System'))\icacls.exe" 'C:\Program Files\PCManager' /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' /C /Q | Out-Null
+& "$([Environment]::GetFolderPath('System'))\icacls.exe" 'C:\Program Files\PCManager\*' /reset /T /C /Q | Out-Null
+& "$([Environment]::GetFolderPath('System'))\icacls.exe" 'C:\Program Files\PCManager' /setowner '*S-1-5-32-544' /T /C /Q | Out-Null
 Get-ChildItem -LiteralPath $Code -Recurse -File | Unblock-File
 L "code installed to $Code"
 
@@ -94,7 +94,7 @@ L "CrashDumpEnabled=$cde (7=automatic, 3=small, 2=kernel, 1=complete, 0=none)"
 if ($cde -notin 1, 2, 3, 7) {
     New-Item -ItemType Directory -Force -Path $RegBackupDir | Out-Null
     $bk = Join-Path $RegBackupDir ("CrashControl_{0}.reg" -f (Get-Date -Format 'yyyy-MM-dd_HHmmss'))
-    reg.exe export 'HKLM\SYSTEM\CurrentControlSet\Control\CrashControl' "$bk" /y | Out-Null
+    & "$([Environment]::GetFolderPath('System'))\reg.exe" export 'HKLM\SYSTEM\CurrentControlSet\Control\CrashControl' "$bk" /y | Out-Null
     Set-ItemProperty -LiteralPath $cc -Name CrashDumpEnabled -Value 7 -Type DWord
     L "crash dumps were disabled -> set CrashDumpEnabled=7 (automatic). backup: $bk"
 } else { L 'crash dumps already enabled - no change' }
@@ -106,7 +106,7 @@ Set-Content -LiteralPath $launch -Encoding ascii -Value @(
     '@echo off',
     'set DOTNET_GCgen0size=0x400000',
     "`"$Pwsh`" -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$Code\collector.ps1`" -DataDir `"$T`"")
-icacls.exe $launch /reset /C /Q | Out-Null
+& "$([Environment]::GetFolderPath('System'))\icacls.exe" $launch /reset /C /Q | Out-Null
 $arg = "--headless `"$launch`""
 $action    = New-ScheduledTaskAction -Execute "$env:WINDIR\System32\conhost.exe" -Argument $arg -WorkingDirectory $Code
 $trigger   = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"

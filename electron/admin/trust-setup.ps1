@@ -4,7 +4,10 @@
 # malware that edits the per-user app folder can no longer change what runs as administrator.
 # Limit: this step itself trusts the app files as they are at this moment (the same trust as installing the app). It is only ever started by an explicit
 # user action in PC Manager, never silently, and it refuses when a copy does not match the hash the app shipped.
-param([Parameter(Mandatory)][string]$Spec, [ValidateSet('', 'SensorsInstall', 'SensorsRemove')][string]$After = '', [string]$UserSid = '')
+param([Parameter(Mandatory)][string]$Spec, [ValidateSet('', 'SensorsInstall', 'SensorsRemove')][string]$After = '', [string]$UserSid = '', [switch]$CheckSpec)
+# NOTE: PowerShell variable names are case-insensitive. Never assign to a name that is also a parameter ($spec IS $Spec, a [string]): that silently turned the
+# parsed spec back into a string and made every setup fail with 'bad target'. A test refuses any such assignment in the elevated scripts.
+# -CheckSpec: decode and validate the spec, print the forwarded sensors-run arguments as JSON, change nothing, exit 0 (tests; needs no elevation).
 # PSModulePath hardening: an elevated process inherits the USER's PSModulePath, so a user-writable module could shadow Get-Acl and run as administrator. Pin the system modules, switch autoloading off, import by absolute path.
 $env:PSModulePath = "$([Environment]::GetFolderPath('System'))\WindowsPowerShell\v1.0\Modules"; $PSModuleAutoLoadingPreference = 'None'
 foreach ($m in 'Microsoft.PowerShell.Management', 'Microsoft.PowerShell.Utility', 'Microsoft.PowerShell.Security') { Import-Module -Name "$([Environment]::GetFolderPath('System'))\WindowsPowerShell\v1.0\Modules\$m\$m.psd1" -ErrorAction Stop }
@@ -40,8 +43,9 @@ function Get-CanonHash([string]$Path) {
     return [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($b)).Replace('-', '')
 }
 # ---- end shared trust check ----
+$Icacls = Join-Path ([Environment]::GetFolderPath('System')) 'icacls.exe'   # absolute: never a PATH lookup in an elevated process
 function Set-AdminOnlyAcl([string]$Path) {
-    icacls.exe $Path /setowner '*S-1-5-32-544' /C /Q | Out-Null          # enables the take-ownership privilege and makes Administrators the owner
+    & $Icacls $Path /setowner '*S-1-5-32-544' /C /Q | Out-Null          # enables the take-ownership privilege and makes Administrators the owner
     $sec = New-Object System.Security.AccessControl.DirectorySecurity    # a FRESH ACL: planted entries cannot survive
     $sec.SetAccessRuleProtection($true, $false)                          # inheritance off
     foreach ($r in @(@('S-1-5-32-544', 'FullControl'), @('S-1-5-18', 'FullControl'), @('S-1-5-32-545', 'ReadAndExecute'))) {
@@ -49,17 +53,58 @@ function Set-AdminOnlyAcl([string]$Path) {
     }
     Set-Acl -LiteralPath $Path -AclObject $sec
 }
+# ---- setup log (identical in trust-setup.ps1 and sensors-run.ps1; a test keeps them in step) ----
+# ProgramData\PCManager\logs\sensor-setup.log: an admin-only folder (Users may read), so the app can show the last error line after a failed setup.
+# Only steps, exit codes and error messages; nothing from the user's profile. Lines are buffered and written only into a verified admin-owned folder.
+$SetupLog = New-Object System.Collections.ArrayList
+function Write-SetupLog([string]$Level, [string]$Text) { [void]$SetupLog.Add(('{0} {1} {2}: {3}' -f [DateTime]::Now.ToString('s'), $Level, (Split-Path -Leaf $PSCommandPath), ($Text -replace '[\r\n]+', ' '))) }
+function Save-SetupLog {
+    if ($CheckSpec) { return }
+    try {
+        if (-not $SetupLog.Count) { return }
+        $p = Join-Path ([Environment]::GetFolderPath('CommonApplicationData')) 'PCManager'
+        if (-not (Test-Path -LiteralPath $p) -or (Test-TrustedItem $p)) { return }
+        $d = Join-Path $p 'logs'
+        if ((Test-Path -LiteralPath $d) -and (Test-TrustedItem $d)) { Move-Item -LiteralPath $d -Destination ("$d.untrusted-" + [guid]::NewGuid().ToString('N').Substring(0, 8)) -ErrorAction Stop }
+        if (-not (Test-Path -LiteralPath $d)) { New-Item -ItemType Directory -Path $d | Out-Null; Set-AdminOnlyAcl $d }
+        $f = Join-Path $d 'sensor-setup.log'
+        if (Test-Path -LiteralPath $f) {
+            $i = Get-Item -LiteralPath $f -Force
+            if ($i.PSIsContainer -or ($i.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return }
+            if ($i.Length -gt 65536) { Remove-Item -LiteralPath $f -Force }
+        }
+        [IO.File]::AppendAllText($f, (($SetupLog -join "`r`n") + "`r`n"), (New-Object Text.UTF8Encoding($false)))
+        $SetupLog.Clear()
+    } catch { }
+}
+# ---- end setup log ----
+# the arguments forwarded to sensors-run.ps1: an optional value is passed ONLY when it is set. (`-UserSid $UserSid` with an empty value makes Windows PowerShell
+# drop the empty string, so sensors-run.ps1 failed with "Missing an argument for parameter 'UserSid'" = exit 1, which the app read as "declined".)
+function Get-SensorsRunArgs([string]$After, [string]$UserSid) {
+    $a = @('-Action', ($After -replace '^Sensors', ''))
+    if ($UserSid) { $a += @('-UserSid', $UserSid) }
+    return , $a
+}
 $ErrorActionPreference = 'Stop'
 $rc = 4
 try {
-    $spec = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($Spec)) | ConvertFrom-Json
-    $files = @($spec.files)
+    $req = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($Spec)) | ConvertFrom-Json   # NOT $spec: that is the [string] parameter $Spec
+    $files = @($req.files)
     if (-not $files.Count -or $files.Count -gt 100) { throw 'bad file list' }
     foreach ($f in $files) {
         if ([string]$f.rel -notmatch '^(gm-run\.ps1|fix-run\.ps1|sensors-run\.ps1|(gm|fixes)/[A-Za-z0-9_.-]+|telemetry/(lib/)?[A-Za-z0-9_.-]+)$') { throw "bad target: $($f.rel)" }
         if ([string]$f.sha -notmatch '^[0-9A-F]{64}$') { throw "bad hash for $($f.rel)" }
         if (-not [IO.Path]::IsPathRooted([string]$f.src)) { throw "bad source for $($f.rel)" }
     }
+    if ($UserSid -and $UserSid -notmatch '^S-1-5-21-[0-9]+-[0-9]+-[0-9]+-[0-9]+$') { throw 'bad user id' }
+    $fwd = if ($After) { Get-SensorsRunArgs $After $UserSid } else { @() }
+    if ($CheckSpec) {
+        [Console]::Out.WriteLine((ConvertTo-Json -Compress -InputObject @{ files = $files.Count; rels = @($files | ForEach-Object { [string]$_.rel }); forward = @($fwd) }))
+        exit 0
+    }
+    $me = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
+    if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) { throw 'not running as administrator (the Windows prompt was not approved); nothing was changed' }
+    Write-SetupLog 'INFO' "start: $($files.Count) files, after '$After'"
     $parent = Join-Path ([Environment]::GetFolderPath('CommonApplicationData')) 'PCManager'
     $root = Join-Path $parent 'trusted'
     # anything not provably admin-owned is moved aside (never followed) and re-created; a trusted old folder is simply replaced
@@ -89,11 +134,15 @@ try {
     $bad = Test-TrustedDir $root
     if ($bad) { throw "not trusted after setup: $bad" }
     $rc = 0
+    Write-SetupLog 'INFO' 'trusted folder ready'
     # optional second step in the SAME elevated process (one UAC prompt): the sensors install/remove, run from the freshly verified trusted copy
     if ($After) {
-        $ps = Join-Path ([Environment]::GetFolderPath('Windows')) 'System32\WindowsPowerShell\v1.0\powershell.exe'
-        & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'sensors-run.ps1') -Action ($After -replace '^Sensors', '') -UserSid $UserSid
+        Save-SetupLog   # sensors-run.ps1 appends to the same log
+        $ps = Join-Path ([Environment]::GetFolderPath('System')) 'WindowsPowerShell\v1.0\powershell.exe'
+        & $ps -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'sensors-run.ps1') @fwd
         $rc = $LASTEXITCODE
+        Write-SetupLog 'INFO' "sensors-run.ps1 exit $rc"   # its own ERROR line (the reason) stays the last one
     }
-} catch { $rc = 4 }
+} catch { $rc = 4; Write-SetupLog 'ERROR' $_.Exception.Message }
+finally { Write-SetupLog 'INFO' "exit $rc"; Save-SetupLog }
 exit $rc

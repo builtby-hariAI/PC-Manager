@@ -28,3 +28,7 @@ contextBridge.exposeInMainWorld('pcm', {
     onState: (cb) => { ipcRenderer.on('pcm:update-state', (_e, s) => cb(s)); },
   },
 });
+
+// A view switch shows the window again only after the new page has drawn (electron/view-switch.js): tell the main process two animation frames after the DOM is ready.
+const painted = () => requestAnimationFrame(() => requestAnimationFrame(() => ipcRenderer.send('pcm:painted')));
+if (document.readyState === 'loading') window.addEventListener('DOMContentLoaded', painted, { once: true }); else painted();

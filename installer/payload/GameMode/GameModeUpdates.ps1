@@ -34,8 +34,8 @@ $dir = Join-Path $pf 'PCManager\gamemode'
 $file = Join-Path $dir 'updates-previous.json'
 if (-not (Test-Path -LiteralPath $dir)) {
     New-Item -ItemType Directory -Path $dir | Out-Null
-    icacls.exe $dir /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' /C /Q | Out-Null
-    icacls.exe $dir /setowner '*S-1-5-32-544' /C /Q | Out-Null
+    & "$([Environment]::GetFolderPath('System'))\icacls.exe" $dir /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' /C /Q | Out-Null
+    & "$([Environment]::GetFolderPath('System'))\icacls.exe" $dir /setowner '*S-1-5-32-544' /C /Q | Out-Null
 }
 if (-not (Test-AdminItem $dir)) { Write-Host 'REFUSED: the Game Mode folder is not admin-owned'; exit 3 }
 

@@ -54,7 +54,7 @@ test('elevate: ONE RunAs of a script inside the trusted folder; the command line
   const r = await store.elevate('gm-run.ps1', ['-Action', 'Resume']);
   assert.equal(r.ok, true); assert.equal(calls.length, 1);
   const cmd = calls[0].args[calls[0].args.length - 1];
-  assert.match(cmd, /-Verb RunAs/); assert.ok(cmd.includes(`"${path.join(root, 'gm-run.ps1')}"`)); assert.match(cmd, /'-Action','Resume'/);
+  assert.match(cmd, /\$i\.Verb = 'runas'/); assert.ok(cmd.includes(`"${path.join(root, 'gm-run.ps1')}"`)); assert.match(cmd, / -Action Resume'/);
   assert.ok(!/EncodedCommand/.test(cmd));
   assert.throws(() => store.runAsCommand(path.join(root, 'x.ps1'), ["-Action', 'x'; calc; '"]), /unsafe admin argument/);
   const dec = await mkStore({ exit: 1 }).store; assert.ok(dec);
@@ -65,8 +65,8 @@ test('setup: ONE prompt for trust-setup.ps1 with a base64 spec of gm + fix scrip
   let r = await m.store.setup();
   assert.equal(r.ok, false, 'nothing was installed by the fake, so the pins are still missing'); assert.equal(m.calls.length, 1);
   const cmd = m.calls[0].args[m.calls[0].args.length - 1];
-  assert.match(cmd, /trust-setup\.ps1"','-Spec'/);
-  const spec = JSON.parse(Buffer.from(/'-Spec','([A-Za-z0-9+/=]+)'/.exec(cmd)[1], 'base64').toString('utf8'));
+  assert.match(cmd, /trust-setup\.ps1" -Spec /);
+  const spec = JSON.parse(Buffer.from(/ -Spec ([A-Za-z0-9+/=]+)/.exec(cmd)[1], 'base64').toString('utf8'));
   assert.deepEqual(spec.files.map((f) => f.rel), ['gm-run.ps1', 'fix-run.ps1', 'gm/GameModeUpdates.ps1', 'fixes/catalog.json', 'fixes/a.ps1']);
   assert.ok(spec.files.every((f) => /^[0-9A-F]{64}$/.test(f.sha)));
   assert.equal(spec.files[2].sha, m.sources.gmHashes['GameModeUpdates.ps1'], 'the baked hash, not a fresh one');
@@ -91,7 +91,7 @@ test('the three admin scripts carry the SAME trust check, and every one of them 
   assert.match(block(g), /S-1-5-32-544/); assert.match(block(g), /ReparsePoint/); assert.match(block(g), /GetAccessRules/); assert.match(block(g), /writable by/); assert.match(block(g), /not owned by an administrator/);
   assert.match(g, /GetFolderPath\('CommonApplicationData'\)/, 'the system folder comes from the shell API, not the (user-controlled) environment');
   assert.match(f, /GetFolderPath\('CommonApplicationData'\)/);
-  for (const t of [g, f]) { assert.ok(!/\$env:(?!PSModulePath)/.test(t.replace(/^#.*$/gm, '')), 'no environment variable decides what runs'); assert.match(t, /Test-TrustedDir \$root/); }
+  for (const t of [g, f]) { assert.ok(!/\$env:(?!PSModulePath)/.test(t.replace(/^#.*$/gm, '').replace(/\$env:\w+ = \[Environment\]::GetFolderPath\('\w+'\)/g, '').replace(/\$env:\w+ = Join-Path \(\[Environment\]::GetFolderPath\('\w+'\)\) '\w+'/g, '')), 'no environment variable decides what runs (fix-run only SETS the system folders, from the shell API)'); assert.match(t, /Test-TrustedDir \$root/); }
   assert.ok(g.indexOf('Test-TrustedDir $root') < g.indexOf('& $ps'), 'verified before it runs the script');
   assert.match(g, /ValidateSet\('Pause', 'Resume'\)/);
   assert.match(f, /ValidateSet\('run', 'undo'\)/); assert.match(f, /not an admin fix/); assert.match(f, /hash mismatch/);

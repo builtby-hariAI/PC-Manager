@@ -5,7 +5,7 @@
 #>
 [CmdletBinding(SupportsShouldProcess)]
 param([string]$BackupDir = (Join-Path $env:TEMP 'pcm-fix-backup'),
-      [string]$SearchDataDir = (Join-Path $env:ProgramData 'Microsoft\Search\Data\Applications\Windows'))
+      [string]$SearchDataDir = (Join-Path ([Environment]::GetFolderPath('CommonApplicationData')) 'Microsoft\Search\Data\Applications\Windows'))
 . (Join-Path $PSScriptRoot '_common.ps1')
 Assert-Admin
 $oldLeaf = (Split-Path $SearchDataDir -Leaf) + '.old-' + (Get-Date -Format 'yyyyMMdd_HHmm')

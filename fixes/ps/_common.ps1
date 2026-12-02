@@ -15,7 +15,7 @@ function Backup-RegKey([string]$Key, [string]$BackupDir, [string]$Name) {
             Set-Content -Path (Join-Path $BackupDir "$Name.absent.txt") -Encoding ascii
         return
     }
-    reg export $Key (Join-Path $BackupDir "$Name.reg") /y | Out-Null
+    & "$([Environment]::GetFolderPath('System'))\reg.exe" export $Key (Join-Path $BackupDir "$Name.reg") /y | Out-Null
     if ($LASTEXITCODE -ne 0) { throw "Backup failed for $Key (reg export exit $LASTEXITCODE). Nothing was changed." }
 }
 function Assert-Admin {

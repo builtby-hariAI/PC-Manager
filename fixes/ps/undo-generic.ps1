@@ -34,7 +34,7 @@ if (Test-Path -LiteralPath $vj) {
 }
 foreach ($f in Get-ChildItem $BackupDir -Filter *.reg -ErrorAction SilentlyContinue) {
     if ($PSCmdlet.ShouldProcess($f.Name, 'reg import')) {
-        reg import $f.FullName 2>&1 | Out-Null
+        & "$([Environment]::GetFolderPath('System'))\reg.exe" import $f.FullName 2>&1 | Out-Null
         if ($LASTEXITCODE -ne 0) { Write-Host "FAILED reg import $($f.Name)"; $failed++ } else { Write-Host "RESTORED $($f.Name)" }
     }
 }
@@ -43,7 +43,7 @@ $plan = Join-Path $BackupDir 'plan.txt'
 if (Test-Path $plan) {
     $g = (Get-Content $plan -Raw).Trim()
     if ($PSCmdlet.ShouldProcess($g, 'powercfg /setactive')) {
-        powercfg /setactive $g
+        & "$([Environment]::GetFolderPath('System'))\powercfg.exe" /setactive $g
         if ($LASTEXITCODE -ne 0) { Write-Host "FAILED power plan $g"; $failed++ } else { Write-Host "RESTORED power plan $g" }
     }
 }

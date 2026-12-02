@@ -222,7 +222,7 @@ test('setup(after) adds -After to the ONE elevated command; an unknown value is 
   const r = await store.setup('SensorsInstall');
   assert.equal(r.ok, false); assert.equal(r.needsPwsh, true); assert.equal(r.exit, 7);
   assert.equal(calls.length, 1);
-  assert.match(calls[0][2], /'-After','SensorsInstall'/);
+  assert.match(calls[0][2], / -After SensorsInstall'/);
   await assert.rejects(() => store.setup("x'; calc; '"), /bad after/);
   await store.setup(); assert.ok(!/-After/.test(calls[1][2]), 'plain setup is unchanged');
   assert.equal(store.setup.length, 0, 'default parameter: callable with no arguments');

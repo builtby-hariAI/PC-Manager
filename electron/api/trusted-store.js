@@ -23,8 +23,10 @@ const hashFile = (f) => canon(fs.readFileSync(f));
 const unpacked = (p) => p.replace('app.asar' + path.sep, 'app.asar.unpacked' + path.sep);   // PowerShell needs real files
 
 // System folders for what runs ELEVATED: never from the environment (the app, and so its env, belongs to the user). They come from the machine registry
-// (HKLM, admin-only): SystemRoot from Windows NT\CurrentVersion, ProgramData from Windows NT\CurrentVersion\ProfileList. reg.exe is looked for under fixed
-// Windows folders only. Anything unreadable falls back to C:\Windows and C:\ProgramData, never to an environment value.
+// (HKLM, admin-only): SystemRoot from Windows NT\CurrentVersion, ProgramData from Windows NT\CurrentVersion\ProfileList. reg.exe is used ONLY from
+// C:\Windows\System32 (fixed and admin-only; never PATH, never a guessed drive). Anything unreadable falls back to C:\Windows and C:\ProgramData,
+// never to an environment value.
+const REG_EXE = 'C:\\Windows\\System32\\reg.exe';
 const NT_KEY = 'HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion';
 function parseRegValue(out, name) {
   const m = new RegExp('^\\s*' + name + '\\s+REG_(?:EXPAND_)?SZ\\s+(.+?)\\s*$', 'mi').exec(String(out || ''));
@@ -40,7 +42,7 @@ function knownFolders(o = {}) {
   const exists = o.exists || fs.existsSync;
   let reg = o.reg;
   if (!reg) {
-    const exe = ['C:\\Windows', 'D:\\Windows', 'E:\\Windows'].map((w) => path.win32.join(w, 'System32', 'reg.exe')).find((p) => exists(p));
+    const exe = [REG_EXE].find((p) => exists(p));
     reg = exe ? (k, n) => realReg(k, n, exe) : () => null;
   }
   let systemRoot = reg(NT_KEY, 'SystemRoot');
@@ -95,11 +97,18 @@ function create(o = {}) {
     return { state: 'ok' };
   }
 
-  // PowerShell command line that starts ONE elevated process: Start-Process -Verb RunAs -File <script> <args>. Args are caller-validated tokens or base64.
+  // PowerShell command line that starts ONE elevated process (verb runas) running -File <script> <args>, waits for it and exits with ITS exit code.
+  // Args are caller-validated tokens or base64. Exit codes of this launcher itself: 1 = the person said No to the Windows prompt (ERROR_CANCELLED 1223),
+  // 5 = Windows could not start the elevated process. Start-Process is NOT used: when it fails it only writes an error, $p stays empty and
+  // "exit $p.ExitCode" exits 0, so a declined prompt looked like success. o.verb is for tests only ('open' never raises a prompt).
+  const verb = o.verb || 'runas';
   function runAsCommand(file, args) {
     const parts = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', `"${file}"`, ...args];
-    for (const a of parts) if (/['\r\n\0]/.test(a)) throw new Error('unsafe admin argument');
-    return `$p = Start-Process -FilePath '${psPath}' -Verb RunAs -Wait -PassThru -WindowStyle Hidden -ArgumentList ${parts.map((a) => `'${a}'`).join(',')}; exit $p.ExitCode`;
+    for (const a of [...parts, psPath, verb]) if (/['\r\n\0]/.test(a)) throw new Error('unsafe admin argument');
+    return '$i = New-Object System.Diagnostics.ProcessStartInfo; '
+      + `$i.FileName = '${psPath}'; $i.Arguments = '${parts.join(' ')}'; $i.Verb = '${verb}'; $i.UseShellExecute = $true; $i.WindowStyle = 'Hidden'; `
+      + '$p = $null; try { $p = [System.Diagnostics.Process]::Start($i) } catch { $e = $_.Exception; while ($e -and -not ($e -is [System.ComponentModel.Win32Exception])) { $e = $e.InnerException }; if ($e -and $e.NativeErrorCode -eq 1223) { exit 1 }; exit 5 }; '
+      + 'if (-not $p) { exit 5 }; $p.WaitForExit(); exit $p.ExitCode';
   }
   const launch = (file, args, ms) => exec(psPath, ['-NoProfile', '-Command', runAsCommand(file, args)], ms);
 
@@ -113,8 +122,11 @@ function create(o = {}) {
     const spec = Buffer.from(JSON.stringify({ files: want.map((f) => ({ rel: f.rel, src: f.src, sha: f.sha })) }), 'utf8').toString('base64');
     if (spec.length > 24000) return { ok: false, error: 'The admin setup is too large.' };
     const r = await launch(o.setupScript || path.join(o.sources.adminDir, 'trust-setup.ps1'), ['-Spec', spec, ...(after ? ['-After', after] : []), ...(after && userSid ? ['-UserSid', userSid] : [])], 300000);
-    if (after) return { ok: r.exit === 0 && status().state === 'ok', exit: r.exit, declined: r.exit === 1, needsPwsh: r.exit === 7 };   // 1 = UAC refused / PowerShell failed to start, 7 = no PowerShell 7
-    return r.exit === 0 && status().state === 'ok' ? { ok: true } : { ok: false, declined: r.exit !== 0 };
+    // exit 0 while the anchor does not verify is a failure (exit 4), never "ok"
+    const ok = r.exit === 0 && status().state === 'ok';
+    const exit = ok || r.exit !== 0 ? r.exit : 4;
+    if (after) return { ok, exit, declined: r.exit === 1, needsPwsh: r.exit === 7 };   // 1 = prompt declined, 5 = could not start, 7 = no PowerShell 7, 8 = not an administrator
+    return ok ? { ok: true } : { ok: false, declined: r.exit === 1, exit };
   }
 
   // run a script that lives in the trusted folder. Refuses up front (no prompt) when the anchor is missing or out of date.

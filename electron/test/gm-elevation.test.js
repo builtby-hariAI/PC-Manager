@@ -54,7 +54,7 @@ test('game mode: a forged state file cannot hand values to the elevated step (th
 test('gm-elevate: ONE RunAs of gm-run.ps1 from the admin-owned trusted folder, a fixed action, no code, nothing from userData; refuses without a prompt when the anchor is missing', async () => {
   const store = require('../api/trusted-store').create({ root: 'C:\\ProgramData\\PCManager\\trusted', sources: {} });
   const cmd = el.elevateCommand('Pause', store);
-  assert.match(cmd, /-Verb RunAs/); assert.match(cmd, /'-File','"C:\\ProgramData\\PCManager\\trusted\\gm-run\.ps1"','-Action','Pause'/);
+  assert.match(cmd, /\$i\.Verb = 'runas'/); assert.match(cmd, /-File "C:\\ProgramData\\PCManager\\trusted\\gm-run\.ps1" -Action Pause'/);
   assert.ok(!/EncodedCommand|\$env:|LOCALAPPDATA|userData|gamemode-state/i.test(cmd), 'no code and nothing from the user profile travels');
   assert.throws(() => el.elevateCommand('Pause; calc', store), /bad action/);
   const seen = [];

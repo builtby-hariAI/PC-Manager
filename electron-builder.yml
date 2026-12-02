@@ -8,6 +8,8 @@ copyright: Built by Hari - MIT License
 directories:
   output: dist
 # The app icon is put into "PC Manager.exe" by our own small step (see the note at signAndEditExecutable below).
+# Every baked-in hash table is regenerated from the files being packed, so a build cannot ship stale pins.
+beforePack: scripts/pack-hashes.js
 afterPack: scripts/after-pack.js
 files:
   - electron/**/*

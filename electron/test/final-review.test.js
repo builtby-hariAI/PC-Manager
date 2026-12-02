@@ -71,7 +71,8 @@ test('the collector (pwsh 7) loads only PowerShell 7 modules from $PSHOME, autol
   assert.ok(i > 0 && i < j, 'before the script does anything');
   assert.match(t.slice(i, j), /\$PSHOME\\Modules/);
   assert.match(t.slice(i, j), /\$PSModuleAutoLoadingPreference = 'None'/);
-  assert.match(t.slice(i, j), /Join-Path \$PSHOME/);
+  assert.match(t.slice(i, j), /Import-Module -Name "\$PSHOME\\Modules\\\$m\\\$m\.psd1"/, 'a plain string: Join-Path does not exist before the import (autoloading is off)');
+  assert.doesNotMatch(t.slice(i, j).replace(/^\s*#.*$/gm, ''), /Join-Path/);
 });
 test('running the header under a hostile user PSModulePath leaves only the system modules, autoload off', { skip: process.platform !== 'win32' }, () => {
   const evil = mkTmp();

@@ -54,7 +54,7 @@ test('undo: the elevated side only reads admin-owned undo data (owner and link c
   assert.match(s, /if \(-not \(Test-AdminDir \$run\)\)/, 'the run folder itself');
   assert.match(s, /if \(\$Mode -eq 'undo' -and -not \(Test-AdminDir \$bd\)\) \{ throw 'no admin-owned undo data/, 'each undo folder');
   assert.match(s, /StartsWith\(\$run\.TrimEnd/, 'the derived folder stays inside the run folder');
-  assert.match(s, /\$Mode -eq 'undo'\) \{ if \(-not \(Test-AdminDir \$run\)\)[^\n]*\n\s*else \{[\s\S]*?icacls\.exe \$run/, 'only the run branch (not undo) creates and re-ACLs the run folder');
+  assert.match(s, /\$Mode -eq 'undo'\) \{ if \(-not \(Test-AdminDir \$run\)\)[^\n]*\n\s*else \{[\s\S]*?& \$Icacls \$run/, 'only the run branch (not undo) creates and re-ACLs the run folder');
 });
 
 test('undo: undo-generic.ps1 only writes back allow-listed registry paths and kinds', () => {

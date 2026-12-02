@@ -22,8 +22,36 @@ function currentSid(deps) {
   } catch { return ''; }
 }
 
+// is the person running the app an administrator on this PC? (`whoami /groups` lists BUILTIN\Administrators S-1-5-32-544 for an admin, also in the
+// filtered UAC token as "Group used for deny only"; a standard user does not have it.) true / false, or null when it cannot be told (then the elevated step decides).
+function currentIsAdmin(deps) {
+  try {
+    const raw = deps && deps.groups ? deps.groups() : require('child_process').execFileSync(require('path').join(require('./trusted-store').knownFolders().system32, 'whoami.exe'), ['/groups', '/fo', 'csv', '/nh'], { encoding: 'utf8', timeout: 5000, windowsHide: true });
+    const s = String(raw || '');
+    if (!/S-1-5-32-545|S-1-1-0/.test(s)) return null;   // not a usable answer (Users / Everyone are always listed)
+    return /"S-1-5-32-544"/.test(s);
+  } catch { return null; }
+}
+
+// the elevated scripts' own log (ProgramData\PCManager\logs\sensor-setup.log, admin-only folder, Users may read): the last ERROR line written since `since`.
+function lastLogError(file, since, read) {
+  try {
+    const lines = String((read || require('fs').readFileSync)(file, 'utf8')).replace(/^\uFEFF/, '').split(/\r?\n/).slice(-200);
+    for (let i = lines.length - 1; i >= 0; i--) {
+      const m = /^(\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d) ERROR [A-Za-z0-9_.-]+: (.{1,300})/.exec(lines[i]);
+      if (!m) continue;
+      if (since && new Date(m[1]).getTime() < since - 5000) return '';   // an older run's error, not this one
+      return m[2].trim();
+    }
+  } catch { /* no log */ }
+  return '';
+}
+function adminLogFile() {
+  try { return require('path').join(require('./trusted-store').knownFolders().programData, 'PCManager', 'logs', 'sensor-setup.log'); } catch { return ''; }
+}
+
 const BUSY = new Set(['running', 'verifying']);
-const RESULT = new Set(['done', 'partial', 'failed', 'declined', 'needsPwsh', 'removed']);
+const RESULT = new Set(['done', 'partial', 'failed', 'declined', 'needsPwsh', 'needsAdmin', 'removed']);
 
 // pure: which card does the home page show?  -> 'offer' | 'progress' | 'result' | 'installed' | null
 //   offer      sensors are unavailable (no collector reading, or no CPU temperature) and the task is not installed
@@ -44,7 +72,8 @@ function mapExit(exit) {
   if (exit === 0) return 'ok';
   if (exit === 1) return 'declined';      // UAC refused (or PowerShell could not start the elevated process)
   if (exit === 7) return 'needsPwsh';     // PowerShell 7 is missing
-  return 'failed';                        // 6 = the admin anchor or a pin did not verify (nothing changed), 4 = anything else
+  if (exit === 8) return 'needsAdmin';    // the person using the app is not an administrator on this PC
+  return 'failed';                        // 6 = the admin anchor or a pin did not verify (nothing changed), 5 = the prompt could not be started, 4 = anything else
 }
 
 const MESSAGES = {
@@ -56,6 +85,8 @@ const MESSAGES = {
   failed: 'That did not finish. Nothing unsafe was left behind. You can try again or undo it.',
   declined: 'No problem, nothing was changed. The permission prompt was closed.',
   needsPwsh: 'The sensor collector needs PowerShell 7, which is not installed. Install it from the Microsoft Store or winget, then try again.',
+  needsAdmin: 'Detailed sensors need an administrator account on this PC. Nothing was changed.',
+  noPrompt: 'That did not finish: Windows could not show the permission prompt. Nothing was changed.',
   removed: 'Detailed sensors are off and removed. Nothing of it is left running.',
 };
 
@@ -67,6 +98,17 @@ function create(deps) {
   const supported = deps.supported !== false;
   let state = 'idle', message = '', lastExit = null, running = null;
   const set = (s, m) => { state = s; message = m || MESSAGES[s] || ''; };
+  // diagnosis: isAdmin() -> true/false/null; adminLog = the elevated scripts' log (read only); userLog = a per-user copy of what happened (never written elevated)
+  const isAdmin = deps.isAdmin || (() => null);
+  const writeUserLog = (line) => {
+    if (!deps.userLog) return;
+    try {
+      const fsx = deps.fs || require('fs');
+      fsx.mkdirSync(require('path').dirname(deps.userLog), { recursive: true });
+      try { if (fsx.statSync(deps.userLog).size > 65536) fsx.unlinkSync(deps.userLog); } catch { /* new file */ }
+      fsx.appendFileSync(deps.userLog, new Date().toISOString() + ' ' + line + '\r\n');
+    } catch { /* a log is only a convenience */ }
+  };
 
   const cpuTemp = (s) => (s && s.cpu && Number(s.cpu.packageTemp) > 0 ? Math.round(Number(s.cpu.packageTemp)) : null);
 
@@ -107,23 +149,35 @@ function create(deps) {
   }
 
   async function flow(action) {
+    const since = Date.now();
+    const end = (s, m) => { set(s, m); writeUserLog(`sensors ${action}: exit ${lastExit == null ? '-' : lastExit} -> ${state}: ${message}`); };
+    // the reason the elevated step gave (its log), shown instead of the generic "did not finish"
+    const failed = () => {
+      const why = deps.adminLog ? lastLogError(deps.adminLog, since, deps.readLog) : '';
+      return end('failed', why ? `That did not finish: ${why}. Nothing unsafe was left behind. You can try again or undo it.` : undefined);
+    };
     try {
-      if (action === 'install' && !store.wanted().some((f) => f.rel === 'telemetry/collector.ps1')) { set('failed', 'This build does not include the sensor collector files.'); return; }
+      if (action === 'install' && !store.wanted().some((f) => f.rel === 'telemetry/collector.ps1')) return end('failed', 'This build does not include the sensor collector files.');
+      // a standard user: say so up front, no prompt (the collector needs an administrator's rights; sensors-run.ps1 checks it again and exits 8)
+      if (action === 'install' && isAdmin() === false) return end('needsAdmin');
       if (action === 'remove') { try { platform.stopCollector(); } catch { /* ignore */ } }
       const r = await elevated(action);
       lastExit = r.exit;
       try { platform.resetCollectorTask(); } catch { /* ignore */ }
       const m = mapExit(r.exit);
-      if (m === 'declined') return set('declined');
-      if (m === 'needsPwsh') return set('needsPwsh');
-      if (m === 'failed') return set('failed');
+      if (m === 'declined') return end('declined');
+      if (m === 'needsPwsh') return end('needsPwsh');
+      if (m === 'needsAdmin') return end('needsAdmin');
+      if (r.exit === 5) return end('failed', MESSAGES.noPrompt);
+      if (m === 'failed') return failed();
       if (action === 'remove') {
         let still = false;
         try { still = !!platform.hasCollectorTask(); } catch { /* ignore */ }
-        return still ? set('failed', 'The task is still there. Try again.') : set('removed');
+        return still ? end('failed', 'The task is still there. Try again.') : end('removed');
       }
-      return set(await verify());
-    } catch { return set('failed'); }
+      const v = await verify();
+      return v === 'failed' ? end('failed', 'Detailed sensors were installed, but the collector did not answer yet. Open PC Manager to check, or undo it.') : end(v);
+    } catch (e) { return end('failed', e && e.message ? 'That did not finish: ' + e.message : undefined); }
   }
 
   // button actions. 'install' | 'remove' start the flow in the background and answer at once; 'dismiss' clears a finished result.
@@ -145,8 +199,12 @@ function create(deps) {
 
 let shared = null;
 function defaults() {
-  if (!shared) shared = create({ store: require('./trusted-store').defaultStore(), platform: require('../platform') });
+  if (!shared) {
+    const local = process.env.LOCALAPPDATA;   // not elevated: the per-user log only
+    shared = create({ store: require('./trusted-store').defaultStore(), platform: require('../platform'), isAdmin: () => currentIsAdmin(), adminLog: adminLogFile(),
+      userLog: local ? require('path').join(local, 'PC Manager', 'logs', 'sensor-setup.log') : '' });
+  }
   return shared;
 }
 
-module.exports = { cardMode, mapExit, create, defaults, MESSAGES };
+module.exports = { cardMode, mapExit, create, defaults, MESSAGES, currentIsAdmin, lastLogError };

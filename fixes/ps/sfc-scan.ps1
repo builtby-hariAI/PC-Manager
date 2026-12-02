@@ -7,4 +7,4 @@
 param([string]$BackupDir)
 . (Join-Path $PSScriptRoot '_common.ps1')
 Assert-Admin
-if ($PSCmdlet.ShouldProcess('Windows system files', 'sfc /scannow')) { & "$env:WINDIR\System32\sfc.exe" /scannow }
+if ($PSCmdlet.ShouldProcess('Windows system files', 'sfc /scannow')) { & "$([Environment]::GetFolderPath('System'))\sfc.exe" /scannow }

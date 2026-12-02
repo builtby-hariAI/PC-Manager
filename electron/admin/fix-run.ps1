@@ -40,6 +40,12 @@ function Get-CanonHash([string]$Path) {
     return [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash($b)).Replace('-', '')
 }
 # ---- end shared trust check ----
+# The fix scripts run IN this elevated process, which inherited the USER's environment: give them the machine's real system folders, never the user's values,
+# and call system tools by absolute path (never a PATH lookup).
+$env:WINDIR = [Environment]::GetFolderPath('Windows'); $env:SystemRoot = [Environment]::GetFolderPath('Windows')
+$env:ProgramData = [Environment]::GetFolderPath('CommonApplicationData'); $env:ALLUSERSPROFILE = [Environment]::GetFolderPath('CommonApplicationData')
+$env:TEMP = Join-Path ([Environment]::GetFolderPath('Windows')) 'Temp'; $env:TMP = Join-Path ([Environment]::GetFolderPath('Windows')) 'Temp'
+$Icacls = Join-Path ([Environment]::GetFolderPath('System')) 'icacls.exe'
 $ErrorActionPreference = 'Stop'
 $res = New-Object System.Collections.ArrayList
 $run = $null
@@ -59,7 +65,7 @@ try {
     if ($Mode -eq 'undo') { if (-not (Test-AdminDir $run)) { throw 'no admin-owned fix-run folder for this run: nothing was undone' } }
     else {
         New-Item -ItemType Directory -Force -Path $run | Out-Null
-        icacls.exe $run /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' /C /Q | Out-Null
+        & $Icacls $run /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-545:(OI)(CI)RX' /C /Q | Out-Null
     }
     $bad = Test-TrustedDir $root
     if ($bad) { throw "the admin anchor is not trusted ($bad); nothing was run" }

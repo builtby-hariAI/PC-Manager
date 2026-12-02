@@ -5,13 +5,14 @@
 #>
 [CmdletBinding(SupportsShouldProcess)]
 param([string]$BackupDir = (Join-Path $env:TEMP 'pcm-fix-backup'))
+$Powercfg = "$([Environment]::GetFolderPath('System'))\powercfg.exe"
 $high = '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c'
-$cur = ((powercfg /getactivescheme) -replace '.*:\s*([0-9a-f-]{36}).*','$1').Trim()
+$cur = ((& $Powercfg /getactivescheme) -replace '.*:\s*([0-9a-f-]{36}).*','$1').Trim()
 if ($cur -eq $high) { Write-Host 'High performance is already on. Nothing to do.'; return }
-if (-not (((powercfg /list) -join ' ') -match $high)) { Write-Warning 'The High performance plan is not on this PC. Nothing was changed.'; return }
+if (-not (((& $Powercfg /list) -join ' ') -match $high)) { Write-Warning 'The High performance plan is not on this PC. Nothing was changed.'; return }
 if ($PSCmdlet.ShouldProcess('Power plan', "Switch $cur -> High performance")) {
     New-Item -ItemType Directory -Force -Path $BackupDir | Out-Null
     Set-Content -Path (Join-Path $BackupDir 'plan.txt') -Value $cur -Encoding ascii
-    powercfg /setactive $high
+    & $Powercfg /setactive $high
     Write-Host "Switched. Previous plan saved: $cur"
 }

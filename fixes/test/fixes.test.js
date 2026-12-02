@@ -193,7 +193,7 @@ test('fix-run.ps1, really executed (throw-away folders): checks every step again
     fs.writeFileSync(path.join(trusted, 'pins.json'), JSON.stringify({ 'fixes/_common.ps1': h(common), 'fixes/fake-fix.ps1': h(fix) }));
     // the real script, with only the folders redirected to the throw-away tree and the ACL/owner checks + icacls removed (they need real admin ownership)
     const sc = src.split("[Environment]::GetFolderPath('CommonApplicationData')").join('$env:PCM_TEST_PD').split("[Environment]::GetFolderPath('ProgramFiles')").join('$env:PCM_TEST_PF')
-      .replace('$bad = Test-TrustedDir $root', '$bad = $null').split('\n').filter((l) => !/^\s*icacls\.exe/.test(l)).join('\n').replace(/function Test-AdminDir[\s\S]*?\n\}\n/, 'function Test-AdminDir([string]$d) { Test-Path -LiteralPath $d }\n');
+      .replace('$bad = Test-TrustedDir $root', '$bad = $null').split('\n').filter((l) => !/^\s*(icacls\.exe|& \$Icacls)/.test(l)).join('\n').replace(/function Test-AdminDir[\s\S]*?\n\}\n/, 'function Test-AdminDir([string]$d) { Test-Path -LiteralPath $d }\n');
     const f = path.join(dir, 'fix-run.ps1'); fs.writeFileSync(f, sc);
     const plan = Buffer.from(JSON.stringify({ steps: o.steps || [{ id: 'fake-fix', pairs: [['Name', 'hello']] }] }), 'utf8').toString('base64');
     spawnSync(ps, ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', f, '-Mode', 'run', '-RunId', '20261130_100000', '-ResultFile', 'result.json', '-Plan', plan], { encoding: 'utf8', env: { ...process.env, PCM_TEST_PD: pd, PCM_TEST_PF: pf } });

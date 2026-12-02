@@ -176,16 +176,19 @@ const WELCOME = chrome.SIZES.welcome;
 const themeChoice = () => chrome.cleanTheme(settings.load().ui[chrome.THEME_KEY]);
 const syncWindowColours = () => { try { if (nativeTheme.themeSource !== themeChoice()) nativeTheme.themeSource = themeChoice(); } catch { /* keep going */ }
    for (const w of BrowserWindow.getAllWindows()) chrome.syncBackground(w, themeChoice(), nativeTheme.shouldUseDarkColors); };
-function resizeFor(d) {   // switching between the full dashboard and the compact view (or the tour): leave maximised first, then size and centre
-  if (win.isMaximized()) win.unmaximize();
-  win.setMinimumSize(d.minWidth, d.minHeight); win.setSize(d.width, d.height); win.center();
-}
+// switching between the full dashboard, the compact view and the tour: one invisible transition (electron/view-switch.js), never a re-layout or a blank flash
+const views = require('./view-switch').create({
+  getWin: () => win,
+  reducedMotion: () => { try { return !!require('electron').systemPreferences.getAnimationSettings().prefersReducedMotion; } catch { return false; } },
+  syncBackground: (w) => chrome.syncBackground(w, themeChoice(), nativeTheme.shouldUseDarkColors),
+});
+ipcMain.on('pcm:painted', (e) => views.onPainted(e.sender));   // the preload: the new page has drawn its first frames
 const startFull = () => settings.load().ui['ui.startView'] !== 'compact';
 function switchView(full, hash) {
   if (!win || win.isDestroyed()) return false;
+  if (views.busy()) return true;   // a switch is already running: a second click is ignored (and the page must not navigate on its own)
   try { settings.patch({ ui: { 'ui.startView': full ? 'full' : 'compact' } }); } catch { /* the choice is only a convenience */ }
-  resizeFor(full ? FULL : COMPACT);
-  win.loadURL(ORIGIN + (full ? '/' : '/home') + (full && /^#[a-z0-9-]{1,30}$/.test(hash || '') ? hash : ''));
+  views.switchTo(ORIGIN + (full ? '/' : '/home') + (full && /^#[a-z0-9-]{1,30}$/.test(hash || '') ? hash : ''), full ? FULL : COMPACT).catch(() => {});
   return true;
 }
 
@@ -264,10 +267,15 @@ app.whenReady().then(async () => {
     const ss = require('./setup-sensors');
     require('./api/trusted-store').defaultStore(path.join(platform.payload(), 'GameMode'));
     const code = await ss.run({ svc: require('./api/sensor-setup').defaults(), print: (l) => { try { process.stdout.write(String(l) + '\n'); } catch { /* no console */ } } });
-    try { platform.stopCollector({ sync: true }); platform.reapCollectorOrphan(); } catch { /* nothing left running */ }   // never leave the elevated collector running
+    // never leave the elevated collector running, UNLESS the app is open: then the collector is that app's (it starts/ends it with its window)
+    if (!require('./instance-marker').otherRunning({ userData: app.getPath('userData') })) {
+      try { platform.stopCollector({ sync: true }); platform.reapCollectorOrphan(); } catch { /* nothing left running */ }
+    }
     app.exit(code);
     return;
   }
+  require('./instance-marker').write(app.getPath('userData'), process.pid);   // tells a `--setup-sensors` run that this window instance owns the collector
+  app.on('will-quit', () => require('./instance-marker').clear(app.getPath('userData'), process.pid));
   settings.init(app.getPath('userData'));
   try { settings.migrateTheme(); } catch { /* only a convenience */ }
   nativeTheme.themeSource = themeChoice();   // light / dark / system from the saved choice, so every page's prefers-color-scheme matches before it paints
@@ -285,9 +293,9 @@ app.whenReady().then(async () => {
   ipcMain.handle('pcm:open-compact', () => switchView(false));
   ipcMain.handle('pcm:show-tour', () => {   // Settings > "Show the tour again"
     if (!win || win.isDestroyed()) return false;
+    if (views.busy()) return true;
     settings.patch({ ui: { 'ui.firstRunDone': false } });
-    resizeFor(WELCOME);
-    win.loadURL(ORIGIN + '/welcome');
+    views.switchTo(ORIGIN + '/welcome', WELCOME).catch(() => {});
     return true;
   });
   // emptying the Recycle Bin always asks first, in a native dialog the page cannot click

@@ -357,7 +357,7 @@ function Get-NewestMinidump([DateTime]$notBefore) {
             if (-not (Test-Path -LiteralPath $dest)) {
                 # kernel memory: the copy is created EMPTY, locked to Administrators/SYSTEM, and only then filled (the data folder itself is readable by Users)
                 New-Item -ItemType File -Path $dest | Out-Null
-                icacls.exe $dest /inheritance:r /grant:r '*S-1-5-32-544:F' '*S-1-5-18:F' /C /Q | Out-Null
+                & "$([Environment]::GetFolderPath('System'))\icacls.exe" $dest /inheritance:r /grant:r '*S-1-5-32-544:F' '*S-1-5-18:F' /C /Q | Out-Null
                 Copy-Item -LiteralPath $f.FullName -Destination $dest -Force
             }
             $info.copiedTo = "crashes/$($f.Name)"
