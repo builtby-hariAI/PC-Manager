@@ -19,7 +19,8 @@ function writeState(userData, s) {
   fs.renameSync(tmp, stateFile(userData));
 }
 
-const retireTargets = (det) => det.tasks.length + det.programFiles.length + det.startHere.length + det.shortcuts.length + det.startMenu.length + det.gameMode.length;
+// folders inside the USB setup's backup are import-only, never something to retire
+const retireTargets = (det) => det.tasks.length + det.programFiles.length + det.startHere.filter((s) => !s.fromBackup).length + det.shortcuts.length + det.startMenu.length + det.gameMode.filter((s) => !s.fromBackup).length;
 const hasManifest = (dir) => { try { return fs.readdirSync(path.join(dir, 'migration')).some((n) => /^manifest-/.test(n)); } catch { return false; } };
 
 /**
@@ -29,8 +30,13 @@ const hasManifest = (dir) => { try { return fs.readdirSync(path.join(dir, 'migra
  */
 async function run({ userData, env, confirm, elevate, adminDir, now = new Date(), log = () => {} }) {
   const prev = readState(userData);
+  // A backup the USB setup made (env.backupDirs, from its validated pointer) that this install has not imported yet keeps the import open, even after an
+  // earlier 'nothing-found'. Once imported (or found empty) its path is recorded in state.backups, so it runs once; the backup folder itself is never touched.
+  const backups = (env.backupDirs || []).filter(Boolean);
+  const doneBackups = (prev && prev.backups) || [];
+  const pendingBackup = backups.some((b) => !doneBackups.includes(b));
   // Final only when it really finished. A failed import or a partial retire is retried on later launches (idempotent), at most MAX_TRIES times.
-  const final = prev && (prev.migration === 'nothing-found' || (prev.migration === 'done' && prev.retired === true));
+  const final = prev && !pendingBackup && (prev.migration === 'nothing-found' || (prev.migration === 'done' && prev.retired === true));
   if (final) return { status: 'already-done', state: prev };
   const tries = (prev && prev.attempts) || 0;
   if (tries >= MAX_TRIES) return { status: 'gave-up', state: prev };
@@ -39,8 +45,8 @@ async function run({ userData, env, confirm, elevate, adminDir, now = new Date()
   const handoffDir = path.join(userData, handoff.FOLDER);
   const det = await migrate.detect(env);
 
-  if (!det.found || (retireTargets(det) === 0 && hasManifest(dataDir))) {
-    writeState(userData, { migration: 'nothing-found', at: now.toISOString() });
+  if (!det.found || (retireTargets(det) === 0 && hasManifest(dataDir) && !pendingBackup)) {
+    writeState(userData, { migration: 'nothing-found', at: now.toISOString(), backups: [...new Set([...doneBackups, ...backups])] });
     return { status: 'nothing-found' };
   }
   const view = migrate.describe(det);
@@ -63,7 +69,7 @@ async function run({ userData, env, confirm, elevate, adminDir, now = new Date()
   const backupDir = path.join(userData, 'migration-backup-' + now.toISOString().replace(/[-:]/g, '').replace(/\..*/, '').replace('T', '_'));
   const rep = await migrate.retire(det, { backupDir, importResult, schtasks: env.schtasks, elevate, adminDir, dryRun: false, now });
   const status = rep.retired ? 'retired' : 'retired-with-issues';
-  writeState(userData, { migration: rep.retired ? 'done' : 'partial', attempts: rep.retired ? tries : tries + 1, at: now.toISOString(), retired: rep.retired, copied: importResult.copied, backupDir, handoffDir: ai.found ? handoffDir : null, uacPrompts: rep.uacPrompts, errors: rep.errors, setUpByHari: sbh.written });
+  writeState(userData, { migration: rep.retired ? 'done' : 'partial', attempts: rep.retired ? tries : tries + 1, at: now.toISOString(), retired: rep.retired, backups: rep.retired ? [...new Set([...doneBackups, ...backups])] : doneBackups, copied: importResult.copied, backupDir, handoffDir: ai.found ? handoffDir : null, uacPrompts: rep.uacPrompts, errors: rep.errors, setUpByHari: sbh.written });
   return { status, importResult, retire: rep, backupDir, handoffDir: ai.found ? handoffDir : null };
 }
 

@@ -31,4 +31,13 @@ const sizeOf = (files, base) => files.reduce((n, f) => { try { return n + fs.sta
 const human = (n) => (n < 1024 ? n + ' B' : n < 1048576 ? (n / 1024).toFixed(0) + ' KB' : (n / 1048576).toFixed(1) + ' MB');
 const stamp = (d = new Date()) => d.toISOString().replace(/[-:]/g, '').replace(/\..*/, '').replace('T', '_');
 
-module.exports = { fs, path, exists, isDir, walk, sha256, sizeOf, human, stamp };
+/** true when child is strictly below parent (case-insensitive on Windows, via path.relative). Lexical only: no links are followed. */
+function isInside(parent, child) {
+  if (!parent || !child) return false;
+  const rel = path.relative(path.resolve(parent), path.resolve(child));
+  return !!rel && rel.split(path.sep)[0] !== '..' && !path.isAbsolute(rel);
+}
+/** true when a and b are the same path or one is inside the other. */
+const overlaps = (a, b) => !!a && !!b && (path.relative(path.resolve(a), path.resolve(b)) === '' || isInside(a, b) || isInside(b, a));
+
+module.exports = { fs, path, exists, isDir, walk, sha256, sizeOf, human, stamp, isInside, overlaps };

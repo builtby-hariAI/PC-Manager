@@ -1,6 +1,6 @@
 // Built by Hari - MIT License
 'use strict';
-const { fs, path, exists, isDir, walk, sizeOf } = require('./util');
+const { fs, path, exists, isDir, walk, sizeOf, isInside } = require('./util');
 const N = require('./names');
 
 /**
@@ -68,8 +68,9 @@ async function detect(env) {
       if (files.length) found.phone.push(fileSet('phone', ph, files));
     }
   }
-  const gm = path.join(dev, N.gameModeName);
-  if (isDir(gm) && found.startHere.length) found.gameMode.push(folderItem('gameMode', gm));
+  for (const gm of new Set([path.join(dev, N.gameModeName), env.gameModeDir].filter(Boolean))) {
+    if (isDir(gm) && found.startHere.length) found.gameMode.push(folderItem('gameMode', gm));
+  }
 
   // AI add-on: <aiRoot>\AILife\{Vault, Life-Importers\state, Voice}
   const seen = new Set();
@@ -103,8 +104,18 @@ async function detect(env) {
     if (keys.length) found.localStorage = { kind: 'localStorage', keys: keys.length, data: Object.fromEntries(keys.map((k) => [k, env.localStorageDump[k]])) };
   }
 
+  // Folders that live inside a backup the USB setup made (env.backupDirs, from the validated legacy-import.json pointer) are import-only: they are marked
+  // fromBackup so retire()/describe() never treat them as old code to remove. Nothing under a backup is ever a removal, move or change target.
+  const backupDirs = (env.backupDirs || []).filter(Boolean);
+  if (backupDirs.length) {
+    for (const k of ['startHere', 'gameMode', 'vault', 'importers', 'voice', 'phone', 'telemetry']) {
+      for (const it of found[k]) if (backupDirs.some((b) => isInside(b, it.path))) it.fromBackup = true;
+    }
+    for (const it of found.settings) if (backupDirs.some((b) => isInside(b, it.path))) it.fromBackup = true;
+  }
+
   const any = Object.values(found).some((v) => (Array.isArray(v) ? v.length : !!v));
-  return { found: any, detectedAt: new Date().toISOString(), env: { programFiles: env.programFiles, desktop: env.desktop, devDir: dev }, ...found };
+  return { found: any, detectedAt: new Date().toISOString(), backupDirs, env: { programFiles: env.programFiles, desktop: env.desktop, devDir: dev }, ...found };
 }
 
 module.exports = { detect, listTasks };

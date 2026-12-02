@@ -11,6 +11,7 @@ const { detect } = require('./detect');
 const { describe } = require('./plan');
 const { importData } = require('./import');
 const { retire } = require('./retire');
+const { readLegacyPointer } = require('./legacy-pointer');
 
 /** Real Windows environment (only used by the app; tests inject their own). */
 function realEnv() {
@@ -23,7 +24,15 @@ function realEnv() {
     p.on('error', (e) => resolve({ code: -1, stdout, stderr: e.message }));
     p.on('close', (code) => resolve({ code, stdout, stderr }));
   });
+  // The USB setup's backup (legacy-import.json), validated strictly; a missing or bad pointer adds nothing. Backup folders are import-only (see detect/retire).
+  const localAppData = process.env.LOCALAPPDATA || path.join(home, 'AppData', 'Local');
+  const lp = readLegacyPointer({ userHome: home, localAppData });
+  const legacy = lp.ok ? lp.pointer : null;
   return {
+    startHereDirs: legacy ? legacy.startHereDirs : [],
+    aiRoots: legacy ? legacy.aiRoots : [],
+    gameModeDir: legacy && legacy.gameModeDir ? legacy.gameModeDir : undefined,
+    backupDirs: legacy ? [legacy.backupDir] : [],
     userHome: home,
     desktop: path.join(home, 'Desktop'),
     downloads: path.join(home, 'Downloads'),
@@ -43,4 +52,4 @@ async function dryRunReport(det, { dataDir, backupDir }) {
   return { found: det.found, plan: view, import: imp, retire: ret, text: lines.join('\n') };
 }
 
-module.exports = { detect, describe, importData, retire, dryRunReport, realEnv };
+module.exports = { detect, describe, importData, retire, dryRunReport, realEnv, readLegacyPointer };

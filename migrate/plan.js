@@ -18,13 +18,18 @@ function describe(det) {
   if (det.tasks.length) remove.push(`${det.tasks.length} old background task${det.tasks.length > 1 ? 's' : ''}${n([], '')}: ${det.tasks.join(', ')}`);
   if (det.shortcuts.length || det.startMenu.length) remove.push(`${det.shortcuts.length + det.startMenu.length} old shortcut${det.shortcuts.length + det.startMenu.length > 1 ? 's' : ''}`);
   if (det.programFiles.length) remove.push('the old program files in ' + det.programFiles.map((p) => p.path).join(', '));
-  if (det.startHere.length) remove.push('the old app folder: ' + det.startHere.map((p) => p.appDir).join(', '));
-  if (det.gameMode.length) remove.push('the old Game Mode scripts (Game Mode is built into the new app)');
+  const liveHere = det.startHere.filter((p) => !p.fromBackup), liveGm = det.gameMode.filter((p) => !p.fromBackup);
+  if (liveHere.length) remove.push('the old app folder: ' + liveHere.map((p) => p.appDir).join(', '));
+  if (liveGm.length) remove.push('the old Game Mode scripts (Game Mode is built into the new app)');
 
   const needsAdmin = det.tasks.length > 0 || det.programFiles.length > 0;
-  const lines = ["We found Hari's Gift.", `We'll keep ${keep.length ? keep.join('; ') : 'everything you made'}, then remove the old app.`];
+  // only the backup the setup made is left (the old app is already gone): copy from it, remove nothing, leave the backup folder for the user to delete
+  const backupOnly = !remove.length && [].concat(det.startHere, det.gameMode, det.vault, det.importers, det.voice, det.phone, det.telemetry, det.settings).some((x) => x.fromBackup);
+  const lines = backupOnly
+    ? ["We found the backup of your old Hari's Gift.", `We'll bring ${keep.length ? keep.join('; ') : 'everything you made'} over from it.`]
+    : ["We found Hari's Gift.", `We'll keep ${keep.length ? keep.join('; ') : 'everything you made'}, then remove the old app.`];
   if (remove.length) { lines.push('', 'To be removed (after a backup, and only once your data is safely copied):'); remove.forEach((r) => lines.push('  - ' + r)); }
-  lines.push('', 'Your notes folder and original data files are never deleted by this step.');
+  lines.push('', backupOnly ? 'The backup folder stays exactly as it is. You can delete it yourself once you see your things in PC Manager.' : 'Your notes folder and original data files are never deleted by this step.');
   if (needsAdmin) lines.push('Windows will ask for permission once (a single admin prompt) to remove the old background tasks and program files.');
   return {
     found: true, title: "We found Hari's Gift",

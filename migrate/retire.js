@@ -1,6 +1,6 @@
 // Built by Hari - MIT License
 'use strict';
-const { fs, path, exists, stamp } = require('./util');
+const { fs, path, exists, stamp, overlaps } = require('./util');
 const { listTasks } = require('./detect');
 const crypto = require('node:crypto');
 
@@ -23,8 +23,10 @@ function buildCommands(det, { backupDir, adminDir }) {
 
   for (const t of det.tasks) add({ type: 'task-export', elevated: true, task: t, dest: ab('tasks/' + t + '.xml'), text: `Back up task ${t}` });
   for (const p of det.programFiles) add({ type: 'copy', elevated: true, src: p.path, dest: ab('ProgramFiles-' + path.basename(p.path)), text: `Back up ${p.path}` });
-  for (const s of det.startHere) add({ type: 'copy', elevated: false, src: s.appDir, dest: bk('StartHere-app'), text: `Back up ${s.appDir}` });
-  for (const g of det.gameMode) add({ type: 'copy', elevated: false, src: g.path, dest: bk('GameMode'), text: `Back up ${g.path}` });
+  // startHere / gameMode folders that are inside a USB-made backup (fromBackup) are import-only: no backup of them, and below, no removal of them.
+  const live = (a) => a.filter((x) => !x.fromBackup);
+  for (const s of live(det.startHere)) add({ type: 'copy', elevated: false, src: s.appDir, dest: bk('StartHere-app'), text: `Back up ${s.appDir}` });
+  for (const g of live(det.gameMode)) add({ type: 'copy', elevated: false, src: g.path, dest: bk('GameMode'), text: `Back up ${g.path}` });
   for (const s of det.shortcuts) add({ type: 'copy', elevated: false, src: s, dest: bk('shortcuts/' + path.basename(s)), text: `Back up shortcut ${path.basename(s)}` });
   for (const s of det.startMenu) add({ type: 'copy', elevated: false, src: s, dest: bk('startmenu/' + path.basename(s)), text: `Back up Start menu folder ${path.basename(s)}` });
 
@@ -32,9 +34,12 @@ function buildCommands(det, { backupDir, adminDir }) {
   for (const p of det.programFiles) add({ type: 'remove', elevated: true, path: p.path, text: `Remove ${p.path}` });
   for (const s of det.shortcuts) add({ type: 'remove', elevated: false, path: s, text: `Remove shortcut ${s}` });
   for (const s of det.startMenu) add({ type: 'remove', elevated: false, path: s, text: `Remove Start menu folder ${s}` });
-  for (const s of det.startHere) add({ type: 'remove', elevated: false, path: s.appDir, text: `Remove old app code ${s.appDir}` });
-  for (const g of det.gameMode) add({ type: 'remove', elevated: false, path: g.path, text: `Remove old Game Mode scripts ${g.path}` });
-  return cmds;
+  for (const s of live(det.startHere)) add({ type: 'remove', elevated: false, path: s.appDir, text: `Remove old app code ${s.appDir}` });
+  for (const g of live(det.gameMode)) add({ type: 'remove', elevated: false, path: g.path, text: `Remove old Game Mode scripts ${g.path}` });
+  // Last line of defence: whatever the lists above held, nothing may write to, remove or sit around a backup folder (or its parent chain).
+  const prot = (det.backupDirs || []).filter(Boolean);
+  if (!prot.length) return cmds;
+  return cmds.filter((c) => !prot.some((b) => [c.path, c.src, c.dest].some((p) => p && overlaps(b, p))));
 }
 
 /** PowerShell text for the single elevated batch (what the one UAC prompt runs).
