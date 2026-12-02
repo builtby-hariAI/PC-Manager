@@ -32,7 +32,7 @@ foreach ($pair in @(@('BackupDir', $BackupDir), @('LogPath', $LogPath))) {
 # ProgramData\PCManager (Administrators/SYSTEM full, Users read only). The app reads it; nothing the user controls is written through.
 $pd = [IO.Path]::GetFullPath([Environment]::GetFolderPath('CommonApplicationData')).TrimEnd('\')
 if (-not ([IO.Path]::GetFullPath($DataDir)).StartsWith($pd + '\PCManager\', [StringComparison]::OrdinalIgnoreCase)) { Fail 'DataDir must be under ProgramData\PCManager' }
-$SafePath = '^[A-Za-z0-9 _.:()\-]+$'   # these paths are written into a .cmd launcher and a task argument: no % ^ & " or other cmd metacharacters
+$SafePath = '^[A-Za-z0-9 _.:()\\\-]+$'   # these paths are written into a .cmd launcher and a task argument: no % ^ & " or other cmd metacharacters
 if ($DataDir -notmatch $SafePath) { Fail 'DataDir has characters that are not allowed' }
 if ($Pwsh) {   # an ABSOLUTE binary in an admin-only folder (Program Files) - never a PATH lookup, never a user-writable copy
     $full = [IO.Path]::GetFullPath($Pwsh)
