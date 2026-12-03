@@ -1,3 +1,5 @@
+![PC-Manager project cover](docs/visuals/project-cover-202612.svg)
+
 # PC Manager
 
 > **Built by Hari.** Released under the [MIT License](LICENSE).
